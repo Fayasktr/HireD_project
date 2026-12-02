@@ -13,6 +13,7 @@ import { prismaService } from './shared/database/prisma';
 import { createAdminProfileRouter } from './modules/admin-profile/index';
 import { requestLoggerMiddleware } from './shared/middleware/request.logger.middleware';
 import { errorHandlerMiddleware } from './shared/middleware/error.handler.middleware';
+import { sendError } from './shared/utils/response.util';
 import { createAuthModule, AuthModule } from './modules/auth/index';
 import { createDriverAuthModule } from './modules/driver-auth/index';
 import { createDriverOnboardingModule } from './modules/driver-onboarding/index';
@@ -45,6 +46,7 @@ import { createTripOdometerModule } from './modules/trip-odometer/index';
 import { createB2CTripsModule } from './modules/b2c-trips/index';
 import { createTripLogsModule } from './modules/trip-logs/index';
 import { createAdminDashboardModule, AdminDashboardModule } from './modules/admin-dashboard/index';
+import { ERROR_CODES } from '@shared/constants/error-codes';
 
 export interface AppCustomModules {
   customAuthModule?: AuthModule;
@@ -289,12 +291,7 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
 
   // Fallback 404 Handler for Unmounted Routes
   app.use((req: Request, res: Response) => {
-    return res.status(404).json({
-      success: false,
-      error: 'NotFound',
-      message: `Cannot ${req.method} ${req.path}. Route not found.`,
-      timestamp: new Date().toISOString(),
-    });
+    return sendError(res, ERROR_CODES.NOT_FOUND, `Cannot ${req.method} ${req.path}. Route not found.`, 404);
   });
 
   // Centralized Error Handling Middleware

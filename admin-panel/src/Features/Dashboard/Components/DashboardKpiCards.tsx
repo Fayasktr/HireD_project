@@ -14,7 +14,7 @@ import {
   Receipt,
   ArrowUpRight,
 } from 'lucide-react'
-import { ORDERS, TRIPS, DRIVERS, DRIVER_ONBOARDING, INVOICES, PAYROLL, COMPANIES } from '@/Lib/Constants'
+import { ORDERS, TRIPS, DRIVERS, DRIVER_ONBOARDING, INVOICES, PAYROLL, COMPANIES, STAFF_ROLES } from '@/Lib/Constants'
 import type { DashboardOverviewResponse } from '../Types'
 
 interface KpiCardItem {
@@ -45,7 +45,7 @@ function formatInr(amount: number): string {
 function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
   const { role, summary } = overview
 
-  if (role === 'HR' && summary.hr) {
+  if (role === STAFF_ROLES.HR && summary.hr) {
     return [
       {
         id: 'hr-leads',
@@ -86,7 +86,7 @@ function buildCards(overview: DashboardOverviewResponse): KpiCardItem[] {
     ]
   }
 
-  if (role === 'ACCOUNTS' && summary.finance) {
+  if (role === STAFF_ROLES.ACCOUNTS && summary.finance) {
     const creditIssues = summary.finance.creditExceededCompanies + summary.finance.creditWarningCompanies
     return [
       {

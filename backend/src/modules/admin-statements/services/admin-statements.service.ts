@@ -10,6 +10,7 @@ import {
 import { emailUtil, IEmailService } from '@shared/utils/email.util';
 import { logger } from '@shared/utils/logger.util';
 import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
+import { ADMIN_STATEMENTS_ERRORS } from '../constants/admin-statements.constants';
 import {
   ExportFormat,
   ExportStatementResultDto,
@@ -87,7 +88,7 @@ export class AdminStatementsService implements IAdminStatementsService {
     );
 
     if (!eligibleTrips || eligibleTrips.length === 0) {
-      throw new BadRequestError('No unbilled completed trips found for company and month');
+      throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.NO_UNBILLED_TRIPS);
     }
 
     const createdDraft = await this.repository.createDraftWithLineItems(
@@ -123,7 +124,7 @@ export class AdminStatementsService implements IAdminStatementsService {
 
   private async assertCompanyRegionAccess(companyId: string, regionIds?: string[], requireAll = false): Promise<void> {
     if (regionIds && (!regionIds.length || !(await this.repository.companyHasRegionAccess(companyId, regionIds, requireAll)))) {
-      throw new ForbiddenError("You do not have access to this partner's billing regions.");
+      throw new ForbiddenError(ADMIN_STATEMENTS_ERRORS.PARTNER_BILLING_REGIONS_FORBIDDEN);
     }
   }
 
@@ -165,7 +166,7 @@ export class AdminStatementsService implements IAdminStatementsService {
   ): Promise<StatementDetailDto> {
     const statement = await this.findAccessibleStatement(id, regionIds);
     if (statement.status !== 'DRAFT') {
-      throw new ConflictError(`Statement cannot be signed off from state '${statement.status}'. Must be in 'DRAFT' status.`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.INVALID_SIGN_OFF_STATE(statement.status));
     }
 
     const updated = await this.repository.updateStatus(id, {
@@ -189,13 +190,13 @@ export class AdminStatementsService implements IAdminStatementsService {
   ): Promise<StatementDetailDto> {
     const statement = await this.findAccessibleStatement(id, regionIds);
     if (statement.status !== 'PENDING_VERIFICATION') {
-      throw new ConflictError(`Statement cannot be verified from state '${statement.status}'. Must be in 'PENDING_VERIFICATION' status.`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.INVALID_VERIFY_STATE(statement.status));
     }
     if (!statement.firstApproverAdminId || !statement.firstVerifiedAt) {
-      throw new ConflictError('Statement must receive a recorded first approval before verification');
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.FIRST_APPROVAL_REQUIRED);
     }
     if ([statement.creatorAdminId, statement.firstApproverAdminId].includes(verifierAdminId)) {
-      throw new ForbiddenError('The statement creator and first approver cannot verify the statement.');
+      throw new ForbiddenError(ADMIN_STATEMENTS_ERRORS.CREATOR_CANNOT_VERIFY);
     }
 
     if (dto.action === 'APPROVE') {
@@ -212,7 +213,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       return this.notifyPublication(updated);
     }
 
-    if (!dto.notes?.trim()) throw new BadRequestError('A rejection reason is required');
+    if (!dto.notes?.trim()) throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.REJECTION_REASON_REQUIRED);
 
     const updated = await this.repository.updateStatus(id, {
       status: 'DRAFT',
@@ -236,7 +237,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       return { ...this.mapToDetailDto(statement), emailDispatched: false, emailRecipient: statement.company?.contactEmail };
     }
     if (statement.status !== 'VERIFIED') {
-      throw new ConflictError(`Statement cannot be published from state '${statement.status}'. Must be in 'VERIFIED' status.`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.INVALID_PUBLISH_STATE(statement.status));
     }
     if (
       !statement.firstApproverAdminId ||
@@ -246,7 +247,7 @@ export class AdminStatementsService implements IAdminStatementsService {
       !statement.firstVerifiedAt ||
       !statement.secondVerifiedAt
     ) {
-      throw new ConflictError('Two distinct recorded admin approvals are required before publication');
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.TWO_APPROVALS_REQUIRED);
     }
 
     const updated = await this.repository.updateStatus(id, {
@@ -305,9 +306,9 @@ export class AdminStatementsService implements IAdminStatementsService {
 
   public async settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto, regionIds?: string[]): Promise<StatementDetailDto> {
     const statement = await this.findAccessibleStatement(id, regionIds);
-    if (statement.status === 'PAID') throw new BadRequestError('Statement has already been marked as paid');
+    if (statement.status === 'PAID') throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.ALREADY_PAID);
     if (statement.status !== 'PUBLISHED') {
-      throw new BadRequestError('Bank payment can only be settled for published statements');
+      throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.ONLY_PUBLISHED_SETTLEABLE);
     }
 
     const amountPaid = new Prisma.Decimal(dto.amountPaid.toString());
@@ -315,14 +316,14 @@ export class AdminStatementsService implements IAdminStatementsService {
     const outstanding = billedAmount.minus(statement.amountPaid ?? 0).minus(statement.creditNoteTotal ?? 0);
     if (amountPaid.lte(0) || amountPaid.gt(outstanding)) {
       throw new BadRequestError(
-        `Payment must be positive and at most the outstanding balance (₹${outstanding.toFixed(2)})`
+        ADMIN_STATEMENTS_ERRORS.PAYMENT_EXCEEDS_OUTSTANDING(outstanding.toFixed(2))
       );
     }
 
     const normalizedUtr = dto.utrNumber.trim().toUpperCase();
     const existing = await this.repository.findByUtrNumber(normalizedUtr);
     if (existing) {
-      throw new ConflictError(`UTR number ${dto.utrNumber} has already been recorded for another statement`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.UTR_ALREADY_RECORDED(dto.utrNumber));
     }
 
     const notesSuffix = dto.notes?.trim() ? ` Notes: ${dto.notes.trim()}` : '';

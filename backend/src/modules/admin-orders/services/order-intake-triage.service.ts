@@ -81,7 +81,7 @@ export class OrderIntakeTriageService {
     const code = await this.generateOrderCode();
     const hasAmount = dto.amount !== undefined && dto.amount !== null;
 
-    let status = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
+    let status: OrderStatus = hasAmount ? OrderStatus.ACCEPTED : OrderStatus.RECEIVED;
     const deliveryOtp = hasAmount ? generateSixDigitOtp() : null;
     const fareConfirmedAt = hasAmount ? new Date() : null;
     const amount = hasAmount ? dto.amount! : null;

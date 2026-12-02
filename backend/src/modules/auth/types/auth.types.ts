@@ -6,28 +6,18 @@
  * ==============================================================================
  */
 
-import { isStaffRole as checkStaffRole } from '../../../shared/constants/staff-roles';
+import { AdminRole, UserStatus } from '@prisma/client';
+import { isStaffRole as checkStaffRole } from '@shared/constants/staff-roles';
 
-export enum UserRole {
-  SUPER_ADMIN = 'SUPER_ADMIN',
-  ADMIN = 'ADMIN',
-  OPERATIONS_EXECUTIVE = 'OPERATIONS_EXECUTIVE',
-  HR = 'HR',
-  ACCOUNTS = 'ACCOUNTS',
-  LEAD_HEAD = 'LEAD_HEAD',
-  COMPANY_ADMIN = 'COMPANY_ADMIN',
-  DRIVER = 'DRIVER',
-}
+export const UserRole = {
+  ...AdminRole,
+  COMPANY_ADMIN: 'COMPANY_ADMIN',
+  DRIVER: 'DRIVER',
+} as const;
 
-/**
- * User account lifecycle states
- */
-export enum UserStatus {
-  PENDING_VERIFICATION = 'PENDING_VERIFICATION',
-  ACTIVE = 'ACTIVE',
-  SUSPENDED = 'SUSPENDED',
-  DEACTIVATED = 'DEACTIVATED',
-}
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export { UserStatus };
 
 /**
  * Properties required to construct a User domain entity

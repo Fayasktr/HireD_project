@@ -102,7 +102,7 @@ export interface AdminDriverKYCOverviewDto {
 }
 
 export interface ReviewDriverDocumentDto {
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   side?: DriverDocumentSide;
   rejectionReason?: string | null;
 }

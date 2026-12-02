@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from '@/Lib/Constants'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { ORDER_ENDPOINTS } from '@/Features/Orders/Api/Endpoints'
@@ -471,7 +472,7 @@ export const orderApi = {
         const errorObj = err as { response?: { status?: number; data?: { message?: string } } }
         // Fail-closed defensive retry with strictly sanitized fields if real backend rejected extra keys
         if (
-          errorObj?.response?.status === 400 &&
+          errorObj?.response?.status === HTTP_STATUS.BAD_REQUEST &&
           typeof errorObj?.response?.data?.message === 'string' &&
           errorObj.response.data.message.includes('Unrecognized key')
         ) {

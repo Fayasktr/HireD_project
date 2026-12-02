@@ -2,6 +2,10 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Info } from 'lucide-react'
 import { APPROVALS } from '@/Lib/Constants'
+import {
+  DASHBOARD_SHORT_ALERT_TITLES,
+  DASHBOARD_SPECIAL_ROUTES,
+} from '../Constants/DashboardConstants'
 import type { DashboardAlertItem, DashboardAlertsResponse } from '../Types'
 
 interface AttentionRequiredSectionProps {
@@ -32,15 +36,7 @@ const SEVERITY_STYLE: Record<
   },
 }
 
-const SHORT_ALERT_TITLES: Record<string, string> = {
-  'Pending Leave / Unavailability Requests': 'Pending Leave Requests',
-  'Orders Held for Credit Approval': 'Orders on Credit Hold',
-  'Overdue Driver SLA Escalations': 'Driver SLA Overdue',
-  'Overdue Approval SLA Escalations': 'Approval SLA Overdue',
-  'Payouts Held for Verification': 'Payouts Held',
-  'Backdated Trips Pending Review': 'Old Trips to Review',
-  'Driver Leads Awaiting Verification': 'Driver KYC Pending',
-}
+const SHORT_ALERT_TITLES = DASHBOARD_SHORT_ALERT_TITLES
 
 export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> = ({
   alerts,
@@ -52,7 +48,7 @@ export const AttentionRequiredSection: React.FC<AttentionRequiredSectionProps> =
   const [showAll, setShowAll] = useState(false)
 
   const handleAlertClick = (item: DashboardAlertItem) => {
-    if (item.route === 'approvals:drawer') {
+    if (item.route === DASHBOARD_SPECIAL_ROUTES.APPROVALS_DRAWER) {
       navigate(APPROVALS)
       return
     }

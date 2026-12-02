@@ -14,6 +14,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { TRIP_CATEGORY_META, type B2BTripCategory } from '../constants/tripCategories';
+import { ORDER_STATUS } from '../constants/orderStatuses';
 import { useAuthStore } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
 import { useMyRequestsPageState } from '../hooks/useMyRequestsPageState';
@@ -59,14 +60,14 @@ import '../components/my-requests/myRequests.css';
 
 const STATUS_DISPLAY_LABELS: Record<string, string> = {
   ALL: 'All Statuses',
-  RECEIVED: 'Pending',
-  HELD_FOR_CREDIT_APPROVAL: 'Credit Hold',
-  ACCEPTED: 'Accepted',
-  DRIVER_ASSIGNED: 'Driver Assigned',
-  ONGOING: 'Ongoing',
-  REJECTED: 'Rejected',
-  CANCELLED: 'Cancelled',
-  COMPLETED: 'Completed',
+  [ORDER_STATUS.RECEIVED]: 'Pending',
+  [ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL]: 'Credit Hold',
+  [ORDER_STATUS.ACCEPTED]: 'Accepted',
+  [ORDER_STATUS.DRIVER_ASSIGNED]: 'Driver Assigned',
+  [ORDER_STATUS.ONGOING]: 'Ongoing',
+  [ORDER_STATUS.REJECTED]: 'Rejected',
+  [ORDER_STATUS.CANCELLED]: 'Cancelled',
+  [ORDER_STATUS.COMPLETED]: 'Completed',
   PENDING_REVIEW: 'Pending',
   IN_PROGRESS: 'Accepted',
 };

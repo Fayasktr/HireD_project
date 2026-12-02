@@ -12,6 +12,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { sendError } from '../../../shared/utils/response.util';
+import { ERROR_CODES } from '@shared/constants/error-codes';
+import { HTTP_STATUS } from '@shared/constants/http-status';
 
 const uuidSchema = z.string().uuid();
 
@@ -37,9 +39,9 @@ export function requireCompanyTenant(options: TenantGuardOptions = {}) {
     if (!resolvedCompanyId || typeof resolvedCompanyId !== 'string') {
       sendError(
         res,
-        'UNAUTHORIZED_TENANT',
+        ERROR_CODES.UNAUTHORIZED_TENANT,
         'Corporate tenant identity is missing or unauthenticated.',
-        401
+        HTTP_STATUS.UNAUTHORIZED
       );
       return;
     }
@@ -49,9 +51,9 @@ export function requireCompanyTenant(options: TenantGuardOptions = {}) {
     if (!uuidParse.success) {
       sendError(
         res,
-        'INVALID_TENANT_ID',
+        ERROR_CODES.INVALID_TENANT_ID,
         'Corporate tenant identifier is not a valid UUID.',
-        401
+        HTTP_STATUS.UNAUTHORIZED
       );
       return;
     }
@@ -64,9 +66,9 @@ export function requireCompanyTenant(options: TenantGuardOptions = {}) {
       if (paramTenantId !== verifiedCompanyId) {
         sendError(
           res,
-          'FORBIDDEN_TENANT_ACCESS',
+          ERROR_CODES.FORBIDDEN_TENANT_ACCESS,
           'Cross-tenant resource access is forbidden.',
-          403
+          HTTP_STATUS.FORBIDDEN
         );
         return;
       }

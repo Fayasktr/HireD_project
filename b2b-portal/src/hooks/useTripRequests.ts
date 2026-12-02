@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
 import { QUERY_KEYS } from '../config/queryKeys';
+import { HTTP_STATUS } from '../constants/httpStatus';
+import { ORDER_STATUS } from '../constants/orderStatuses';
 import { useDashboardCountsActions } from './useDashboardCounts';
 import {
   getTripRequestsApi,
@@ -164,7 +166,7 @@ export function addTripRequestToCache(
     TRIP_REQUESTS_QUERY_KEYS.detail(newTrip.id),
     {
       success: true,
-      statusCode: 200,
+      statusCode: HTTP_STATUS.OK,
       message: 'Trip request fetched successfully',
       data: {
         tripRequest: newTrip,
@@ -175,7 +177,9 @@ export function addTripRequestToCache(
   // 2. Prepend the new request into matching cached trip request lists in-place
   const listQueries = queryClient.getQueryCache().findAll({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
   const targetStatusKey =
-    newTrip.status === 'HELD_FOR_CREDIT_APPROVAL' ? 'HELD_FOR_CREDIT_APPROVAL' : 'RECEIVED';
+    newTrip.status === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL
+      ? ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL
+      : ORDER_STATUS.RECEIVED;
 
   listQueries.forEach((query) => {
     const queryKey = query.queryKey;
@@ -319,7 +323,7 @@ export function cancelTripRequestInCache(
             tripRequest: {
               ...oldData.data.tripRequest,
               ...(cancelledTrip ?? {}),
-              status: 'CANCELLED',
+              status: ORDER_STATUS.CANCELLED,
             },
           },
         };
@@ -355,7 +359,7 @@ export function cancelTripRequestInCache(
 
       // Case A: Query filtered by status === 'RECEIVED' (Pending Review tab)
       // The item is no longer RECEIVED, so remove it from this tab's list
-      if (filterStatus === 'RECEIVED') {
+      if (filterStatus === ORDER_STATUS.RECEIVED) {
         if (itemIndex === -1) return oldData;
 
         const filtered = oldData.data.tripRequests.filter((t: TripRequestData) => t.id !== cancelledId);
@@ -378,7 +382,7 @@ export function cancelTripRequestInCache(
 
       // Case B: Query filtered by status === 'CANCELLED' (Cancelled tab)
       // The item should now appear in this tab
-      if (filterStatus === 'CANCELLED') {
+      if (filterStatus === ORDER_STATUS.CANCELLED) {
         let updatedList = [...oldData.data.tripRequests];
         let newTotal = oldData.data.pagination?.total || 0;
 
@@ -386,7 +390,7 @@ export function cancelTripRequestInCache(
           updatedList[itemIndex] = {
             ...updatedList[itemIndex],
             ...(cancelledTrip ?? {}),
-            status: 'CANCELLED',
+            status: ORDER_STATUS.CANCELLED,
           };
         } else if (cancelledTrip) {
           updatedList = [cancelledTrip, ...updatedList];
@@ -415,7 +419,7 @@ export function cancelTripRequestInCache(
         updatedList[itemIndex] = {
           ...updatedList[itemIndex],
           ...(cancelledTrip ?? {}),
-          status: 'CANCELLED',
+          status: ORDER_STATUS.CANCELLED,
         };
 
         return {

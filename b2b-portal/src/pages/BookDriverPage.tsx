@@ -80,6 +80,9 @@ import {
   type InlineVehicleFormState,
 } from '@/utils/inlineVehicleUtils';
 import { normalizeRegistrationNumber } from '@/types/vehicle';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
+import { API_ERROR_CODES } from '@/constants/errorCodes';
+import { VEHICLE_STATUS } from '@/constants/vehicleConstants';
 
 // Stylesheets
 import '../components/dashboard/dashboard.css';
@@ -310,7 +313,7 @@ export const BookDriverPage: React.FC = () => {
             vehicleType: (inlineVehicle.vehicleType || 'car') as VehicleCategory,
             transmission: (inlineVehicle.transmission || 'manual') as TransmissionType,
             fuelType: (inlineVehicle.fuelType || 'petrol') as FuelType,
-            status: 'available',
+            status: VEHICLE_STATUS.AVAILABLE,
             isAvailable: true,
           }
         : null
@@ -331,7 +334,7 @@ export const BookDriverPage: React.FC = () => {
             vehicleType: (inlineSecondaryVehicle.vehicleType || 'car') as VehicleCategory,
             transmission: (inlineSecondaryVehicle.transmission || 'manual') as TransmissionType,
             fuelType: (inlineSecondaryVehicle.fuelType || 'petrol') as FuelType,
-            status: 'available',
+            status: VEHICLE_STATUS.AVAILABLE,
             isAvailable: true,
           }
         : null
@@ -364,7 +367,7 @@ export const BookDriverPage: React.FC = () => {
     contactEmail?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedStatus, setSubmittedStatus] = useState<string>('RECEIVED');
+  const [submittedStatus, setSubmittedStatus] = useState<string>(ORDER_STATUS.RECEIVED);
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [generatedBookingRef, setGeneratedBookingRef] = useState('');
   const [submittedDetails, setSubmittedDetails] = useState<{
@@ -787,7 +790,9 @@ export const BookDriverPage: React.FC = () => {
         : undefined;
       if (matchedFleetVehicle && !nextPrimaryInlineErrors.registrationNumber) {
         const todayStr = getTodayLocalDateStr();
-        const isAvailable = Boolean(matchedFleetVehicle.isAvailable ?? (matchedFleetVehicle.status === 'available'));
+        const isAvailable = Boolean(
+          matchedFleetVehicle.isAvailable ?? (matchedFleetVehicle.status === VEHICLE_STATUS.AVAILABLE)
+        );
         if (pickupDate === todayStr && !isAvailable) {
           nextPrimaryInlineErrors.registrationNumber =
             'This vehicle is currently marked unavailable today. Pick a future date or another vehicle.';
@@ -797,7 +802,9 @@ export const BookDriverPage: React.FC = () => {
       newErrors.vehicleId = 'Please select a vehicle from your company fleet.';
     } else if (selectedVehicle) {
       const todayStr = getTodayLocalDateStr();
-      const isAvailable = Boolean(selectedVehicle.isAvailable ?? (selectedVehicle.status === 'available'));
+      const isAvailable = Boolean(
+        selectedVehicle.isAvailable ?? (selectedVehicle.status === VEHICLE_STATUS.AVAILABLE)
+      );
       // Vehicle in use today cannot be scheduled today, but can be scheduled for future dates
       if (pickupDate === todayStr && !isAvailable) {
         newErrors.vehicleId =
@@ -977,19 +984,19 @@ export const BookDriverPage: React.FC = () => {
       };
 
       let tripRequest: TripRequestData | undefined;
-      let status = 'RECEIVED';
+      let status: string = ORDER_STATUS.RECEIVED;
 
       if (editRequestId) {
         const updateRes = await updateTripRequestApi(editRequestId, payload);
         tripRequest = updateRes.data?.tripRequest;
-        status = tripRequest?.status || 'RECEIVED';
+        status = tripRequest?.status || ORDER_STATUS.RECEIVED;
         if (tripRequest) {
           updateTripRequestInCache(queryClient, tripRequest);
         }
         setSearchParams({});
       } else if (activeDraftId) {
         tripRequest = await submitDraftTripRequestApi(activeDraftId, payload);
-        status = tripRequest?.status || 'RECEIVED';
+        status = tripRequest?.status || ORDER_STATUS.RECEIVED;
         await queryClient.invalidateQueries({ queryKey: ['draftTripRequests'] });
         await draftsQuery.refetch();
         setActiveDraftId(null);
@@ -1001,7 +1008,7 @@ export const BookDriverPage: React.FC = () => {
       } else {
         const response = await createTripRequestApi(payload);
         tripRequest = response.data?.tripRequest;
-        status = tripRequest?.status || 'RECEIVED';
+        status = tripRequest?.status || ORDER_STATUS.RECEIVED;
         if (tripRequest) {
           addTripRequestToCache(queryClient, tripRequest);
         }
@@ -1051,7 +1058,10 @@ export const BookDriverPage: React.FC = () => {
       if (err instanceof TripRequestApiError) {
         errorMessage = err.message;
 
-        if (err.code === 'VEHICLE_UNAVAILABLE' || err.code === 'VEHICLE_NOT_FOUND') {
+        if (
+          err.code === API_ERROR_CODES.VEHICLE_UNAVAILABLE ||
+          err.code === API_ERROR_CODES.VEHICLE_NOT_FOUND
+        ) {
           setErrors((prev) => ({ ...prev, vehicleId: err.message }));
         }
 

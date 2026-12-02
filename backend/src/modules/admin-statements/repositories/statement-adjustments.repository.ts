@@ -4,6 +4,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/ap
 import { postLedgerEntry } from '@modules/financial-ledger/repositories/ledger-posting.repository';
 import { postStatementCharge, statementInvoiceTotal } from '@modules/financial-ledger/repositories/statement-posting';
 import type { AdjustStatementDto } from '../validations/admin-statements.validation';
+import { ADMIN_STATEMENTS_ERRORS } from '../constants/admin-statements.constants';
 
 export async function applyStatementAdjustment(
   tx: Prisma.TransactionClient, id: string, actorId: string, input: AdjustStatementDto
@@ -11,7 +12,7 @@ export async function applyStatementAdjustment(
   const statement = await tx.statement.findUnique({ where: { id } });
   if (!statement) throw new NotFoundError('Statement', id);
   if (statement.status !== 'PUBLISHED' && statement.status !== 'PAID') {
-    throw new ConflictError('Publish the statement before recording an adjustment');
+    throw new ConflictError(ADMIN_STATEMENTS_ERRORS.PUBLISH_BEFORE_ADJUST);
   }
 
   const amount = new Prisma.Decimal(input.amount);
@@ -21,14 +22,14 @@ export async function applyStatementAdjustment(
   const limit = isRefund ? paid.minus(statement.refundTotal) : outstanding;
   if (amount.lte(0) || amount.gt(limit)) {
     throw new BadRequestError(isRefund
-      ? 'Refund exceeds the remaining amount received'
-      : 'Credit note exceeds the outstanding balance');
+      ? ADMIN_STATEMENTS_ERRORS.REFUND_EXCEEDS_RECEIVED
+      : ADMIN_STATEMENTS_ERRORS.CREDIT_NOTE_EXCEEDS_BALANCE);
   }
 
   const reference = input.reference.toUpperCase();
   const key = isRefund ? `statement-refund:${reference}` : `statement-credit:${statement.companyId}:${reference}`;
   if (await tx.financialTransaction.findUnique({ where: { idempotencyKey: key } })) {
-    throw new ConflictError('This adjustment reference has already been recorded');
+    throw new ConflictError(ADMIN_STATEMENTS_ERRORS.ADJUSTMENT_REF_RECORDED);
   }
 
   const claim = await tx.statement.updateMany({
@@ -38,7 +39,7 @@ export async function applyStatementAdjustment(
       ...(amount.equals(outstanding) ? { status: 'PAID', settledAt: new Date(), settledByAdminId: actorId } : {}),
     },
   });
-  if (claim.count !== 1) throw new ConflictError('Statement changed. Refresh and retry.');
+  if (claim.count !== 1) throw new ConflictError(ADMIN_STATEMENTS_ERRORS.STATEMENT_CHANGED_RETRY);
 
   await postStatementCharge(tx, statement);
   const posting = {

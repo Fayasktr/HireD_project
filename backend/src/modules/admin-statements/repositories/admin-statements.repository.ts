@@ -13,6 +13,7 @@ import { restoreUsedCreditOnPayment } from '@shared/credit/revolving-credit.help
 
 import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
 import { PrismaClient, Prisma } from '@prisma/client';
+import { ADMIN_STATEMENTS_ERRORS } from '../constants/admin-statements.constants';
 import {
   IAdminStatementsRepository,
   StatementEntity,
@@ -316,7 +317,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
         where: { id, ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}), ...(expectedStatus ? { status: expectedStatus } : {}) },
         data,
       });
-      if (result.count !== 1) throw new ConflictError('Statement changed; reload before approving');
+      if (result.count !== 1) throw new ConflictError(ADMIN_STATEMENTS_ERRORS.STATEMENT_CHANGED_BEFORE_APPROVE);
       const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
       if (expectedStatus === 'DRAFT' && record.status === 'PENDING_VERIFICATION' && record.firstApproverAdminId) {
         await tx.approvalRequest.create({
@@ -354,7 +355,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           },
         });
         if (approvalRequestId && resolved.count !== 1) {
-          throw new ConflictError('Statement approval changed; reload before verifying.');
+          throw new ConflictError(ADMIN_STATEMENTS_ERRORS.APPROVAL_CHANGED_BEFORE_VERIFY);
         }
       }
       if (record.status === 'PUBLISHED') await postStatementCharge(tx, record);
@@ -378,13 +379,13 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
     const updated = await this.prisma.$transaction(async (tx) => {
       const statement = await tx.statement.findUnique({ where: { id } });
       if (!statement) throw new NotFoundError('Statement', id);
-      if (statement.status !== 'PUBLISHED') throw new ConflictError('Statement is no longer available for settlement');
+      if (statement.status !== 'PUBLISHED') throw new ConflictError(ADMIN_STATEMENTS_ERRORS.UNAVAILABLE_FOR_SETTLEMENT);
       const invoiceTotal = statementInvoiceTotal(statement).minus(statement.creditNoteTotal ?? 0);
       const payment = new Prisma.Decimal(input.amountPaid);
       const paid = (statement.amountPaid ?? new Prisma.Decimal(0)).plus(payment);
-      if (payment.lte(0) || paid.gt(invoiceTotal)) throw new ConflictError('Payment exceeds the outstanding balance');
+      if (payment.lte(0) || paid.gt(invoiceTotal)) throw new ConflictError(ADMIN_STATEMENTS_ERRORS.SETTLEMENT_EXCEEDS_BALANCE);
       if (await tx.financialTransaction.findUnique({ where: { idempotencyKey: `bank-payment:${input.utrNumber}` } })) {
-        throw new ConflictError('This UTR has already been recorded');
+        throw new ConflictError(ADMIN_STATEMENTS_ERRORS.UTR_RECORDED);
       }
       const claim = await tx.statement.updateMany({
         where: { id, status: 'PUBLISHED', updatedAt: statement.updatedAt },
@@ -395,7 +396,7 @@ export class PrismaAdminStatementsRepository implements IAdminStatementsReposito
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
       });
-      if (claim.count !== 1) throw new ConflictError('Statement changed before settlement');
+      if (claim.count !== 1) throw new ConflictError(ADMIN_STATEMENTS_ERRORS.STATEMENT_CHANGED_BEFORE_SETTLE);
       const record = await tx.statement.findUniqueOrThrow({ where: { id }, include: statementDetailInclude });
       const receiptNotes = [input.bankName, input.paymentDate.toISOString(), input.receiptNotes].filter(Boolean).join(' | ');
       await postStatementPayment(

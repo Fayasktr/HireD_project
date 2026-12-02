@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import {
   KeyRound,
   Copy,
@@ -28,14 +29,14 @@ export const TripB2CDetailsCard: React.FC<TripB2CDetailsCardProps> = ({ trip }) 
 
   const canViewOtp =
     Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN'
+    currentAdmin?.role === STAFF_ROLES.SUPER_ADMIN ||
+    currentAdmin?.role === STAFF_ROLES.ADMIN
 
   const canGenerateInvoice =
     Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'ACCOUNTS'
+    currentAdmin?.role === STAFF_ROLES.SUPER_ADMIN ||
+    currentAdmin?.role === STAFF_ROLES.ADMIN ||
+    currentAdmin?.role === STAFF_ROLES.ACCOUNTS
 
   const [isOtpModalOpen, setIsOtpModalOpen] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)

@@ -7,6 +7,7 @@ import {
 import { ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
 import { logger } from '@shared/utils/logger.util';
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { ADMIN_ORDERS_ERRORS } from '../constants/admin-orders.constants';
 import {
   EditPreStartTripDto,
   IAdminOrdersRepository,
@@ -46,10 +47,10 @@ export class TripPreStartEditService {
     if (actor?.regionIds) {
       const scope = resolveRegionScope(actor);
       if (scope.empty) {
-        throw new ForbiddenError('You do not have access to this trip region.');
+        throw new ForbiddenError(ADMIN_ORDERS_ERRORS.TRIP_REGION_FORBIDDEN);
       }
       if (scope.regionIds && (!existing.pickupRegionId || !scope.regionIds.includes(existing.pickupRegionId))) {
-        throw new ForbiddenError('You do not have access to this trip region.');
+        throw new ForbiddenError(ADMIN_ORDERS_ERRORS.TRIP_REGION_FORBIDDEN);
       }
       if (dto.pickupRegionId) {
         resolveRegionScope(actor, dto.pickupRegionId);

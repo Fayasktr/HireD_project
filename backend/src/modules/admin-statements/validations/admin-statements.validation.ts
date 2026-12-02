@@ -6,10 +6,10 @@
  * ==============================================================================
  */
 
+import { StatementStatus } from '@prisma/client';
 import { z } from 'zod';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+import { MONTH_YYYY_MM_REGEX as MONTH_REGEX, UUID_REGEX } from '@shared/validation/common.schemas';
+import { EXPORT_FORMATS } from '../types/admin-statements.types';
 
 export const statementIdParamSchema = z
   .object({
@@ -36,7 +36,7 @@ export const listStatementsQuerySchema = z
       .trim()
       .regex(MONTH_REGEX, 'Month must be in YYYY-MM format (e.g. 2026-10)')
       .optional(),
-    status: z.enum(['DRAFT', 'PENDING_VERIFICATION', 'VERIFIED', 'PUBLISHED', 'PAID']).optional(),
+    status: z.nativeEnum(StatementStatus).optional(),
     page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
     limit: z.coerce.number().int().min(1).max(100, 'Limit cannot exceed 100').default(20),
   })
@@ -109,7 +109,7 @@ export const exportSingleStatementQuerySchema = z
     format: z
       .preprocess(
         (val) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
-        z.enum(['pdf', 'csv', 'excel', 'xlsx'])
+        z.enum(EXPORT_FORMATS)
       )
       .optional()
       .default('pdf'),
@@ -126,11 +126,11 @@ export const exportStatementsQuerySchema = z
       .trim()
       .regex(MONTH_REGEX, 'Month must be in YYYY-MM format (e.g. 2026-10)')
       .optional(),
-    status: z.enum(['DRAFT', 'PENDING_VERIFICATION', 'VERIFIED', 'PUBLISHED', 'PAID']).optional(),
+    status: z.nativeEnum(StatementStatus).optional(),
     format: z
       .preprocess(
         (val) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
-        z.enum(['csv', 'excel', 'xlsx', 'pdf'])
+        z.enum(EXPORT_FORMATS)
       )
       .optional()
       .default('csv'),

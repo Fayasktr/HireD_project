@@ -1,23 +1,18 @@
+import { OrderSource, OrderStatus as PrismaOrderStatus } from '@prisma/client';
 import type { DispatchedTripDetailsDto } from './admin-orders.dispatch.types';
 
-export enum OrderStatus {
-  DRAFT = 'DRAFT',
-  RECEIVED = 'RECEIVED',
-  ACCEPTED = 'ACCEPTED',
-  ASSIGNED = 'ASSIGNED',
-  ONGOING = 'ONGOING',
-  DELIVERED = 'DELIVERED',
-  CLOSED = 'CLOSED',
-  REJECTED = 'REJECTED',
-  CANCELLED = 'CANCELLED',
-  COMPLETED = 'COMPLETED',
-  HELD_FOR_CREDIT_APPROVAL = 'HELD_FOR_CREDIT_APPROVAL',
-}
+export { OrderSource };
+export type { DispatchedTripDetailsDto };
 
-export enum OrderSource {
-  B2B_PORTAL = 'B2B_PORTAL',
-  PHONE_WHATSAPP = 'PHONE_WHATSAPP',
-}
+/** Admin-orders API status contract: extends Prisma OrderStatus with legacy DTO aliases mapped via toPrismaOrderStatus/fromPrismaOrderStatus. */
+export const OrderStatus = {
+  ...PrismaOrderStatus,
+  ASSIGNED: 'ASSIGNED',
+  DELIVERED: 'DELIVERED',
+  CLOSED: 'CLOSED',
+} as const;
+
+export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
 export interface AdminCompanySummaryDto {
   id: string;

@@ -1,13 +1,18 @@
 import {
+  INLINE_VEHICLE_CATEGORIES,
+  INLINE_VEHICLE_FUEL_TYPES,
+  VEHICLE_TRANSMISSIONS,
+} from '@/constants/vehicleConstants';
+import {
   normalizeRegistrationNumber,
   validateVehicleMakeAndModel,
   validateVehicleRegistration,
   type InlineVehicleInput,
 } from '@/types/vehicle';
 
-export type InlineVehicleTypeOption = 'car' | 'pickup' | 'van' | 'traveller';
-export type InlineTransmissionOption = 'manual' | 'automatic';
-export type InlineFuelTypeOption = 'petrol' | 'diesel' | 'electric' | 'cng';
+export type InlineVehicleTypeOption = (typeof INLINE_VEHICLE_CATEGORIES)[number];
+export type InlineTransmissionOption = (typeof VEHICLE_TRANSMISSIONS)[number];
+export type InlineFuelTypeOption = (typeof INLINE_VEHICLE_FUEL_TYPES)[number];
 
 export interface InlineVehicleFormState {
   registrationNumber: string;

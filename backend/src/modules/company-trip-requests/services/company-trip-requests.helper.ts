@@ -1,5 +1,7 @@
 import { BadRequestError } from '@shared/errors/app.error';
 import { extractShortPlaceName } from '@shared/location/short-place-name.util';
+import { TripCategory } from '@prisma/client';
+import { VEHICLE_FUEL_TYPE_VALUES } from '@modules/company-vehicles/constants/company-vehicles.constants';
 import {
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
@@ -71,13 +73,13 @@ export function normalizeCategoryFields(input: {
   yardRuleRequired?: boolean | null;
   customChecklistConfig?: CustomChecklistItem[] | null;
 }) {
-  const category = (input.category ?? 'DELIVERY') as B2BTripCategory;
-  const secondaryVehicleId = category === 'VEHICLE_CHANGE' ? (input.secondaryVehicleId ?? null) : null;
-  const workType = category === 'OTHER_WORKS' ? (input.workType?.trim() || null) : null;
-  const otpRequired = category === 'OTHER_WORKS' ? (input.otpRequired ?? true) : true;
-  const yardRuleRequired = input.yardRuleRequired ?? (category !== 'OTHER_WORKS');
+  const category = (input.category ?? TripCategory.DELIVERY) as B2BTripCategory;
+  const secondaryVehicleId = category === TripCategory.VEHICLE_CHANGE ? (input.secondaryVehicleId ?? null) : null;
+  const workType = category === TripCategory.OTHER_WORKS ? (input.workType?.trim() || null) : null;
+  const otpRequired = category === TripCategory.OTHER_WORKS ? (input.otpRequired ?? true) : true;
+  const yardRuleRequired = input.yardRuleRequired ?? (category !== TripCategory.OTHER_WORKS);
   const customChecklistConfig =
-    category === 'OTHER_WORKS' && input.customChecklistConfig?.length
+    category === TripCategory.OTHER_WORKS && input.customChecklistConfig?.length
       ? input.customChecklistConfig
       : null;
 
@@ -117,7 +119,7 @@ export function buildCreateTripRequestInput(
     vehicleId: vehicle?.id ?? null,
     vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : (dto.vehicleType ?? null),
     automatic: vehicle ? vehicle.transmission === 'automatic' : (dto.automatic ?? false),
-    isElectric: vehicle ? vehicle.fuelType === 'electric' : (dto.isElectric ?? false),
+    isElectric: vehicle ? vehicle.fuelType === VEHICLE_FUEL_TYPE_VALUES.ELECTRIC : (dto.isElectric ?? false),
     contactName: dto.contactName ?? null,
     contactPhone: dto.contactPhone ?? null,
     additionalPhones: dto.additionalPhones ?? [],
@@ -148,7 +150,7 @@ export function buildDraftVehicleData(
   secondary?: Partial<InlineVehicleInput> | null
 ): DraftVehicleData | null {
   const hasPrimary = hasAnyInlineVehicleValue(primary);
-  const hasSecondary = category === 'VEHICLE_CHANGE' && hasAnyInlineVehicleValue(secondary);
+  const hasSecondary = category === TripCategory.VEHICLE_CHANGE && hasAnyInlineVehicleValue(secondary);
   if (!hasPrimary && !hasSecondary) return null;
   return {
     ...(hasPrimary && primary ? { primary } : {}),
@@ -163,7 +165,7 @@ export function buildCreateDraftInput(
   vehicle: ResolvedVehicleLike | null,
   scheduledAt: Date | null
 ): Omit<CreateOrderRepoInput, 'code'> {
-  const category = dto.category ?? 'DELIVERY';
+  const category = dto.category ?? TripCategory.DELIVERY;
   const draftVehicleData = buildDraftVehicleData(category, dto.newVehicle, dto.newSecondaryVehicle);
   const previewVehicleType = vehicle
     ? vehicle.vehicleType.toLowerCase()
@@ -174,9 +176,9 @@ export function buildCreateDraftInput(
       ? dto.newVehicle.transmission === 'automatic'
       : dto.automatic ?? false;
   const previewElectric = vehicle
-    ? vehicle.fuelType === 'electric'
+    ? vehicle.fuelType === VEHICLE_FUEL_TYPE_VALUES.ELECTRIC
     : dto.newVehicle?.fuelType
-      ? dto.newVehicle.fuelType === 'electric'
+      ? dto.newVehicle.fuelType === VEHICLE_FUEL_TYPE_VALUES.ELECTRIC
       : dto.isElectric ?? false;
 
   return {
@@ -188,7 +190,7 @@ export function buildCreateDraftInput(
     ...(dto.secondaryVehicleId !== undefined && { secondaryVehicleId: dto.secondaryVehicleId }),
     ...(dto.workType !== undefined && { workType: dto.workType?.trim() || null }),
     ...(dto.otpRequired !== undefined && dto.otpRequired !== null && { otpRequired: dto.otpRequired }),
-    yardRuleRequired: dto.yardRuleRequired ?? (category !== 'OTHER_WORKS'),
+    yardRuleRequired: dto.yardRuleRequired ?? (category !== TripCategory.OTHER_WORKS),
     ...(dto.customChecklistConfig !== undefined && { customChecklistConfig: dto.customChecklistConfig }),
     pickupAddress: dto.pickupAddress ?? null,
     pickupShortName: dto.pickupShortName?.trim() || extractShortPlaceName(dto.pickupAddress),
@@ -236,7 +238,7 @@ export function buildSubmitDraftUpdateInput(
     vehicleId: vehicle?.id ?? null,
     vehicleNeeded: vehicle ? vehicle.vehicleType.toLowerCase() : (validData.vehicleType ?? null),
     automatic: vehicle ? vehicle.transmission === 'automatic' : (validData.automatic ?? false),
-    isElectric: vehicle ? vehicle.fuelType === 'electric' : (validData.isElectric ?? false),
+    isElectric: vehicle ? vehicle.fuelType === VEHICLE_FUEL_TYPE_VALUES.ELECTRIC : (validData.isElectric ?? false),
     draftVehicleData: null,
     contactName: validData.contactName ?? null,
     contactPhone: validData.contactPhone ?? null,
@@ -359,14 +361,14 @@ export function buildDraftVehicleUpdatePatch(
     dto.category !== undefined;
   if (!touched) return {};
 
-  const effectiveCategory = dto.category ?? existing.category ?? 'DELIVERY';
+  const effectiveCategory = dto.category ?? existing.category ?? TripCategory.DELIVERY;
   const nextPrimary = dto.vehicleId
     ? undefined
     : dto.newVehicle !== undefined
       ? (dto.newVehicle ?? undefined)
       : existing.draftVehicleData?.primary;
   const nextSecondary =
-    effectiveCategory !== 'VEHICLE_CHANGE' || dto.secondaryVehicleId
+    effectiveCategory !== TripCategory.VEHICLE_CHANGE || dto.secondaryVehicleId
       ? undefined
       : dto.newSecondaryVehicle !== undefined
         ? (dto.newSecondaryVehicle ?? undefined)
@@ -379,10 +381,10 @@ export function buildDraftVehicleUpdatePatch(
           vehicleId: null,
           ...(dto.newVehicle.vehicleType && { vehicleNeeded: dto.newVehicle.vehicleType.toLowerCase() }),
           ...(dto.newVehicle.transmission && { automatic: dto.newVehicle.transmission === 'automatic' }),
-          ...(dto.newVehicle.fuelType && { isElectric: dto.newVehicle.fuelType === 'electric' }),
+          ...(dto.newVehicle.fuelType && { isElectric: dto.newVehicle.fuelType === VEHICLE_FUEL_TYPE_VALUES.ELECTRIC }),
         }
       : {}),
-    ...(effectiveCategory !== 'VEHICLE_CHANGE' || (dto.newSecondaryVehicle && !dto.secondaryVehicleId)
+    ...(effectiveCategory !== TripCategory.VEHICLE_CHANGE || (dto.newSecondaryVehicle && !dto.secondaryVehicleId)
       ? { secondaryVehicleId: null }
       : {}),
   };
@@ -422,7 +424,7 @@ export function buildTripRequestUpdateInput(
       ? {
           vehicleNeeded: vehicle.vehicleType.toLowerCase(),
           automatic: vehicle.transmission === 'automatic',
-          isElectric: vehicle.fuelType === 'electric',
+          isElectric: vehicle.fuelType === VEHICLE_FUEL_TYPE_VALUES.ELECTRIC,
         }
       : {
           ...(dto.vehicleType !== undefined && { vehicleNeeded: dto.vehicleType }),
@@ -462,7 +464,7 @@ export function validateDraftSubmissionPayload(
     existingTime = `${hours}:${minutes}`;
   }
 
-  const category = (payload?.category ?? existing.category ?? 'DELIVERY') as B2BTripCategory;
+  const category = (payload?.category ?? existing.category ?? TripCategory.DELIVERY) as B2BTripCategory;
   const switchedCategory =
     payload?.category !== undefined && payload?.category !== null && payload.category !== existing.category;
 
@@ -480,7 +482,7 @@ export function validateDraftSubmissionPayload(
       : (existing.draftVehicleData?.primary ?? undefined);
 
   const resolvedSecondaryId =
-    category === 'VEHICLE_CHANGE'
+    category === TripCategory.VEHICLE_CHANGE
       ? (payload?.newSecondaryVehicle
           ? undefined
           : payload?.secondaryVehicleId !== undefined
@@ -490,7 +492,7 @@ export function validateDraftSubmissionPayload(
               : existing.secondaryVehicleId)
       : null;
   const resolvedNewSecondaryVehicle =
-    category === 'VEHICLE_CHANGE'
+    category === TripCategory.VEHICLE_CHANGE
       ? (payload?.secondaryVehicleId
           ? undefined
           : payload?.newSecondaryVehicle !== undefined
@@ -505,21 +507,21 @@ export function validateDraftSubmissionPayload(
     secondaryVehicleId: resolvedSecondaryId,
     newSecondaryVehicle: resolvedNewSecondaryVehicle,
     workType:
-      category === 'OTHER_WORKS'
+      category === TripCategory.OTHER_WORKS
         ? (payload?.workType !== undefined ? payload.workType : existing.workType)
         : null,
     otpRequired:
-      category === 'OTHER_WORKS'
+      category === TripCategory.OTHER_WORKS
         ? (payload?.otpRequired !== undefined && payload?.otpRequired !== null ? payload.otpRequired : existing.otpRequired)
         : (payload?.otpRequired ?? true),
     yardRuleRequired:
       payload?.yardRuleRequired !== undefined && payload?.yardRuleRequired !== null
         ? payload.yardRuleRequired
         : switchedCategory
-          ? category !== 'OTHER_WORKS'
+          ? category !== TripCategory.OTHER_WORKS
           : existing.yardRuleRequired,
     customChecklistConfig:
-      category === 'OTHER_WORKS'
+      category === TripCategory.OTHER_WORKS
         ? (payload?.customChecklistConfig !== undefined ? payload.customChecklistConfig : existing.customChecklistConfig)
         : (payload?.customChecklistConfig ?? null),
     pickupAddress: payload?.pickupAddress ?? existing.pickupAddress ?? undefined,

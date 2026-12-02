@@ -1,4 +1,7 @@
 import { API_ENDPOINTS } from '@/constants/apiEndpoints';
+import { HTTP_STATUS } from '@/constants/httpStatus';
+import { API_ERROR_CODES } from '@/constants/errorCodes';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
 import {
   type B2BTripCategory,
   type SerializedChecklistItem,
@@ -326,7 +329,7 @@ import { AppApiError } from './api/errors';
 export class TripRequestApiError extends AppApiError {
   constructor(
     message: string,
-    statusCode: number = 400,
+    statusCode: number = HTTP_STATUS.BAD_REQUEST,
     code: string = 'TRIP_REQUEST_ERROR',
     details: ApiValidationErrorDetail[] | null = null,
     fieldErrors: Record<string, string> = {}
@@ -371,9 +374,12 @@ function parseApiError(errorData: unknown, statusCode: number, fallbackMsg: stri
     }
   }
 
-  if (code === 'ACCOUNT_SUSPENDED' || (statusCode === 403 && code === 'ACCOUNT_SUSPENDED')) {
+  if (
+    code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+    (statusCode === HTTP_STATUS.FORBIDDEN && code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
+  ) {
     triggerAccountSuspension(reason || message);
-  } else if (statusCode === 401) {
+  } else if (statusCode === HTTP_STATUS.UNAUTHORIZED) {
     notifySessionExpired();
   }
 
@@ -467,8 +473,8 @@ export async function createTripRequestApi(
   if (!token) {
     throw new TripRequestApiError(
       'Authentication session required. Please log in with your corporate credentials to book a driver.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -556,7 +562,7 @@ export async function createTripRequestApi(
       parseApiError(
         responseData,
         response.status,
-        response.status === 401
+        response.status === HTTP_STATUS.UNAUTHORIZED
           ? 'Session expired or unauthorized. Please re-authenticate.'
           : 'Failed to submit driver trip request. Please review the form fields.'
       );
@@ -578,7 +584,7 @@ export async function createTripRequestApi(
 
     throw new TripRequestApiError(
       (err as Error).message || 'An unexpected error occurred while submitting your trip request.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }
@@ -596,8 +602,8 @@ export async function getTripRequestsApi(
   if (!token) {
     throw new TripRequestApiError(
       'Authentication session required. Please log in.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -647,7 +653,10 @@ export async function getTripRequestsApi(
     return responseData as ListTripRequestsResponse;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error fetching trip requests', 500);
+    throw new TripRequestApiError(
+      (err as Error).message || 'Error fetching trip requests',
+      HTTP_STATUS.INTERNAL_SERVER_ERROR
+    );
   }
 }
 
@@ -670,8 +679,8 @@ export async function getVehicleScheduledTripsApi(
   if (!token) {
     throw new TripRequestApiError(
       'Authentication session required. Please log in.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -709,7 +718,10 @@ export async function getVehicleScheduledTripsApi(
     return responseData as ListTripRequestsResponse;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error fetching vehicle schedule', 500);
+    throw new TripRequestApiError(
+      (err as Error).message || 'Error fetching vehicle schedule',
+      HTTP_STATUS.INTERNAL_SERVER_ERROR
+    );
   }
 }
 
@@ -723,7 +735,11 @@ export async function getTripRequestByIdApi(
 ): Promise<GetTripRequestDetailsResponse> {
   const token = customToken || tokenStorage.getAccessToken();
   if (!token) {
-    throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
+    throw new TripRequestApiError(
+      'Authentication session required.',
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
+    );
   }
 
   try {
@@ -745,7 +761,10 @@ export async function getTripRequestByIdApi(
     return responseData as GetTripRequestDetailsResponse;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Error retrieving trip request details', 500);
+    throw new TripRequestApiError(
+      (err as Error).message || 'Error retrieving trip request details',
+      HTTP_STATUS.INTERNAL_SERVER_ERROR
+    );
   }
 }
 
@@ -765,16 +784,16 @@ export async function updateTripRequestApi(
   if (!token) {
     throw new TripRequestApiError(
       'Authentication session required. Please log in with your corporate credentials.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
   if (!id || typeof id !== 'string' || !id.trim()) {
     throw new TripRequestApiError(
       'Valid trip request ID is required for update.',
-      400,
-      'VALIDATION_ERROR'
+      HTTP_STATUS.BAD_REQUEST,
+      API_ERROR_CODES.VALIDATION_ERROR
     );
   }
 
@@ -867,11 +886,11 @@ export async function updateTripRequestApi(
       parseApiError(
         responseData,
         response.status,
-        response.status === 409
+        response.status === HTTP_STATUS.CONFLICT
           ? 'This vehicle already has a driver request at that time. Choose another vehicle or time.'
-          : response.status === 404
+          : response.status === HTTP_STATUS.NOT_FOUND
             ? "We couldn't find what you were looking for."
-            : response.status === 401
+            : response.status === HTTP_STATUS.UNAUTHORIZED
               ? 'Invalid credentials. Please log in again.'
               : `Failed to update trip request #${id}. Please check the information and try again.`
       );
@@ -891,7 +910,7 @@ export async function updateTripRequestApi(
 
     throw new TripRequestApiError(
       (err as Error).message || 'An unexpected error occurred while updating the trip request.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }
@@ -913,16 +932,16 @@ export async function deleteTripRequestApi(
   if (!token) {
     throw new TripRequestApiError(
       'Authentication session required. Please log in with your corporate credentials.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
   if (!id || typeof id !== 'string' || !id.trim()) {
     throw new TripRequestApiError(
       'Valid trip request ID is required for cancellation.',
-      400,
-      'VALIDATION_ERROR'
+      HTTP_STATUS.BAD_REQUEST,
+      API_ERROR_CODES.VALIDATION_ERROR
     );
   }
 
@@ -943,11 +962,11 @@ export async function deleteTripRequestApi(
       parseApiError(
         responseData,
         response.status,
-        response.status === 404
+        response.status === HTTP_STATUS.NOT_FOUND
           ? "We couldn't find what you were looking for."
-          : response.status === 401
+          : response.status === HTTP_STATUS.UNAUTHORIZED
             ? 'Invalid credentials. Please log in again.'
-            : response.status === 400
+            : response.status === HTTP_STATUS.BAD_REQUEST
               ? 'Cannot cancel a trip request that has already been assigned to a driver or is not in received status.'
               : `Failed to cancel driver request #${id}.`
       );
@@ -967,7 +986,7 @@ export async function deleteTripRequestApi(
 
     throw new TripRequestApiError(
       (err as Error).message || 'An unexpected error occurred while cancelling the trip request.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }
@@ -1098,7 +1117,7 @@ export function updateLocalDraft(id: string, payload: SaveDraftPayload): TripReq
     target = {
       id,
       code: `DFT-${Math.floor(1000 + Math.random() * 9000)}`,
-      status: 'DRAFT',
+      status: ORDER_STATUS.DRAFT,
       source: 'B2B_PORTAL',
       companyId: '',
       pickupAddress: payload.pickupAddress || '',
@@ -1270,7 +1289,7 @@ export async function getDraftTripRequestByIdApi(id: string): Promise<TripReques
   if (!token || id.startsWith('draft-')) {
     const local = getLocalDrafts().find((d) => d.id === id);
     if (!local) {
-      throw new TripRequestApiError('Draft not found.', 404, 'NOT_FOUND');
+      throw new TripRequestApiError('Draft not found.', HTTP_STATUS.NOT_FOUND, API_ERROR_CODES.NOT_FOUND);
     }
     return local;
   }
@@ -1293,13 +1312,16 @@ export async function getDraftTripRequestByIdApi(id: string): Promise<TripReques
 
     const draft = responseData?.data?.tripRequest || responseData?.data?.draft;
     if (!draft) {
-      throw new TripRequestApiError('Draft not found.', 404, 'NOT_FOUND');
+      throw new TripRequestApiError('Draft not found.', HTTP_STATUS.NOT_FOUND, API_ERROR_CODES.NOT_FOUND);
     }
 
     return draft as TripRequestData;
   } catch (err) {
     if (err instanceof TripRequestApiError) throw err;
-    throw new TripRequestApiError((err as Error).message || 'Failed to fetch draft', 500);
+    throw new TripRequestApiError(
+      (err as Error).message || 'Failed to fetch draft',
+      HTTP_STATUS.INTERNAL_SERVER_ERROR
+    );
   }
 }
 
@@ -1313,7 +1335,11 @@ export async function submitDraftTripRequestApi(
 ): Promise<TripRequestData> {
   const token = tokenStorage.getAccessToken();
   if (!token) {
-    throw new TripRequestApiError('Authentication session required.', 401, 'UNAUTHORIZED');
+    throw new TripRequestApiError(
+      'Authentication session required.',
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
+    );
   }
 
   const sanitizedBody: Record<string, unknown> = payload ? { ...payload } : {};
@@ -1350,7 +1376,7 @@ export async function submitDraftTripRequestApi(
 
   const tripRequest = responseData?.data?.tripRequest;
   if (!tripRequest) {
-    throw new TripRequestApiError('Failed to submit draft.', 500);
+    throw new TripRequestApiError('Failed to submit draft.', HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 
   removeLocalDraft(id);
@@ -1389,7 +1415,7 @@ export async function createDraftTripRequestApi(
   const localFallbackDraft: TripRequestData = {
     id: draftId,
     code: draftCode,
-    status: 'DRAFT',
+    status: ORDER_STATUS.DRAFT,
     source: 'B2B_PORTAL',
     companyId: '',
     category: payload.category,
@@ -1622,7 +1648,11 @@ export async function getActiveTripsApi(
 ): Promise<GetActiveTripsResponse> {
   const activeToken = token || tokenStorage.getAccessToken();
   if (!activeToken) {
-    throw new TripRequestApiError('Authentication required to fetch active trips.', 401, 'AUTH_REQUIRED');
+    throw new TripRequestApiError(
+      'Authentication required to fetch active trips.',
+      HTTP_STATUS.UNAUTHORIZED,
+      'AUTH_REQUIRED'
+    );
   }
 
   return apiClient.get<GetActiveTripsResponse>(API_ENDPOINTS.TRIP_REQUESTS.ACTIVE_TRIPS, {
@@ -1671,7 +1701,11 @@ export async function getOrderDeliveryOtpApi(
 ): Promise<OrderDeliveryOtpData> {
   const activeToken = token || tokenStorage.getAccessToken();
   if (!activeToken) {
-    throw new TripRequestApiError('Authentication required to fetch closure OTP.', 401, 'AUTH_REQUIRED');
+    throw new TripRequestApiError(
+      'Authentication required to fetch closure OTP.',
+      HTTP_STATUS.UNAUTHORIZED,
+      'AUTH_REQUIRED'
+    );
   }
 
   const res = await apiClient.get<GetOrderDeliveryOtpResponse>(

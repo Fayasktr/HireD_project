@@ -7,6 +7,11 @@ import { AppError, BadRequestError, ForbiddenError } from '@shared/errors/app.er
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { sendError, sendSuccess } from '../../../shared/utils/response.util';
 import { IApprovalsService } from '../types/approvals.types';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import {
+  ADMIN_APPROVALS_ERRORS,
+  ADMIN_APPROVALS_MESSAGES,
+} from '../constants/admin-approvals.constants';
 
 export class ApprovalsController {
   constructor(private readonly service: IApprovalsService) {}
@@ -16,7 +21,7 @@ export class ApprovalsController {
     next: NextFunction,
     action: () => Promise<unknown>,
     message: string,
-    statusCode = 200
+    statusCode: number = HTTP_STATUS.OK
   ): Promise<void> {
     try {
       sendSuccess(res, await action(), message, statusCode);
@@ -55,7 +60,7 @@ export class ApprovalsController {
     if (!driverChart && requestType !== 'COMPANY_CREDIT_LIMIT' && requestType !== 'CLIENT_PRICE_CHART') return;
     const global = driverChart || (requestType === 'CLIENT_PRICE_CHART' && targetId === 'GLOBAL');
     if (!global && !z.string().uuid().safeParse(targetId).success) {
-      throw new BadRequestError('A valid company ID is required.');
+      throw new BadRequestError(ADMIN_APPROVALS_ERRORS.VALID_COMPANY_ID_REQUIRED);
     }
     const access = policy === 'proposal' ? 'proposal'
       : policy === 'read' && (driverChart || requestType === 'CLIENT_PRICE_CHART') ? 'charts' : 'finance';
@@ -67,7 +72,7 @@ export class ApprovalsController {
       res,
       next,
       () => this.service.listApprovals({ ...req.query as any, statementRegionIds: this.statementRegionIds(req), companyFinanceScope: this.financeScope(res), reviewer: this.reviewer(res) }),
-      'Approval requests retrieved successfully.'
+      ADMIN_APPROVALS_MESSAGES.LIST_RETRIEVED
     );
 
   getApprovalById = (req: Request, res: Response, next: NextFunction) =>
@@ -79,7 +84,7 @@ export class ApprovalsController {
         await this.assertApprovalScope(res, record.requestType, record.targetType, record.targetId, 'read');
         return record;
       },
-      'Approval request retrieved successfully.'
+      ADMIN_APPROVALS_MESSAGES.DETAIL_RETRIEVED
     );
 
   createApprovalRequest = (req: Request, res: Response, next: NextFunction) => {
@@ -90,31 +95,31 @@ export class ApprovalsController {
       async () => {
         const { requestType, targetType } = req.body;
         if (res.locals.user.role === 'LEAD_HEAD') {
-          throw new ForbiddenError('Lead/Head accounts review requests from the Approvals Desk.');
+          throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.LEAD_HEAD_CANNOT_CREATE);
         }
         if (['STATEMENT', 'TRIP', 'B2C_PACKAGE'].includes(targetType) ||
             ['OUTSOURCED_PAYOUT', 'BACKDATED_TRIP'].includes(requestType)) {
-          throw new BadRequestError('Submit this approval through its workflow.');
+          throw new BadRequestError(ADMIN_APPROVALS_ERRORS.USE_WORKFLOW);
         }
         if ((['COMPANY_CREDIT_LIMIT', 'CLIENT_PRICE_CHART'].includes(requestType) && targetType !== 'COMPANY') ||
             (requestType === 'DRIVER_SALARY_CHANGE' && !['DRIVER_PAYOUT_CHART', 'DRIVER'].includes(targetType))) {
-          throw new BadRequestError('Invalid approval target for this request type.');
+          throw new BadRequestError(ADMIN_APPROVALS_ERRORS.INVALID_APPROVAL_TARGET);
         }
         if (requestType === 'DRIVER_SALARY_CHANGE' && targetType === 'DRIVER') {
-          if (!['HR', 'ACCOUNTS', 'ADMIN', 'SUPER_ADMIN'].includes(res.locals.user.role)) {
-            throw new ForbiddenError('You do not have permission to propose a salaried percentage.');
+          if (!(STAFF_ROLE_GROUPS.PRICE_CHART_WRITE as readonly string[]).includes(res.locals.user.role)) {
+            throw new ForbiddenError(ADMIN_APPROVALS_ERRORS.SALARY_PERCENT_FORBIDDEN);
           }
           const salaryChange = z.object({
             salaryPayoutPercent: z.number().min(0).max(100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))),
           }).strict()
             .safeParse(req.body.payloadJson);
-          if (!salaryChange.success) throw new BadRequestError('Specify a salary payout percentage from 0 to 100.');
+          if (!salaryChange.success) throw new BadRequestError(ADMIN_APPROVALS_ERRORS.INVALID_SALARY_PERCENT);
         }
         await this.assertApprovalScope(res, req.body.requestType, req.body.targetType, req.body.targetId, 'proposal');
         return this.service.createApprovalRequest(adminId, req.body, this.reviewer(res));
       },
-      'Approval request submitted successfully.',
-      201
+      ADMIN_APPROVALS_MESSAGES.SUBMITTED,
+      HTTP_STATUS.CREATED
     );
   };
 
@@ -130,7 +135,7 @@ export class ApprovalsController {
         await this.assertApprovalScope(res, record.requestType, record.targetType, record.targetId, 'decision');
         return this.service.decideApproval(req.params.id, adminId, req.body, adminRole, scope, this.reviewer(res).regionIds);
       },
-      'Approval decision recorded successfully.'
+      ADMIN_APPROVALS_MESSAGES.DECIDED
     );
   };
 }

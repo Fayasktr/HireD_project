@@ -1,8 +1,10 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { HTTP_STATUS } from '../constants/httpStatus';
+import type { ClientPricingModeValue } from '../constants/orderStatuses';
 import { apiClient } from './api/apiClient';
 import { AppApiError } from './api/errors';
 
-export type ClientPricingMode = 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
+export type ClientPricingMode = ClientPricingModeValue;
 export type ClientRateCardSource = 'COMPANY_CUSTOM' | 'GLOBAL_DEFAULT';
 
 export interface RateCardBand {
@@ -104,7 +106,7 @@ export const rateCardService = {
       );
       return unwrapData(res);
     } catch (error) {
-      if (error instanceof AppApiError && error.statusCode === 404) {
+      if (error instanceof AppApiError && error.statusCode === HTTP_STATUS.NOT_FOUND) {
         return null;
       }
       throw error;
@@ -127,7 +129,10 @@ export const rateCardService = {
       }
       return data;
     } catch (error) {
-      if (error instanceof AppApiError && (error.statusCode === 404 || error.statusCode === 400)) {
+      if (
+        error instanceof AppApiError &&
+        (error.statusCode === HTTP_STATUS.NOT_FOUND || error.statusCode === HTTP_STATUS.BAD_REQUEST)
+      ) {
         return null;
       }
       throw error;

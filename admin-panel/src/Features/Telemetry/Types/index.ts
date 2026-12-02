@@ -1,5 +1,6 @@
-export type DelaySeverity = 'ON_TIME' | 'DELAYED' | 'CRITICAL'
-export type DelayStatusFilter = 'ALL' | 'ON_TIME' | 'DELAYED' | 'CRITICAL'
+import type { DelaySeverity, DelayStatusFilter } from '../Constants/TelemetryConstants'
+
+export type { DelaySeverity, DelayStatusFilter }
 
 interface TripLocation {
   address: string

@@ -13,6 +13,7 @@ import {
   B2B_TRIP_CATEGORIES,
   type B2BTripCategory,
 } from '../../constants/tripCategories';
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 
 function escapeHtml(value: string): string {
   return value
@@ -80,7 +81,7 @@ export function exportTripsToCsv(trips: HistoryTrip[]): void {
     `"${t.vehicle.name} [${t.vehicle.plate}]"`,
     t.fareBase,
     t.fareTotal,
-    `"COMPLETED"`,
+    `"${ORDER_STATUS.COMPLETED}"`,
     `"YES [${t.otpCode}]"`,
   ]);
 

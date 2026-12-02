@@ -4,15 +4,19 @@
  * Strictly enforces Separation of Duty (Maker != Checker).
  */
 
-export type ApprovalRequestType =
-  | 'CLIENT_PRICE_CHART'
-  | 'COMPANY_CREDIT_LIMIT'
-  | 'OUTSOURCED_PAYOUT'
-  | 'BACKDATED_TRIP'
-  | 'DRIVER_SALARY_CHANGE'
-  | 'GENERAL'
+import type {
+  ApprovalEntityType,
+  ApprovalRequestType,
+  ApprovalStatus,
+  BackendApprovalStatus,
+} from './Constants/ApprovalsConstants'
 
-export type BackendApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type {
+  ApprovalEntityType,
+  ApprovalRequestType,
+  ApprovalStatus,
+  BackendApprovalStatus,
+}
 
 export interface ApprovalRecord {
   id: string
@@ -71,23 +75,6 @@ export interface CreateApprovalPayload {
   targetId: string
   payloadJson: Record<string, unknown>
 }
-
-export type ApprovalStatus =
-  | 'DRAFT'
-  | 'PENDING_MAKER'
-  | 'PENDING_CHECKER'
-  | 'APPROVED'
-  | 'REJECTED'
-
-export type ApprovalEntityType =
-  | 'STATEMENT'
-  | 'BACKDATED_TRIP'
-  | 'CREDIT_LIMIT_OVERRIDE'
-  | 'PRICE_CHART'
-  | 'DISCREPANCY_DECISION'
-  | 'OUTSOURCED_SHARE'
-  | 'SALARY_CHANGE'
-  | 'GENERAL'
 
 export interface ApprovalItem {
   id: string

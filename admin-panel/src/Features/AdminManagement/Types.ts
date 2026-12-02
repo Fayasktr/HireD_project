@@ -1,7 +1,7 @@
 import type { AdminRole } from '@/Features/Auth/Utils/Permissions'
+import type { AdminStatus } from './Constants/AdminManagementConstants'
 
-export type { AdminRole }
-export type AdminStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | 'INACTIVE' | string
+export type { AdminRole, AdminStatus }
 
 export interface StaffRegionSummary {
   id: string

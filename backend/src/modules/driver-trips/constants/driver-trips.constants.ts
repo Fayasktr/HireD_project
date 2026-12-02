@@ -1,0 +1,18 @@
+export const DRIVER_TRIPS_MESSAGES = {
+  TRIPS_RETRIEVED: 'Trips retrieved successfully',
+  SUPPORT_CONTACT_RETRIEVED: 'Trip support contact retrieved successfully',
+  TRIP_STARTED: 'Trip started successfully',
+  CHECKLIST_ITEM_SAVED: 'Trip checklist item saved',
+  TRIP_CLOSED: 'Trip closed successfully',
+  EXPENSE_CONFIRMATION_SAVED: 'Trip expense confirmation saved',
+  CLOSURE_EVIDENCE_SAVED: 'Trip closure evidence saved',
+  CLOSURE_OTP_STATUS_RETRIEVED: 'Trip closure OTP status retrieved',
+  DISCREPANCY_EXPLANATION_SUBMITTED: 'Discrepancy explanation submitted successfully',
+  CONCERN_RETRIEVED: 'Concern retrieved successfully',
+  START_SELFIE_URL_CREATED: 'Start selfie upload URL created',
+  EVIDENCE_URL_CREATED: 'Trip evidence upload URL created',
+  END_SELFIE_URL_CREATED: 'End selfie upload URL created',
+  END_SELFIE_VERIFIED: 'End selfie verified successfully',
+  EXPENSE_RECEIPT_URL_CREATED: 'Expense receipt upload URL created',
+  EXPENSE_ADDED: 'Expense added successfully',
+} as const;

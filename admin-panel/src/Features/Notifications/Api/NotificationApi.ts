@@ -1,5 +1,5 @@
 import { httpClient } from '@/Lib/Http/Client'
-import { NOTIFICATION_ENDPOINTS } from './NotificationEndpoints'
+import { NOTIFICATION_ENDPOINTS } from './Endpoints'
 import type {
   ListNotificationsParams,
   NotificationListResponse,

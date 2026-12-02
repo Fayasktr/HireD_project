@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DASHBOARD_ANALYTICS_PERIODS } from '../constants/company-dashboard.constants';
 
 const validCalendarDate = (value: string): boolean => {
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -14,7 +15,7 @@ export const companyDashboardOverviewQuerySchema = z.object({
 export type CompanyDashboardOverviewQuery = z.infer<typeof companyDashboardOverviewQuerySchema>;
 
 export const companyDashboardAnalyticsQuerySchema = z.object({
-  period: z.enum(['day', 'week', 'month', 'year'], {
+  period: z.enum(DASHBOARD_ANALYTICS_PERIODS, {
     required_error: 'The period query parameter must be one of: day, week, month, year.',
     invalid_type_error: 'The period query parameter must be one of: day, week, month, year.',
   }),

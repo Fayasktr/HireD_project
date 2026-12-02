@@ -8,21 +8,13 @@ import {
   dashboardTripsQuerySchema,
 } from '../validations/admin-dashboard.validation';
 
-const DASHBOARD_TRIPS_ROLES = [
-  'SUPER_ADMIN',
-  'ADMIN',
-  'OPERATIONS_EXECUTIVE',
-  'LEAD_HEAD',
-  'ACCOUNTS',
-] as const;
-
 export function createAdminDashboardModuleRouter(
   controller: AdminDashboardController,
   authMiddleware?: RequestHandler
 ): Router {
   const router = Router();
   const allStaffAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
-  const tripsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: DASHBOARD_TRIPS_ROLES });
+  const tripsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.REPORTS_OPERATIONAL });
   const availabilityAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
 

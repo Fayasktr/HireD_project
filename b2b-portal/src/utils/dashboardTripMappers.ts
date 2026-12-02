@@ -2,6 +2,7 @@ import type { TransportationRequestItem, TimelineEvent, RequestStatus } from '..
 import type { TransportRequest } from '../components/dashboard/RequestsTable';
 import type { ActiveJourneyItem } from '../components/dashboard/ActiveJourneysSection';
 import type { ScheduledDeparture } from '../components/dashboard/ScheduleCard';
+import { ORDER_STATUS } from '../constants/orderStatuses';
 
 /**
  * Pure Domain Mappers: Transforms dashboard-specific data contracts
@@ -18,28 +19,28 @@ import type { ScheduledDeparture } from '../components/dashboard/ScheduleCard';
  */
 export function mapTransportRequestToItem(req: TransportRequest): TransportationRequestItem {
   const upperStatus = (req.status || '').toUpperCase();
-  const isCancelled = upperStatus === 'CANCELLED';
-  const isRejected = upperStatus === 'REJECTED';
-  const isAccepted = upperStatus === 'ACCEPTED';
-  const isReceived = upperStatus === 'RECEIVED';
-  const isDriverAssigned = upperStatus === 'DRIVER_ASSIGNED';
-  const isOngoing = upperStatus === 'ONGOING';
-  const isCompleted = upperStatus === 'COMPLETED';
+  const isCancelled = upperStatus === ORDER_STATUS.CANCELLED;
+  const isRejected = upperStatus === ORDER_STATUS.REJECTED;
+  const isAccepted = upperStatus === ORDER_STATUS.ACCEPTED;
+  const isReceived = upperStatus === ORDER_STATUS.RECEIVED;
+  const isDriverAssigned = upperStatus === ORDER_STATUS.DRIVER_ASSIGNED;
+  const isOngoing = upperStatus === ORDER_STATUS.ONGOING;
+  const isCompleted = upperStatus === ORDER_STATUS.COMPLETED;
 
   const normalizedStatus: RequestStatus = isCancelled
-    ? 'CANCELLED'
+    ? ORDER_STATUS.CANCELLED
     : isRejected
-      ? 'REJECTED'
+      ? ORDER_STATUS.REJECTED
       : isCompleted
-        ? 'COMPLETED'
+        ? ORDER_STATUS.COMPLETED
         : isOngoing
-          ? 'ONGOING'
+          ? ORDER_STATUS.ONGOING
           : isDriverAssigned
-            ? 'DRIVER_ASSIGNED'
+            ? ORDER_STATUS.DRIVER_ASSIGNED
             : isAccepted
-              ? 'ACCEPTED'
+              ? ORDER_STATUS.ACCEPTED
               : isReceived
-                ? 'RECEIVED'
+                ? ORDER_STATUS.RECEIVED
                 : 'PENDING_REVIEW';
 
   const statusColor: TransportationRequestItem['statusColor'] = isCancelled || isRejected
@@ -218,7 +219,7 @@ export function mapActiveJourneyToItem(journey: ActiveJourneyItem): Transportati
         phone: '+91 80 4000 8899',
         vehicleText: `${journey.vehicleModel} • ${journey.plateNumber}`,
       },
-    status: 'ONGOING',
+    status: ORDER_STATUS.ONGOING,
     statusDisplay: 'In Transit',
     statusColor: 'green',
     lifecycleTimeline,
@@ -241,14 +242,14 @@ export function mapActiveJourneyToItem(journey: ActiveJourneyItem): Transportati
  */
 export function mapScheduledDepartureToItem(dep: ScheduledDeparture): TransportationRequestItem {
   const upperStatus = (dep.status || '').toUpperCase();
-  const isAssigned = upperStatus === 'DRIVER_ASSIGNED' || upperStatus === 'ASSIGNED';
-  const isPending = upperStatus === 'PENDING_ASSIGNMENT' || upperStatus === 'RECEIVED';
+  const isAssigned = upperStatus === ORDER_STATUS.DRIVER_ASSIGNED || upperStatus === 'ASSIGNED';
+  const isPending = upperStatus === 'PENDING_ASSIGNMENT' || upperStatus === ORDER_STATUS.RECEIVED;
 
   const normalizedStatus: RequestStatus = isAssigned
-    ? 'DRIVER_ASSIGNED'
+    ? ORDER_STATUS.DRIVER_ASSIGNED
     : isPending
-      ? 'RECEIVED'
-      : 'ACCEPTED';
+      ? ORDER_STATUS.RECEIVED
+      : ORDER_STATUS.ACCEPTED;
 
   const statusColor: TransportationRequestItem['statusColor'] = isAssigned
     ? 'green'

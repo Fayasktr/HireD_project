@@ -8,6 +8,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
 import { STATUS_DOT_CLASS } from './myRequestsData';
 import {
   canShowDetails,
@@ -85,7 +86,9 @@ export const RequestCard: React.FC<RequestCardProps> = ({
   } = request;
 
   const isAcceptedOrActive =
-    status === 'ACCEPTED' || status === 'DRIVER_ASSIGNED' || status === 'ONGOING';
+    status === ORDER_STATUS.ACCEPTED ||
+    status === ORDER_STATUS.DRIVER_ASSIGNED ||
+    status === ORDER_STATUS.ONGOING;
   const completedAmount = totalAmount ?? tripAmount ?? estimatedAmount;
   const preAcceptAmount = estimatedAmount ?? tripAmount;
 
@@ -191,7 +194,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         {/* Right Allocation & Actions Column */}
         <div className="card-side-col">
           {/* 1. Fare / Amount Breakdown Box */}
-          {status === 'COMPLETED' && completedAmount !== undefined ? (
+          {status === ORDER_STATUS.COMPLETED && completedAmount !== undefined ? (
             <div className="card-fare-badge completed">
               <div className="card-fare-header">
                 <span className="card-fare-label">Total Trip Amount</span>
@@ -208,7 +211,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
               )}
             </div>
           ) : isAcceptedOrActive && tripAmount !== undefined ? (
-            <div className={`card-fare-badge ${status === 'DRIVER_ASSIGNED' ? 'purple' : 'blue'}`}>
+            <div className={`card-fare-badge ${status === ORDER_STATUS.DRIVER_ASSIGNED ? 'purple' : 'blue'}`}>
               <div className="card-fare-header">
                 <span className="card-fare-label">Accepted Amount</span>
                 <span className="card-fare-amount font-mono">
@@ -217,7 +220,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
               </div>
             </div>
           ) : (isAcceptedOrActive ? estimatedAmount : preAcceptAmount) !== undefined &&
-            status !== 'COMPLETED' ? (
+            status !== ORDER_STATUS.COMPLETED ? (
             <div className="card-fare-badge default">
               <div className="card-fare-header">
                 <span className="card-fare-label">Estimated Fare</span>
@@ -266,7 +269,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 </button>
               )}
             </div>
-          ) : status === 'REJECTED' && rejectionNotice ? (
+          ) : status === ORDER_STATUS.REJECTED && rejectionNotice ? (
             <div className="card-notice-box rose">
               <div className="card-notice-title">
                 <AlertTriangle size={13} className="text-rose-600" />

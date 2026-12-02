@@ -20,6 +20,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
 import { useTripRequestDetails, useOrderDeliveryOtp } from '../../hooks/useTripRequests';
 import { getClosureOtpLabel } from '../../services/tripRequestService';
 import { toast } from '../../store/useToastStore';
@@ -63,7 +64,12 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
   const [otpCopied, setOtpCopied] = useState(false);
   const isOtpStatusEligible = Boolean(
     request &&
-      ['ACCEPTED', 'DRIVER_ASSIGNED', 'ONGOING', 'IN_PROGRESS'].includes(request.status)
+      [
+        ORDER_STATUS.ACCEPTED,
+        ORDER_STATUS.DRIVER_ASSIGNED,
+        ORDER_STATUS.ONGOING,
+        'IN_PROGRESS',
+      ].includes(request.status)
   );
   const isOtpExplicitlyDisabled =
     request?.categoryMeta?.otpRequired === false ||
@@ -251,7 +257,7 @@ export const RequestDetailsDrawer: React.FC<RequestDetailsDrawerProps> = ({
 
         {/* Scrollable Content Body */}
         <div className="drawer-body-scrollable">
-          {request.status === 'HELD_FOR_CREDIT_APPROVAL' && (
+          {request.status === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL && (
             <div
               role="alert"
               className="mb-4 flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900"

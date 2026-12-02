@@ -1,4 +1,20 @@
-export type SettlementFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'
+import type {
+  DriverSettlementStatus,
+  ExpenseStatus,
+  ExpenseType,
+  MonthlyPayoutFilterStatus,
+  MonthlyPayoutStatus,
+  SettlementFrequency,
+} from '../Constants/PayrollConstants'
+
+export type {
+  DriverSettlementStatus,
+  ExpenseStatus,
+  ExpenseType,
+  MonthlyPayoutFilterStatus,
+  MonthlyPayoutStatus,
+  SettlementFrequency,
+}
 
 export interface PayrollConfig {
   defaultDriverSplitPercent: number
@@ -18,8 +34,6 @@ export interface UpdatePayrollConfigPayload {
   settlementFrequency: SettlementFrequency
   auditReason: string
 }
-
-export type DriverSettlementStatus = 'PENDING' | 'SETTLED' | 'HELD'
 
 export interface DriverSettlementItem {
   driverId: string
@@ -62,9 +76,6 @@ export interface PayoutBatch {
   notes?: string
   items: PayoutBatchDisbursementItem[]
 }
-
-export type ExpenseType = 'FUEL' | 'TOLL' | 'PARKING' | 'REPAIR' | 'OTHER'
-export type ExpenseStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
 export interface PendingExpense {
   id: string
@@ -147,9 +158,6 @@ export interface PayrollMetrics {
 // -------------------------------------------------------------
 // Monthly Driver Payouts (API: /api/v1/admin/drivers/payouts/monthly)
 // -------------------------------------------------------------
-
-export type MonthlyPayoutStatus = 'PENDING' | 'SETTLED' | 'ON_HOLD'
-export type MonthlyPayoutFilterStatus = 'ALL' | MonthlyPayoutStatus
 
 export interface MonthlyDriverPayoutItem {
   driverId: string

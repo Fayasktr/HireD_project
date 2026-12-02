@@ -1,0 +1,15 @@
+export const ADMIN_DRIVERS_MESSAGES = {
+  REGISTERED: 'Driver registered successfully.',
+  KYC_DOCS_FETCHED: 'Driver KYC documents fetched successfully.',
+  DOC_REVIEW_UPDATED: 'Document review status updated successfully.',
+  ONBOARDING_DOCS_FETCHED: 'Driver onboarding documents fetched successfully.',
+  STATUS_UPDATED: 'Driver status updated successfully.',
+  ACTIVATED: 'Driver activated successfully.',
+  REACTIVATED: 'Driver reactivated successfully.',
+  BANK_DETAILS_FETCHED: 'Driver bank details fetched successfully.',
+  BANK_VERIFICATION_UPDATED: 'Driver bank verification updated successfully.',
+  PROFILE_FETCHED: 'Driver profile and fleet audit details fetched successfully.',
+  AVAILABILITY_FETCHED: 'Driver availability schedule fetched successfully.',
+  DIRECTORY_RETRIEVED: 'Drivers directory retrieved successfully.',
+  WALLET_BATCH_SETTLED: 'Driver wallet payout batch settled successfully',
+} as const;

@@ -10,7 +10,12 @@ import {
   ShieldAlert,
   Truck,
 } from 'lucide-react'
-import { TRIPS } from '@/Lib/Constants'
+import {
+  DISTANCE_VERIFICATION_STATUS,
+  TRIP_ENTITY_TYPE,
+  TRIP_STATUS,
+  TRIPS,
+} from '@/Lib/Constants'
 import type {
   DashboardTripItem,
   DashboardTripsFilters,
@@ -39,8 +44,8 @@ function formatScheduledIst(iso: string): string {
 }
 
 function formatStatusLabel(status: string): string {
-  if (status === 'ONGOING') return 'Active'
-  if (status === 'CLOSED') return 'Completed'
+  if (status === TRIP_STATUS.ONGOING) return 'Active'
+  if (status === TRIP_STATUS.CLOSED) return 'Completed'
   return status
     .toLowerCase()
     .split('_')
@@ -49,19 +54,27 @@ function formatStatusLabel(status: string): string {
 }
 
 function statusBadgeClass(status: string): string {
-  if (status === 'CLOSED') return 'bg-emerald-50 text-emerald-700 border-emerald-200'
-  if (status === 'ISSUE_IN_BETWEEN_TRIP' || status === 'FAILED' || status === 'MISSED') {
+  if (status === TRIP_STATUS.CLOSED) return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  if (
+    status === TRIP_STATUS.ISSUE_IN_BETWEEN_TRIP ||
+    status === TRIP_STATUS.FAILED ||
+    status === TRIP_STATUS.MISSED
+  ) {
     return 'bg-red-50 text-red-700 border-red-200'
   }
-  if (status === 'ONGOING' || status === 'DRIVER_REACHED_PICKUP' || status === 'DRIVER_REACHED_DESTINATION') {
+  if (
+    status === TRIP_STATUS.ONGOING ||
+    status === TRIP_STATUS.DRIVER_REACHED_PICKUP ||
+    status === TRIP_STATUS.DRIVER_REACHED_DESTINATION
+  ) {
     return 'bg-blue-50 text-blue-700 border-blue-200'
   }
-  if (status === 'CANCELLED') return 'bg-slate-100 text-slate-600 border-slate-200'
+  if (status === TRIP_STATUS.CANCELLED) return 'bg-slate-100 text-slate-600 border-slate-200'
   return 'bg-[#F5F3FF] text-[#6F2794] border-[#DDD6FE]'
 }
 
 function verificationBadge(trip: DashboardTripItem) {
-  if (trip.distanceVerificationStatus === 'DISCREPANCY_HELD') {
+  if (trip.distanceVerificationStatus === DISTANCE_VERIFICATION_STATUS.DISCREPANCY_HELD) {
     const pct = trip.discrepancyPercent !== null ? ` (${trip.discrepancyPercent}%)` : ''
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
@@ -70,21 +83,21 @@ function verificationBadge(trip: DashboardTripItem) {
       </span>
     )
   }
-  if (trip.distanceVerificationStatus === 'GPS_UNAVAILABLE') {
+  if (trip.distanceVerificationStatus === DISTANCE_VERIFICATION_STATUS.GPS_UNAVAILABLE) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
         GPS Unavailable
       </span>
     )
   }
-  if (trip.distanceVerificationStatus === 'RESOLVED') {
+  if (trip.distanceVerificationStatus === DISTANCE_VERIFICATION_STATUS.RESOLVED) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
         Verified
       </span>
     )
   }
-  if (trip.distanceVerificationStatus === 'CLEAN') {
+  if (trip.distanceVerificationStatus === DISTANCE_VERIFICATION_STATUS.CLEAN) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
         Clean
@@ -228,7 +241,7 @@ export const TodaysTripsTable: React.FC<TodaysTripsTableProps> = ({
               <ChevronDown className="w-3 h-3 text-text-muted pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" aria-hidden="true" />
             </div>
 
-            {filters.entityType === 'B2C' ? (
+            {filters.entityType === TRIP_ENTITY_TYPE.B2C ? (
               <div className="relative">
                 <select
                   aria-label="Filter by B2C trip type"

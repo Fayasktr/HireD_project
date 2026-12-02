@@ -131,7 +131,7 @@ export interface DriverOnboardingSummaryDto {
 }
 
 export interface ReviewBankDocumentDto {
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   rejectionReason?: string | null;
 }
 
@@ -150,7 +150,7 @@ export interface DriverOnboardingBankAccountDto {
 export interface DriverOnboardingBankDocumentDto
   extends Omit<DriverDocumentItemDto, 'documentType' | 'side'> {
   documentType: 'PASSBOOK';
-  side: DriverDocumentSide.SINGLE;
+  side: typeof DriverDocumentSide.SINGLE;
 }
 
 export interface DriverOnboardingInspectionRecord {
@@ -193,7 +193,7 @@ export interface DriverOnboardingDocumentsResponseDto {
 export interface BatchReviewOnboardingSlotDto {
   documentType: DriverDocumentType;
   side: DriverDocumentSide;
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   rejectionReason?: string | null;
 }
 

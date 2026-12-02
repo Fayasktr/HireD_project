@@ -1,5 +1,5 @@
-import { OrderStatus, Prisma, PrismaClient, TripStatus } from '@prisma/client';
 import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { OrderStatus, Prisma, PrismaClient, TripOutcome, TripStatus } from '@prisma/client';
 import {
   CompanyBadgeCounts,
   CompanyDashboardLimits,
@@ -100,7 +100,7 @@ const activeTripSelect = Prisma.validator<Prisma.TripSelect>()({
       id: true,
       profileImageUrl: true,
       user: { select: { fullName: true, phone: true } },
-      _count: { select: { trips: { where: { closure: { is: { outcome: 'COMPLETED' } } } } } },
+      _count: { select: { trips: { where: { closure: { is: { outcome: TripOutcome.COMPLETED } } } } } },
     },
   },
 });

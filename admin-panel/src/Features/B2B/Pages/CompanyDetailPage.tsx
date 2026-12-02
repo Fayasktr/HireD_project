@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import {
   ArrowLeft,
   Building2,
@@ -91,7 +92,7 @@ export function CompanyDetailPage() {
 
   const { role, isSuperAdmin, can } = usePermission()
   const canRecordCreditAdjustment =
-    isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS'
+    isSuperAdmin || role === STAFF_ROLES.ADMIN || role === STAFF_ROLES.ACCOUNTS
   const canEditCompany = can('companies:manage')
   const canViewApprovals = can('approvals:view')
 

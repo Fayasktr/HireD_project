@@ -1,0 +1,68 @@
+export const TRIP_ENTITY_TYPE = {
+  B2B: 'B2B',
+  B2C: 'B2C',
+} as const
+
+export type TripEntityType = (typeof TRIP_ENTITY_TYPE)[keyof typeof TRIP_ENTITY_TYPE]
+
+export const TRIP_CATEGORY = {
+  DELIVERY: 'DELIVERY',
+  RETURN: 'RETURN',
+  VEHICLE_CHANGE: 'VEHICLE_CHANGE',
+  OTHER_WORKS: 'OTHER_WORKS',
+  B2C: 'B2C',
+} as const
+
+export type TripCategory = (typeof TRIP_CATEGORY)[keyof typeof TRIP_CATEGORY]
+
+export const B2C_TRIP_TYPE = {
+  ONE_WAY: 'ONE_WAY',
+  ROUND_TRIP: 'ROUND_TRIP',
+} as const
+
+export type B2cTripType = (typeof B2C_TRIP_TYPE)[keyof typeof B2C_TRIP_TYPE]
+
+export const TRIP_STATUS = {
+  SCHEDULED: 'SCHEDULED',
+  ONGOING: 'ONGOING',
+  DRIVER_REACHED_PICKUP: 'DRIVER_REACHED_PICKUP',
+  DRIVER_REACHED_DESTINATION: 'DRIVER_REACHED_DESTINATION',
+  CLOSED: 'CLOSED',
+  ISSUE_IN_BETWEEN_TRIP: 'ISSUE_IN_BETWEEN_TRIP',
+  FAILED: 'FAILED',
+  MISSED: 'MISSED',
+  CANCELLED: 'CANCELLED',
+} as const
+
+export type TripStatusConstant = (typeof TRIP_STATUS)[keyof typeof TRIP_STATUS]
+
+export const DISTANCE_VERIFICATION_STATUS = {
+  CLEAN: 'CLEAN',
+  DISCREPANCY_HELD: 'DISCREPANCY_HELD',
+  GPS_UNAVAILABLE: 'GPS_UNAVAILABLE',
+  AWAITING_READING: 'AWAITING_READING',
+  RESOLVED: 'RESOLVED',
+} as const
+
+export type DistanceVerificationStatus =
+  (typeof DISTANCE_VERIFICATION_STATUS)[keyof typeof DISTANCE_VERIFICATION_STATUS]
+
+export const EVIDENCE_REVIEW_STATUS = {
+  COMPLETE: 'COMPLETE',
+  HELD_FOR_REVIEW: 'HELD_FOR_REVIEW',
+  MISSING_EVIDENCE: 'MISSING_EVIDENCE',
+  MANUAL_EVIDENCE: 'MANUAL_EVIDENCE',
+} as const
+
+export type EvidenceReviewStatus =
+  (typeof EVIDENCE_REVIEW_STATUS)[keyof typeof EVIDENCE_REVIEW_STATUS]
+
+export const PAYOUT_HOLD_STATUS = {
+  NONE: 'NONE',
+  PENDING_REVIEW: 'PENDING_REVIEW',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const
+
+export type PayoutHoldStatus =
+  (typeof PAYOUT_HOLD_STATUS)[keyof typeof PAYOUT_HOLD_STATUS]

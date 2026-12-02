@@ -1,26 +1,7 @@
+import type { TripStatus, VehicleRequirementType } from '../Constants/TripsConstants'
 import type { B2CTripType, B2CTripDetail } from './B2CTypes'
 
-export type TripStatus =
-  | 'ALL'
-  | 'UNASSIGNED'
-  | 'ASSIGNED'
-  | 'STARTED'
-  | 'COMPLETED'
-  | 'CANCELLED'
-  | 'CLOSED'
-  | 'FAILED'
-  | 'INTERRUPTED'
-
-export type VehicleRequirementType =
-  | 'Car'
-  | 'Pickup'
-  | 'Van'
-  | 'Traveller'
-  | 'Executive Sedan'
-  | 'SUV/MUV'
-  | 'Luxury/Premium'
-  | 'Hatchback/Compact'
-  | 'Commercial Van/Shuttle'
+export type { TripStatus, VehicleRequirementType }
 
 export interface TripLocationPoint {
   address: string

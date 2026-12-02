@@ -1,4 +1,4 @@
-import { BadRequestError } from '../../../shared/errors/app.error';
+import { BadRequestError, ERROR_MESSAGES } from '@shared/errors/app.error';
 import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types';
 
 type TripLike = { status: string } | null | undefined;
@@ -22,13 +22,13 @@ export class TripRequestMutationPolicy {
       throw new BadRequestError('Rejected trip requests cannot be modified.');
     }
     if (entity.assignment !== null) {
-      throw new BadRequestError('Cannot modify a trip request that has already been assigned to a driver.');
+      throw new BadRequestError(ERROR_MESSAGES.CANNOT_MODIFY_ASSIGNED_TRIP_REQUEST);
     }
     if (entity.status === OrderStatus.DRIVER_ASSIGNED || entity.status === OrderStatus.ONGOING) {
       throw new BadRequestError('Cannot modify a trip request that is assigned to a driver or ongoing.');
     }
     if (entity.status === OrderStatus.ACCEPTED) {
-      throw new BadRequestError('Cannot modify a trip request that has already been accepted.');
+      throw new BadRequestError(ERROR_MESSAGES.CANNOT_MODIFY_ACCEPTED_TRIP_REQUEST);
     }
   }
 
@@ -37,19 +37,19 @@ export class TripRequestMutationPolicy {
       throw new BadRequestError('Draft trip requests must be deleted via /drafts/:id');
     }
     if (entity.status === OrderStatus.CANCELLED) {
-      throw new BadRequestError('Trip request has already been cancelled.');
+      throw new BadRequestError(ERROR_MESSAGES.TRIP_REQUEST_ALREADY_CANCELLED);
     }
     if (entity.status === OrderStatus.REJECTED) {
       throw new BadRequestError('Cannot cancel a trip request that has been rejected.');
     }
     if (entity.assignment !== null) {
-      throw new BadRequestError('Cannot cancel a trip request that has already been assigned to a driver.');
+      throw new BadRequestError(ERROR_MESSAGES.CANNOT_CANCEL_ASSIGNED_TRIP_REQUEST);
     }
     if (entity.status === OrderStatus.DRIVER_ASSIGNED || entity.status === OrderStatus.ONGOING) {
       throw new BadRequestError('Cannot cancel a trip request that is assigned to a driver or ongoing.');
     }
     if (entity.status === OrderStatus.ACCEPTED) {
-      throw new BadRequestError('Cannot cancel a trip request that has already been accepted.');
+      throw new BadRequestError(ERROR_MESSAGES.CANNOT_CANCEL_ACCEPTED_TRIP_REQUEST);
     }
   }
 

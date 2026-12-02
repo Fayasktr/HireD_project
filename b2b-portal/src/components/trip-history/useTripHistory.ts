@@ -20,6 +20,7 @@ import {
   TRIP_CATEGORY_META,
   parseTripCategoryFromApiData,
 } from '../../constants/tripCategories';
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 
 // ── Open/Closed Filter Strategy Predicates ──────────────────────────────────
 export const VEHICLE_FILTER_STRATEGIES: Record<
@@ -180,7 +181,10 @@ export function mapTripRequestToHistoryTrip(req: TripRequestData): HistoryTrip {
     refCode,
     category: (req.category as TripCategory) || 'AD_HOC',
     categoryDisplay,
-    status: req.status === 'COMPLETED' || req.tripStatus === 'COMPLETED' ? 'COMPLETED' : 'IN_PROGRESS',
+    status:
+      req.status === ORDER_STATUS.COMPLETED || req.tripStatus === ORDER_STATUS.COMPLETED
+        ? ORDER_STATUS.COMPLETED
+        : 'IN_PROGRESS',
     date: req.scheduledAt || req.createdAt,
     dateLabel,
     duration: durationStr,
@@ -256,7 +260,7 @@ export function useTripHistory(
 ): UseTripHistoryResult {
   // Query live completed trip requests from backend
   const { data, isLoading, error, refetch } = useTripRequests({
-    status: 'COMPLETED',
+    status: ORDER_STATUS.COMPLETED,
     page,
     limit,
   });

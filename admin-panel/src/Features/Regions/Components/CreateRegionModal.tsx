@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Modal, Button, Input, Alert } from '@/Components/Ui'
 import { useCreateRegionMutation } from '../Hooks/UseRegionQueries'
 import { toast } from '@/Store/UseToastStore'
+import { API_ERROR_CODES } from '@/Lib/Constants'
 import type { ApiError } from '@/Lib/Http/Errors'
 
 export interface CreateRegionModalProps {
@@ -84,7 +85,7 @@ export function CreateRegionModal({ isOpen, onClose }: CreateRegionModalProps) {
         },
         onError: (err) => {
           const apiErr = err as ApiError
-          if (apiErr.code === 'DUPLICATE_ENTITY') {
+          if (apiErr.code === API_ERROR_CODES.DUPLICATE_ENTITY) {
             const msg = apiErr.message || 'Region with this name or code already exists.'
             if (msg.toLowerCase().includes('code')) {
               setCodeError(msg)

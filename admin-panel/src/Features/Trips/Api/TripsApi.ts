@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from '@/Lib/Constants'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { TRIP_ENDPOINTS } from './Endpoints'
@@ -365,7 +366,7 @@ export const tripsApi = {
       const res = await httpClient
         .post(TRIP_ENDPOINTS.ASSIGN(params.tripId), params)
         .catch(async (err) => {
-          if (err?.response?.status === 404) {
+          if (err?.response?.status === HTTP_STATUS.NOT_FOUND) {
             return httpClient.post(TRIP_ENDPOINTS.REASSIGN(params.tripId), {
               newDriverId: params.driverId,
               reason: params.reason || 'Operational driver assignment via dispatch desk',

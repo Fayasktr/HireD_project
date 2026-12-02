@@ -1,5 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
+import { DASHBOARD_ENDPOINTS } from '../Constants/DashboardConstants'
 import type {
   DashboardAlertsResponse,
   DashboardDriverAvailabilityResponse,
@@ -8,12 +9,7 @@ import type {
   DashboardTripsResponse,
 } from '../Types'
 
-export const DASHBOARD_ENDPOINTS = {
-  OVERVIEW: '/api/v1/staff/dashboard/overview',
-  ALERTS: '/api/v1/staff/dashboard/alerts',
-  TRIPS: '/api/v1/staff/dashboard/trips',
-  DRIVER_AVAILABILITY: '/api/v1/staff/dashboard/driver-availability',
-} as const
+export { DASHBOARD_ENDPOINTS }
 
 export const DashboardApi = {
   async getOverview(params?: { regionId?: string; date?: string }): Promise<DashboardOverviewResponse> {

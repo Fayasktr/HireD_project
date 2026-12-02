@@ -8,52 +8,57 @@
 
 ## 1. Executive Summary & Current State
 
-The **HireD CI/CD & Delivery Engineering Hub** governs automated testing, path-filtered change detection, security hardening, and deployment practices across all four HireD monorepo surfaces: `backend/`, `b2b-portal/`, `admin-panel/`, and `driver_app/`.
+The **HireD CI/CD & Delivery Engineering Hub** governs automated testing, security auditing, container builds, immutable deployments, and rollbacks across all four HireD monorepo surfaces: `backend/`, `b2b-portal/`, `admin-panel/`, and `driver_app/`.
 
-- **Active Continuous Integration (`.github/workflows/ci.yml`):** Enforces fail-closed quality gates on every `push` and `pull_request` targeting `main` and `develop`. Only the surfaces affected by a commit run their respective lint, type-check, test, and build pipelines.
-- **Continuous Deployment (CD) Status:** No automated `deploy.yml` workflow is currently committed in `.github/workflows/`. Production/staging deployment procedures and runbooks are documented in [`cicd-pipeline.md`](./cicd-pipeline.md) as the **Target CD & Operations Reference**.
+- **Continuous Integration ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)):** Path-filtered quality gates on every `push` and `pull_request` to `main` and `develop`, terminating in a single `CI Gate` (`ci-gate`) rollup job for GitHub Branch Protection.
+- **Continuous Deployment ([`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml)):** Triggered automatically after `Continuous Integration` succeeds on `develop` (`staging`) or `main` (`production`, protected by GitHub Environment reviewers), or manually via `workflow_dispatch`. Builds immutable GHCR backend & migrator images from [`backend/Dockerfile`](../../backend/Dockerfile), runs forward-only Prisma migrations before cutover, auto-rolls back on `/health` failure, and publishes `admin-panel` & `b2b-portal` bundles to Cloudflare Pages or AWS S3 + CloudFront.
+- **Rollback ([`.github/workflows/rollback.yml`](../../.github/workflows/rollback.yml)):** One-click manual backend rollback to `previous` or any immutable `sha-*` GHCR image tag without destructive DB down-migrations.
+- **Security & Dependencies ([`.github/workflows/security.yml`](../../.github/workflows/security.yml) & [`.github/dependabot.yml`](../../.github/dependabot.yml)):** Weekly and PR-triggered production `npm audit` + tracked-secret hygiene gate + automated grouped Dependabot PRs.
+- **Driver App Release ([`.github/workflows/release-driver-app.yml`](../../.github/workflows/release-driver-app.yml)):** Tag-triggered (`driver-v*.*.*`) and manual Android AAB/APK build and draft GitHub Release workflow.
 
 ---
 
-## 2. Active CI Pipeline Topography (`.github/workflows/ci.yml`)
-
+## 2. Active CI/CD Pipeline Topography
 
 ```mermaid
 flowchart TD
-    Trigger(["Git Event: push / pull_request<br/>(branches: main, develop)"]) --> Job1["Job 1: Detect Changed Areas (changes)<br/>dorny/paths-filter@v4.0.3 (SHA-pinned)"]
+    Trigger(["Git Event: push / pull_request<br/>(branches: main, develop)"]) --> Changes["ci.yml: Detect Changed Areas (changes)"]
 
-    subgraph Parallel_Quality_Gates["Parallel Quality Gates (Jobs 2 - 5)"]
-        Job1 -->|"backend/**, docker-compose.yml, ci.yml"| Job2["Job 2: Verify Backend (verify-backend)<br/>• postgres:16 service container (:5432)<br/>• npm ci --prefer-offline<br/>• prisma generate & prisma migrate deploy<br/>• npm run test (Vitest)<br/>• npm run lint (TypeScript and ESLint)<br/>• npm run build --ignore-scripts<br/>• Smoke-test compiled backend"]
-        Job1 -->|"b2b-portal/**, ci.yml"| Job3["Job 3: Verify B2B Portal (verify-b2b)<br/>• npm ci --prefer-offline<br/>• npm run lint (oxlint)<br/>• npm run build (tsc -b && vite build)"]
-        Job1 -->|"admin-panel/**, ci.yml"| Job4["Job 4: Verify Admin Panel (verify-admin)<br/>• npm ci --prefer-offline<br/>• npm run test (Vitest)<br/>• npm run lint (eslint .)<br/>• npm run build (tsc -b && vite build)"]
-        Job1 -->|"driver_app/**, ci.yml"| Job5["Job 5: Verify Flutter Driver App (verify-flutter)<br/>• subosito/flutter-action@v2 (3.47.x)<br/>• cp .env.example .env<br/>• flutter pub get --enforce-lockfile<br/>• flutter analyze --no-pub<br/>• flutter test --no-pub"]
+    subgraph Parallel_CI["Parallel CI Quality Gates"]
+        Changes -->|"backend/**, docker-compose*.yml"| BE["verify-backend<br/>postgres:18 • prisma migrate<br/>vitest • lint • build • /health smoke"]
+        Changes -->|"backend/**, Dockerfile"| BED["verify-backend-docker<br/>Buildx runner + migrator targets"]
+        Changes -->|"b2b-portal/**"| B2B["verify-b2b<br/>vitest • oxlint • tsc + vite build"]
+        Changes -->|"admin-panel/**"| ADM["verify-admin<br/>vitest • eslint • tsc + vite build"]
+        Changes -->|"driver_app/**"| FLT["verify-flutter<br/>pub get • analyze • test"]
     end
 
-    Job2 --> Gate{"All Triggered Gates Passed?"}
-    Job3 --> Gate
-    Job4 --> Gate
-    Job5 --> Gate
-    Gate -- "YES" --> Pass(["CI Green — Ready for Merge / Release"])
-    Gate -- "NO" --> Fail(["CI Failed — Merge Blocked"])
+    BE --> Gate["ci-gate (Required Branch Protection Check)"]
+    BED --> Gate
+    B2B --> Gate
+    ADM --> Gate
+    FLT --> Gate
+
+    Gate -->|"Push to develop (auto)"| Staging["deploy.yml → staging<br/>GHCR images • prisma migrate<br/>compose up • /health • CDN"]
+    Gate -->|"Push to main (manual approval)"| Prod["deploy.yml → production<br/>GHCR images • prisma migrate<br/>compose up • /health • CDN"]
+    Prod -.->|"Incident / failed health"| Rollback["rollback.yml<br/>Restore previous or sha-* image"]
 ```
 
 ---
 
-## 3. Pipeline Jobs & Gate Criteria Reference
+## 3. Workflow Inventory
 
-| :--- | :--- | :--- | :--- | :--- |
-| **`changes`** | Detect changed areas | Every `push` / `pull_request` on `main`, `develop` | Evaluates `backend/**`, `docker-compose.yml`, `b2b-portal/**`, `admin-panel/**`, `driver_app/**`, `.github/workflows/ci.yml`. | Outputs boolean flags (`backend`, `b2b`, `admin`, `flutter`). |
-| **`verify-backend`** | Verify backend | `needs.changes.outputs.backend == 'true'` | Starts `postgres:16`, installs dependencies, generates Prisma Client, applies migrations, tests, lints, builds and starts the compiled backend. | TypeScript, ESLint and Vitest pass. The compiled backend serves `/health` and `/api/v1/support` in production mode. |
-| **`verify-b2b`** | Verify B2B portal | `needs.changes.outputs.b2b == 'true'` | `npm ci`; `npm run lint` (`oxlint`); `npm run build` (`tsc -b && vite build`). | 0 lint errors, clean Vite bundle. |
-| **`verify-admin`** | Verify admin panel | `needs.changes.outputs.admin == 'true'` | `npm ci`; `npm run test` (Vitest); `npm run lint` (`eslint .`); `npm run build` (`tsc -b && vite build`). | 100% Vitest pass rate, 0 ESLint errors, clean Vite bundle. |
-| **`verify-flutter`** | Verify Flutter driver app | `needs.changes.outputs.flutter == 'true'` | Sets up Flutter `3.47.x`; copies `.env.example` to `.env`; `flutter pub get --enforce-lockfile`; `flutter analyze --no-pub`; `flutter test --no-pub`. | 0 analyzer issues, 100% Flutter unit/widget test pass rate. |
-
----
-
-## 4. Security Hardening Summary
-
+| Workflow File | Trigger | Purpose |
+| :--- | :--- | :--- |
+| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | `push` / `pull_request` on `main`, `develop` | Path-filtered lint, typecheck, tests, builds, Docker verification, and `CI Gate`. |
+| [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) | `workflow_run` (CI success on `develop`/`main`), `workflow_dispatch` | Immutable GHCR backend build/deploy + frontend CDN deploy (`staging` / `production`). |
+| [`.github/workflows/rollback.yml`](../../.github/workflows/rollback.yml) | `workflow_dispatch` | Deterministic backend container rollback to `previous` or a specific `sha-*` tag. |
+| [`.github/workflows/security.yml`](../../.github/workflows/security.yml) | Weekly Monday 03:00 UTC, lockfile PRs, `workflow_dispatch` | Production `npm audit --omit=dev --audit-level=high` and tracked-secret guard. |
+| [`.github/workflows/release-driver-app.yml`](../../.github/workflows/release-driver-app.yml) | Tag `driver-v*.*.*`, `workflow_dispatch` | Verifies Flutter app and builds release Android AAB + APK with draft GitHub Release. |
+| [`.github/dependabot.yml`](../../.github/dependabot.yml) | Weekly Monday | Automated grouped PRs for GitHub Actions, Docker, and npm workspaces. |
 
 ---
 
-## 5. Canonical Documentation & Quick Reference
+## 4. Canonical Documentation
 
+- Full pipeline specification, GitHub Secrets/Variables matrix, and operations runbooks: [`cicd-pipeline.md`](./cicd-pipeline.md)
+- Cloud hosting & FinOps baseline: [`../cost-optimization/cloud-deployment-and-cost-optimization.md`](../cost-optimization/cloud-deployment-and-cost-optimization.md)

@@ -1,0 +1,133 @@
+name: Rollback Backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment to roll back"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      image_tag:
+        description: "Immutable image tag (e.g. sha-84597271abcd) or 'previous'"
+        required: true
+        default: previous
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  rollback-backend:
+    name: Roll back backend (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      REPO_NAME: ${{ github.repository }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/hired' }}
+      HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL || 'http://127.0.0.1:3000/health' }}
+    steps:
+      - name: Validate rollback parameters
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+
+          : "${HOST:?DEPLOY_HOST secret is required}"
+          : "${SSH_KEY:?DEPLOY_SSH_KEY secret is required}"
+          : "${SSH_KNOWN_HOSTS:?DEPLOY_SSH_KNOWN_HOSTS secret is required}"
+
+          [[ "$IMAGE_TAG" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid image_tag format"; exit 1; }
+          [[ "$HOST" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid DEPLOY_HOST format"; exit 1; }
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Invalid DEPLOY_USER format"; exit 1; }
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo "DEPLOY_PATH must be absolute"; exit 1; }
+
+          image_prefix=$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]')
+          if [[ "$IMAGE_TAG" == "previous" ]]; then
+            echo "TARGET_IMAGE=previous" >> "$GITHUB_ENV"
+          else
+            echo "TARGET_IMAGE=ghcr.io/${image_prefix}-backend:${IMAGE_TAG}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          ssh_dir="$RUNNER_TEMP/hired-rollback-ssh"
+          install -m 700 -d "$ssh_dir"
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/id_ed25519"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/id_ed25519" "$ssh_dir/known_hosts"
+          echo "SSH_DIR=$ssh_dir" >> "$GITHUB_ENV"
+
+      - name: Execute container rollback
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          GHCR_USER: ${{ secrets.GHCR_USERNAME || github.actor }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          ssh_opts=(-i "$SSH_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_DIR/known_hosts")
+
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" \
+            "bash -s -- '$DEPLOY_PATH' '$TARGET_IMAGE' '$HEALTHCHECK_URL'" <<'REMOTE_SCRIPT'
+          set -Eeuo pipefail
+
+          deploy_path="$1"
+          target_image="$2"
+          healthcheck_url="$3"
+
+          cd "$deploy_path"
+
+          if [[ "$target_image" == "previous" ]]; then
+            test -f .previous-backend-image
+            target_image=$(cat .previous-backend-image)
+          fi
+
+          echo "Rolling back backend to: $target_image"
+          docker pull "$target_image"
+
+          printf 'BACKEND_IMAGE=%s\n' "$target_image" > .deploy.env
+          docker compose --env-file .deploy.env -f docker-compose.prod.yml up -d --remove-orphans backend
+
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 3 "$healthcheck_url" >/dev/null; then
+              printf '%s\n' "$target_image" > .current-backend-image
+              echo "Rollback verified healthy on attempt $attempt"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          docker compose --env-file .deploy.env -f docker-compose.prod.yml logs --tail=100 backend || true
+          echo "Rollback health check failed"
+          exit 1
+          REMOTE_SCRIPT
+
+      - name: Shred temporary SSH credentials
+        if: always()
+        run: |
+          ssh_dir="${SSH_DIR:-$RUNNER_TEMP/hired-rollback-ssh}"
+          if [[ -d "$ssh_dir" ]]; then
+            if command -v shred >/dev/null; then
+              find "$ssh_dir" -type f -exec shred -u {} \; 2>/dev/null || true
+            fi
+            rm -rf "$ssh_dir"
+          fi

@@ -254,14 +254,21 @@ jobs:
           chmod 600 "$ssh_dir/id_ed25519" "$ssh_dir/known_hosts"
           echo "SSH_DIR=$ssh_dir" >> "$GITHUB_ENV"
 
-      - name: Sync production compose file
+      - name: Sync production compose and env file
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
+          BACKEND_ENV_FILE: ${{ secrets.BACKEND_ENV_FILE }}
         run: |
           set -Eeuo pipefail
           ssh_opts=(-i "$SSH_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_DIR/known_hosts")
-          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" "mkdir -p '$DEPLOY_PATH'"
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" "mkdir -p '$DEPLOY_PATH/backend'"
           scp "${ssh_opts[@]}" docker-compose.prod.yml "$DEPLOY_USER@$HOST:$DEPLOY_PATH/docker-compose.prod.yml"
+
+          if [[ -n "$BACKEND_ENV_FILE" ]]; then
+            # write env atomically with 600 permissions via stdin
+            printf '%s\n' "$BACKEND_ENV_FILE" | ssh "${ssh_opts[@]}" "$DEPLOY_USER@$HOST" \
+              "umask 077 && cat > '$DEPLOY_PATH/backend/.env.tmp' && mv '$DEPLOY_PATH/backend/.env.tmp' '$DEPLOY_PATH/backend/.env'"
+          fi
 
       - name: Run migrations and swap container
         env:

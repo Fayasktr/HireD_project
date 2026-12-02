@@ -56,6 +56,7 @@ Create two environments in **GitHub → Settings → Environments**:
 | Secret | `DEPLOY_HOST` | Yes | Target server hostname or IP |
 | Secret | `DEPLOY_SSH_KEY` | Yes | Dedicated ED25519 private key for deploy user |
 | Secret | `DEPLOY_SSH_KNOWN_HOSTS` | Yes | Output of `ssh-keyscan -H <host>` |
+| Secret | `BACKEND_ENV_FILE` | Optional | Full multi-line `backend/.env` synced atomically (`chmod 600`) to `${DEPLOY_PATH}/backend/.env` |
 | Secret | `GHCR_USERNAME` | Optional | GitHub username if using PAT instead of `GITHUB_TOKEN` |
 | Secret | `GHCR_PULL_TOKEN` | Optional | Read-only `read:packages` PAT for private GHCR images |
 | Variable | `DEPLOY_USER` | Optional | SSH user (default: `ubuntu`) |

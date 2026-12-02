@@ -94,6 +94,7 @@ describe('Driver trip short place names API', () => {
       setCloseSelfiePath: vi.fn().mockResolvedValue(true),
       confirmZeroExpenses: vi.fn(),
       saveClosureEvidence: vi.fn(),
+      saveChecklistItem: vi.fn(),
       requestClosureOtp: vi.fn(),
       startAssignedTrip: vi.fn().mockResolvedValue(null),
       closeOngoingTrip: vi.fn().mockResolvedValue(null),

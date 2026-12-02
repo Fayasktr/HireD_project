@@ -51,12 +51,16 @@ function assessTripSchedule(
   const { pickupLatitude, pickupLongitude } = pickup;
   const commitments = trips.flatMap((trip) => {
     if (trip.id === excludeTripId) return [];
-    const tripMs = new Date(trip.scheduledAt).getTime();
+    const startSource = trip.scheduledStartAt ?? trip.scheduledAt;
+    const tripMs = new Date(startSource).getTime();
     const ongoing = trip.status !== 'ASSIGNED';
     const startsLater = !ongoing && tripMs >= pickupMs;
-    const start = ongoing ? trip.execution?.startedAt : trip.scheduledAt;
+    const start = ongoing ? trip.execution?.startedAt : startSource;
     const route = trip.route;
-    const completionMs = start && route && route.etaMinutes > 0
+    const explicitEndMs = trip.scheduledEndAt ? new Date(trip.scheduledEndAt).getTime() : null;
+    const completionMs = explicitEndMs !== null
+      ? explicitEndMs
+      : start && route && route.etaMinutes > 0
       ? new Date(start).getTime() + route.etaMinutes * 60_000
       : null;
     // shortcut: use the existing window for nearby later bookings until pickup queries include the new trip duration.

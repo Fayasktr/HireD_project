@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/features/earnings/di/earnings_injector.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/mappers/wallet_presentation_mapper.dart';
@@ -73,18 +74,22 @@ class WalletScreen extends StatelessWidget {
     };
   }
 
-  void _openAllTransactions(BuildContext context) {
-    Navigator.push<void>(
+  Future<void> _openAllTransactions(BuildContext context) async {
+    // Own controller so period filters never rewrite the home recent-5 list.
+    final ledgerController = EarningsInjector.createWalletController()
+      ..seedFromHome(controller);
+    await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
         builder: (_) => AllTransactionsScreen(
-          controller: controller,
+          controller: ledgerController,
           mapper: mapper,
           nowUtc: nowUtc,
           utcOffset: utcOffset,
         ),
       ),
     );
+    ledgerController.dispose();
   }
 
   Future<void> _refresh() {

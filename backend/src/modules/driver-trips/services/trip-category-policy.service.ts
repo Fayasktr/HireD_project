@@ -4,9 +4,11 @@ import {
   ClosureEvidenceDto,
   StagedCloseTripDto,
   CustomChecklistConfigItem,
+  CustomChecklistItemDto,
   StartTripDto,
   TripCategory,
   TripEntityType,
+  UpdateTripChecklistItemDto,
   VehicleAnglePhotosDto,
 } from '../types/driver-trips.types.js';
 
@@ -70,39 +72,59 @@ export class TripCategoryPolicyService {
         return evidenceKeys;
 
       case 'OTHER_WORKS': {
-        const submittedItems = dto.customChecklistItems ?? [];
-        const submittedById = new Map<string, (typeof submittedItems)[number]>();
-        const submittedByLabel = new Map<string, (typeof submittedItems)[number]>();
-        for (const item of submittedItems) {
-          if (item.id) submittedById.set(item.id, item);
-          submittedByLabel.set(item.label, item);
-          if (item.photoPath?.trim()) {
-            evidenceKeys.push(item.photoPath.trim());
-          }
-        }
-
-        const requiredItems = (trip.customChecklistConfig ?? []).filter((item) => item.required);
-        for (const cfg of requiredItems) {
-          const submitted = cfg.id ? submittedById.get(cfg.id) : submittedByLabel.get(cfg.label);
-          if (!submitted || !submitted.completed) {
-            throw new BadRequestError('All required custom checklist items must be completed before starting');
-          }
-          const stepType = cfg.type ?? 'checkbox';
-          if (stepType === 'photo' && !submitted.photoPath?.trim()) {
-            throw new BadRequestError(`Checklist step "${cfg.label}" requires a photo`);
-          }
-          if (stepType === 'number' && (typeof submitted.value !== 'number' || !Number.isFinite(submitted.value))) {
-            throw new BadRequestError(`Checklist step "${cfg.label}" requires a numeric value`);
-          }
-          if (stepType === 'text' && (typeof submitted.value !== 'string' || submitted.value.trim().length === 0)) {
-            throw new BadRequestError(`Checklist step "${cfg.label}" requires text input`);
-          }
+        for (const item of dto.customChecklistItems ?? []) {
+          if (item.photoPath?.trim()) evidenceKeys.push(item.photoPath.trim());
         }
         if (dto.vehiclePhotos) {
           evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
         }
         return evidenceKeys;
       }
+    }
+  }
+
+  normalizeChecklistUpdate(trip: CategoryPolicyTripContext, dto: UpdateTripChecklistItemDto): CustomChecklistItemDto {
+    if (trip.entityType !== 'B2B' || trip.category !== 'OTHER_WORKS') {
+      throw new BadRequestError('Only Other Works trips have a custom checklist');
+    }
+    const config = trip.customChecklistConfig?.find((item) =>
+      item.id ? item.id === dto.id : !dto.id && item.label === dto.label,
+    );
+    if (!config) throw new BadRequestError('Checklist item is not configured for this trip');
+
+    const type = config.type ?? 'checkbox';
+    if ((dto.photoPath != null && type !== 'photo') ||
+        (dto.value != null && !((type === 'number' && typeof dto.value === 'number') ||
+                               (type === 'text' && typeof dto.value === 'string')))) {
+      throw new BadRequestError(`Invalid answer for checklist item "${config.label}"`);
+    }
+    const answer = {
+      id: config.id || '',
+      label: config.label,
+      type,
+      completed: dto.completed,
+      ...(dto.value != null && { value: dto.value }),
+      ...(dto.photoPath != null && { photoPath: dto.photoPath }),
+    };
+    if (answer.completed && !hasChecklistEvidence(type, answer)) {
+      throw new BadRequestError(`Checklist item "${config.label}" requires a ${type} answer`);
+    }
+    return answer;
+  }
+
+  validateRequiredChecklist(trip: CategoryPolicyTripContext, answers: CustomChecklistItemDto[]): void {
+    const latestFirst = [...answers].reverse();
+    const config = trip.customChecklistConfig ?? [];
+    const configuredIds = new Set(config.map((item) => item.id).filter(Boolean));
+    const missingChecklistItems = config.filter((item) => {
+      if (!item.required) return false;
+      const answer = latestFirst.find((candidate) =>
+        item.id ? candidate.id === item.id : !candidate.id && candidate.label === item.label,
+      ) ?? (!item.id ? latestFirst.find((candidate) => candidate.label === item.label && !configuredIds.has(candidate.id)) : undefined);
+      return !answer?.completed || !hasChecklistEvidence(item.type ?? 'checkbox', answer);
+    });
+    if (missingChecklistItems.length) {
+      throw new BadRequestError('Complete the required checklist items before closing the trip', { missingChecklistItems });
     }
   }
 
@@ -153,6 +175,15 @@ export class TripCategoryPolicyService {
       throw new BadRequestError(`Invalid ${label} OTP`);
     }
     return { otpRequired: true, otpChannel: channel, expectedOtp };
+  }
+}
+
+function hasChecklistEvidence(type: NonNullable<CustomChecklistItemDto['type']>, answer: CustomChecklistItemDto): boolean {
+  switch (type) {
+    case 'photo': return Boolean(answer.photoPath?.trim());
+    case 'number': return typeof answer.value === 'number' && Number.isFinite(answer.value);
+    case 'text': return typeof answer.value === 'string' && Boolean(answer.value.trim());
+    case 'checkbox': return true;
   }
 }
 

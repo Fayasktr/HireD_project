@@ -2,6 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
@@ -92,7 +93,7 @@ class AllTransactionsScreen extends StatelessWidget {
       );
     }
 
-    final error = controller.transactionsErrorMessage;
+    final error = controller.ledgerErrorMessage;
     if (error != null && controller.snapshot == null) {
       return _CenteredMessage(
         message: error,
@@ -194,8 +195,13 @@ class AllTransactionsScreen extends StatelessWidget {
       );
     }
 
+    // Ledger filters must not rewrite the home recent list — map ledger rows.
     return mapper.toPreview(
-      snapshot: snapshot,
+      snapshot: WalletSnapshot(
+        summary: snapshot.summary,
+        transactions: controller.ledgerTransactions,
+        transactionsError: controller.ledgerErrorMessage,
+      ),
       nowUtc: nowUtc ?? DateTime.now().toUtc(),
       utcOffset: utcOffset ?? DateTime.now().timeZoneOffset,
     );

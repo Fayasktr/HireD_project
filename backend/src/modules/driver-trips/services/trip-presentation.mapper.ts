@@ -16,6 +16,7 @@ import {
   TripHistoryItem,
   TripStatus,
 } from '../types/driver-trips.types.js';
+import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
 import { tripStatePolicy } from './trip-state.policy.js';
 
 const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
@@ -26,7 +27,12 @@ export class TripPresentationMapper {
     now: Date,
     supportContact: TripSupportContact | null = null,
   ): DriverTrip {
-    const isToday = this.sameDay(this.calendarDay(record.scheduledAt), this.calendarDay(now));
+    const startAt = record.scheduledStartAt ?? record.scheduledAt;
+    const reportingAt = record.reportingAt ?? computeReportingAt(startAt);
+    const endAt =
+      record.scheduledEndAt ??
+      (record.etaMinutes > 0 ? new Date(startAt.getTime() + record.etaMinutes * 60_000) : null);
+    const isToday = this.sameDay(this.calendarDay(startAt), this.calendarDay(now));
     return {
       id: record.id,
       code: record.code,
@@ -37,11 +43,17 @@ export class TripPresentationMapper {
       b2cType: record.b2cType,
       otpRequired: record.otpRequired,
       customChecklistConfig: record.customChecklistConfig,
+      ...(record.entityType === 'B2B' && record.category === 'OTHER_WORKS' && {
+        customChecklistItems: record.customChecklistItems ?? [],
+      }),
       workType: record.workType,
-      scheduledAt: record.scheduledAt.toISOString(),
-      scheduledLabel: this.scheduledLabel(record.scheduledAt, now),
+      scheduledAt: startAt.toISOString(),
+      scheduledStartAt: startAt.toISOString(),
+      scheduledEndAt: endAt ? endAt.toISOString() : null,
+      reportingAt: reportingAt.toISOString(),
+      scheduledLabel: this.scheduledLabel(startAt, now),
       isToday,
-      startLocked: record.status === 'ASSIGNED' && tripStatePolicy.isStartLocked(record.scheduledAt, now),
+      startLocked: record.status === 'ASSIGNED' && tripStatePolicy.isStartLocked(startAt, now, reportingAt),
       latestConcern: record.latestConcern,
       pickup: {
         latitude: Number(record.pickupLatitude),

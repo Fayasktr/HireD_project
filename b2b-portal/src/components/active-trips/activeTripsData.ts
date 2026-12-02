@@ -24,6 +24,16 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
+export function formatEtaDuration(minutes: number): string {
+  const safeMins = Math.max(0, Math.round(minutes));
+  if (safeMins >= 60) {
+    const hrs = Math.floor(safeMins / 60);
+    const rem = safeMins % 60;
+    return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
+  }
+  return `${safeMins} mins`;
+}
+
 /**
  * Maps backend Active Trip API projection to presentation ActiveTripItem
  */
@@ -86,7 +96,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     tripAmount: rawTripAmount,
     status: isOngoing ? 'IN_TRANSIT' : 'DRIVER_ARRIVING',
     statusLabel: isOngoing ? 'IN TRANSIT' : 'ASSIGNED & EN ROUTE',
-    etaDisplay: `${etaMins} mins`,
+    etaDisplay: formatEtaDuration(etaMins),
     distanceDisplay: `${distanceKm} km`,
     distanceLeftDisplay: `${distanceKm} km`,
     timeline: [
@@ -136,7 +146,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     },
     telemetry: {
       statusText: isOngoing
-        ? `In Transit to destination • Driver: ${driverName} • ETA: ${etaMins} mins`
+        ? `In Transit to destination • Driver: ${driverName} • ETA: ${formatEtaDuration(etaMins)}`
         : `Driver ${driverName} assigned and preparing pickup`,
       speed: isOngoing ? '42 km/h' : '0 km/h',
       traffic: 'Moderate',

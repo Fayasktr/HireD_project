@@ -326,6 +326,48 @@ void main() {
       );
     });
 
+    testWidgets('should re-fetch notifications when the app resumes', (
+      tester,
+    ) async {
+      _FakeNotificationsRepository.getCalls = 0;
+      await _pumpScreen(
+        tester,
+        repo: _GatedTripRepository(tripsResult: const Right([])),
+      );
+      await _settle(tester);
+      final afterInitialLoad = _FakeNotificationsRepository.getCalls;
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _settle(tester);
+
+      expect(
+        _FakeNotificationsRepository.getCalls,
+        greaterThan(afterInitialLoad),
+      );
+    });
+
+    testWidgets('should re-fetch notifications when the popover opens', (
+      tester,
+    ) async {
+      _FakeNotificationsRepository.getCalls = 0;
+      await _pumpScreen(
+        tester,
+        repo: _GatedTripRepository(tripsResult: const Right([])),
+      );
+      await _settle(tester);
+      final afterInitialLoad = _FakeNotificationsRepository.getCalls;
+
+      await tester.tap(find.bySemanticsLabel(RegExp(r'^Notifications$')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(
+        _FakeNotificationsRepository.getCalls,
+        greaterThan(afterInitialLoad),
+      );
+    });
+
     testWidgets('should open the notifications popover from the bell', (
       tester,
     ) async {

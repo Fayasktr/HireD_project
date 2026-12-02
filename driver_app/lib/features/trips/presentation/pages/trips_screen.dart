@@ -56,7 +56,7 @@ class TripsScreen extends StatefulWidget {
   State<TripsScreen> createState() => _TripsScreenState();
 }
 
-class _TripsScreenState extends State<TripsScreen> {
+class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
   TripFilter _filter = TripFilter.all;
   late final TripListController _list;
   late final TripActionsController _actions;
@@ -72,6 +72,7 @@ class _TripsScreenState extends State<TripsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ownsList = widget.listController == null;
     _ownsNotifications = widget.notificationsController == null;
     _list = widget.listController ?? TripsInjector.tripListController();
@@ -97,6 +98,7 @@ class _TripsScreenState extends State<TripsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _list.removeListener(_onListChanged);
     _pushEvents.removeListener(_onPushEventsChanged);
     if (_ownsList) {
@@ -165,8 +167,18 @@ class _TripsScreenState extends State<TripsScreen> {
     });
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // tab stays alive in the shell — re-fetch badge when app returns
+    if (state == AppLifecycleState.resumed) {
+      _notifications.refresh();
+    }
+  }
+
   // open notifications popover, anchored under the bell (web-style)
   Future<void> _openNotifications(BuildContext bellContext) async {
+    // driver is looking at the list — make sure it is current
+    unawaited(_notifications.refresh());
     final renderBox = bellContext.findRenderObject() as RenderBox?;
     final bellTopLeft = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
     final bellSize = renderBox?.size ?? Size.zero;

@@ -4,6 +4,7 @@ import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/earnings/data/cache/wallet_duty_cache.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_snapshot.dart';
+import 'package:driver_app/features/earnings/domain/entities/wallet_transaction.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,9 @@ import 'package:flutter/foundation.dart';
 enum WalletStatus { loading, loaded, empty, error }
 
 /// Screen state for the wallet transactions API.
+///
+/// Home (earnings) always loads **all-time** recent credits into [snapshot].
+/// Period filters live on All transactions and only update [ledgerTransactions].
 class WalletController extends ChangeNotifier {
   WalletController(this._loadWallet);
 
@@ -18,20 +22,31 @@ class WalletController extends ChangeNotifier {
 
   WalletStatus _status = WalletStatus.loading;
   WalletSnapshot? _snapshot;
+  List<WalletTransaction> _ledgerTransactions = const [];
   String? _errorMessage;
   String? _transactionsErrorMessage;
+  String? _ledgerErrorMessage;
   bool _showingCachedOffline = false;
   bool _loadInFlight = false;
   bool _transactionsLoading = false;
   DateTime? _lastNowUtc;
   Duration? _lastUtcOffset;
-  WalletPeriod _period = WalletPeriod.thisMonth;
+  /// Period for the All transactions ledger only (not the home recent list).
+  WalletPeriod _period = WalletPeriod.allTime;
   DateTime? _customStartLocalDate;
   DateTime? _customEndLocalDate;
+  bool _ledgerMatchesRecent = true;
 
   WalletStatus get status => _status;
 
+  /// Home card + recent list (always all-time / unfiltered).
   WalletSnapshot? get snapshot => _snapshot;
+
+  /// Filtered ledger for [AllTransactionsScreen].
+  List<WalletTransaction> get ledgerTransactions =>
+      _ledgerMatchesRecent
+          ? (_snapshot?.transactions ?? const [])
+          : _ledgerTransactions;
 
   String? get errorMessage => _errorMessage;
 
@@ -40,6 +55,10 @@ class WalletController extends ChangeNotifier {
   /// Network / offline failures use [showingCachedOffline] instead so the
   /// transactions block does not swap to a mid-page Retry.
   String? get transactionsErrorMessage => _transactionsErrorMessage;
+
+  /// Ledger-only error on All transactions (does not clear the home recent list).
+  String? get ledgerErrorMessage =>
+      _ledgerMatchesRecent ? _transactionsErrorMessage : _ledgerErrorMessage;
 
   /// True when the wallet card is last-good cache and the network is down.
   bool get showingCachedOffline => _showingCachedOffline;
@@ -109,6 +128,32 @@ class WalletController extends ChangeNotifier {
         '${dayMonth(end, includeYear: includeYear)}';
   }
 
+  /// Seeds a ledger controller from the home recent snapshot (View more).
+  void seedFromHome(WalletController home) {
+    final homeSnapshot = home.snapshot;
+    _snapshot = homeSnapshot;
+    _ledgerTransactions = List<WalletTransaction>.unmodifiable(
+      homeSnapshot?.transactions ?? const [],
+    );
+    _ledgerMatchesRecent = true;
+    _period = WalletPeriod.allTime;
+    _customStartLocalDate = null;
+    _customEndLocalDate = null;
+    _errorMessage = null;
+    _transactionsErrorMessage = home.transactionsErrorMessage;
+    _ledgerErrorMessage = null;
+    _showingCachedOffline = home.showingCachedOffline;
+    _lastNowUtc = home._lastNowUtc;
+    _lastUtcOffset = home._lastUtcOffset;
+    if (homeSnapshot == null) {
+      _status = WalletStatus.loading;
+    } else {
+      _status = homeSnapshot.transactions.isEmpty
+          ? WalletStatus.empty
+          : WalletStatus.loaded;
+    }
+  }
+
   Future<void> load({
     required DateTime nowUtc,
     required Duration utcOffset,
@@ -116,12 +161,12 @@ class WalletController extends ChangeNotifier {
   }) async {
     if (_loadInFlight || _transactionsLoading) return;
 
-    if (period != null) {
-      _period = period;
-      if (period != WalletPeriod.custom) {
-        _customStartLocalDate = null;
-        _customEndLocalDate = null;
-      }
+    // Home / full reload always refreshes the unfiltered recent list.
+    final loadPeriod = period ?? WalletPeriod.allTime;
+    _period = loadPeriod;
+    if (loadPeriod != WalletPeriod.custom) {
+      _customStartLocalDate = null;
+      _customEndLocalDate = null;
     }
     _lastNowUtc = nowUtc;
     _lastUtcOffset = utcOffset;
@@ -142,13 +187,14 @@ class WalletController extends ChangeNotifier {
     }
     _errorMessage = null;
     _transactionsErrorMessage = null;
+    _ledgerErrorMessage = null;
     notifyListeners();
 
     try {
       final result = await _loadWallet(
         nowUtc: nowUtc,
         utcOffset: utcOffset,
-        period: _period,
+        period: loadPeriod,
         customStartLocalDate: _customStartLocalDate,
         customEndLocalDate: _customEndLocalDate,
       );
@@ -161,19 +207,27 @@ class WalletController extends ChangeNotifier {
             _status = WalletStatus.error;
             _errorMessage = failure.message;
             _snapshot = null;
+            _ledgerTransactions = const [];
+            _ledgerMatchesRecent = true;
             _transactionsErrorMessage = null;
             _showingCachedOffline = false;
           }
         },
         (snapshot) {
           _snapshot = snapshot;
+          _ledgerTransactions = List<WalletTransaction>.unmodifiable(
+            snapshot.transactions,
+          );
+          _ledgerMatchesRecent = true;
           _errorMessage = null;
           _showingCachedOffline = false;
           _transactionsErrorMessage = snapshot.transactionsError;
+          _ledgerErrorMessage = null;
           _status = snapshot.transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;
-          if (_period == WalletPeriod.thisMonth) {
+          if (loadPeriod == WalletPeriod.thisMonth ||
+              loadPeriod == WalletPeriod.allTime) {
             unawaited(WalletDutyCache.saveSummary(snapshot.summary));
           }
         },
@@ -189,9 +243,12 @@ class WalletController extends ChangeNotifier {
     if (summary == null) return;
     _showingCachedOffline = true;
     _transactionsErrorMessage = null;
+    _ledgerErrorMessage = null;
     _errorMessage = null;
     // Keep the card; do not surface a mid-page Retry for transactions.
     _snapshot = WalletSnapshot(summary: summary, transactions: const []);
+    _ledgerTransactions = const [];
+    _ledgerMatchesRecent = true;
     _status = WalletStatus.empty;
   }
 
@@ -209,7 +266,7 @@ class WalletController extends ChangeNotifier {
     _period = period;
     _customStartLocalDate = null;
     _customEndLocalDate = null;
-    return _reloadTransactions();
+    return _reloadLedger();
   }
 
   Future<void> selectCustomRange({
@@ -228,10 +285,10 @@ class WalletController extends ChangeNotifier {
       endLocalDate.day,
     );
 
-    return _reloadTransactions();
+    return _reloadLedger();
   }
 
-  Future<void> retryTransactions() => _reloadTransactions();
+  Future<void> retryTransactions() => _reloadLedger();
 
   Future<void> retry() {
     return load(
@@ -240,8 +297,7 @@ class WalletController extends ChangeNotifier {
     );
   }
 
-  /// Reloads earnings and the current period's transactions without replacing
-  /// the screen with the full-page loading skeleton.
+  /// Reloads earnings and the all-time recent list without full-page loading.
   Future<void> refresh({
     DateTime? nowUtc,
     Duration? utcOffset,
@@ -264,9 +320,9 @@ class WalletController extends ChangeNotifier {
       final result = await _loadWallet(
         nowUtc: resolvedNow,
         utcOffset: resolvedOffset,
-        period: _period,
-        customStartLocalDate: _customStartLocalDate,
-        customEndLocalDate: _customEndLocalDate,
+        period: WalletPeriod.allTime,
+        customStartLocalDate: null,
+        customEndLocalDate: null,
       );
 
       result.fold(
@@ -282,15 +338,23 @@ class WalletController extends ChangeNotifier {
         },
         (snapshot) {
           _snapshot = snapshot;
+          // Home recent list always refreshes; leave an active ledger filter alone.
+          if (_ledgerMatchesRecent || _period == WalletPeriod.allTime) {
+            _ledgerTransactions = List<WalletTransaction>.unmodifiable(
+              snapshot.transactions,
+            );
+            _ledgerMatchesRecent = true;
+            _period = WalletPeriod.allTime;
+            _customStartLocalDate = null;
+            _customEndLocalDate = null;
+          }
           _errorMessage = null;
           _transactionsErrorMessage = null;
           _showingCachedOffline = false;
           _status = snapshot.transactions.isEmpty
               ? WalletStatus.empty
               : WalletStatus.loaded;
-          if (_period == WalletPeriod.thisMonth) {
-            unawaited(WalletDutyCache.saveSummary(snapshot.summary));
-          }
+          unawaited(WalletDutyCache.saveSummary(snapshot.summary));
         },
       );
     } finally {
@@ -299,7 +363,8 @@ class WalletController extends ChangeNotifier {
     }
   }
 
-  Future<void> _reloadTransactions() async {
+  /// Reloads only the All transactions ledger for the selected period.
+  Future<void> _reloadLedger() async {
     if (_loadInFlight || _transactionsLoading) return;
 
     final summary = _snapshot?.summary;
@@ -315,7 +380,7 @@ class WalletController extends ChangeNotifier {
     _lastNowUtc = nowUtc;
     _lastUtcOffset = utcOffset;
     _transactionsLoading = true;
-    _transactionsErrorMessage = null;
+    _ledgerErrorMessage = null;
     notifyListeners();
 
     try {
@@ -331,22 +396,28 @@ class WalletController extends ChangeNotifier {
         (failure) {
           if (failure is NetworkFailure) {
             _showingCachedOffline = true;
-            _transactionsErrorMessage = null;
+            _ledgerErrorMessage = null;
           } else {
-            _transactionsErrorMessage = failure.message;
+            _ledgerErrorMessage = failure.message;
             _showingCachedOffline = false;
           }
         },
         (transactions) {
-          _snapshot = WalletSnapshot(
-            summary: summary,
-            transactions: transactions,
-          );
-          _transactionsErrorMessage = null;
+          _ledgerTransactions =
+              List<WalletTransaction>.unmodifiable(transactions);
+          _ledgerMatchesRecent = _period == WalletPeriod.allTime;
+          _ledgerErrorMessage = null;
           _showingCachedOffline = false;
-          _status = transactions.isEmpty
-              ? WalletStatus.empty
-              : WalletStatus.loaded;
+          // Do not rewrite home [snapshot] recent rows when filtering.
+          if (_ledgerMatchesRecent) {
+            _snapshot = WalletSnapshot(
+              summary: summary,
+              transactions: transactions,
+            );
+            _status = transactions.isEmpty
+                ? WalletStatus.empty
+                : WalletStatus.loaded;
+          }
         },
       );
     } finally {

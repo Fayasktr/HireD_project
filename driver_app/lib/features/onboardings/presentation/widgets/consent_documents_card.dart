@@ -124,7 +124,7 @@ class _DocumentRowState extends State<_DocumentRow> {
             ),
           ),
           Text(
-            _statusLabel(_phase, _hasLocalImage),
+            _statusLabel(_phase, _hasLocalImage, widget.type),
             style: AppTextStyles.caption(
               color: _phase == DocumentUploadPhase.failed
                   ? AppColors.errorText
@@ -137,7 +137,11 @@ class _DocumentRowState extends State<_DocumentRow> {
     );
   }
 
-  static String _statusLabel(DocumentUploadPhase phase, bool hasLocalImage) {
+  static String _statusLabel(
+    DocumentUploadPhase phase,
+    bool hasLocalImage,
+    DocumentType type,
+  ) {
     switch (phase) {
       case DocumentUploadPhase.uploading:
         return OnboardingStrings.documentUploading;
@@ -146,9 +150,10 @@ class _DocumentRowState extends State<_DocumentRow> {
       case DocumentUploadPhase.failed:
         return OnboardingStrings.documentUploadFailed;
       case DocumentUploadPhase.idle:
+        // Pre-upload screen: show what to keep ready for this document.
         return hasLocalImage
             ? OnboardingStrings.documentReady
-            : OnboardingStrings.documentMissing;
+            : OnboardingStrings.documentSidesHint(type);
     }
   }
 }

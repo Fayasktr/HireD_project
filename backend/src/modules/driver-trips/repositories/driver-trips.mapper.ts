@@ -17,7 +17,7 @@ import type {
   HistoryTripRecord,
   StartAssignedTripInput,
   TripRecord,
-} from './driver-trips.repository.js';
+} from '../types/driver-trips.record.types.js';
 
 export const ACTIVE_TRIP_INCLUDE = {
   route: true,

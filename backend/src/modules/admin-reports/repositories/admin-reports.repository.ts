@@ -25,7 +25,7 @@ import {
   RawOrderReportEntity,
   RawDriverReportEntity,
   RawCompanyReportEntity,
-} from '../types/admin-reports.types.js';
+} from '../types/admin-reports.raw.types.js';
 
 const tripReportInclude = {
   driver: {

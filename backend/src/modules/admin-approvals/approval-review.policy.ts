@@ -1,4 +1,4 @@
-import { env } from '@config/env.config.js';
+import { env } from '@/config/env.config.js';
 import type { ApprovalRequestRecord, ApprovalReviewer } from './types/approvals.types.js';
 
 function coversCompanyRegions(companyRegionIds: string[], reviewerRegionIds: string[]): boolean {

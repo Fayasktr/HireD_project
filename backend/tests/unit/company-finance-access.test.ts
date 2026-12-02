@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { prisma } from '@shared/database/prisma.js';
-import { assertCompanyFinance, canViewCompanyFinance } from '@shared/middleware/company-finance-access.middleware.js';
+import { prisma } from '@/shared/database/prisma.js';
+import { assertCompanyFinance, canViewCompanyFinance } from '@/shared/middleware/company-finance-access.middleware.js';
 
-vi.mock('@shared/database/prisma.js', () => ({
+vi.mock('@/shared/database/prisma.js', () => ({
   prisma: { companyRegion: { findFirst: vi.fn() } },
 }));
 

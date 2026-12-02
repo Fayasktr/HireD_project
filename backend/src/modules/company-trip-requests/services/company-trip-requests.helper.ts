@@ -1,11 +1,11 @@
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { extractShortPlaceName } from '@shared/location/short-place-name.util.js';
+import { BadRequestError } from '@/shared/errors/app.error.js';
+import { extractShortPlaceName } from '@/shared/location/short-place-name.util.js';
 import {
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
-} from '@shared/routing/route-distance.provider.js';
-import { estimateTransit } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@/shared/routing/route-distance.provider.js';
+import { estimateTransit } from '@/shared/utils/distance.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import {
   B2BTripCategory,
   CompanyTripRequestEntity,

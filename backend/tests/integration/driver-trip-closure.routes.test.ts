@@ -4,15 +4,15 @@ import { PrismaClient } from '@prisma/client';
 import express from 'express';
 import request, { type Test } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { driverTokenService } from '@modules/driver-auth/services/driver-token.service.js';
-import { DriverTripsController } from '@modules/driver-trips/controllers/driver-trips.controller.js';
-import { PrismaDriverTripsRepository } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { TripOtpEmailRepository } from '@modules/driver-trips/repositories/trip-otp-email.repository.js';
-import { createDriverTripsRouter } from '@modules/driver-trips/routes/driver-trips.routes.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import type { DriverTrip } from '@modules/driver-trips/types/driver-trips.types.js';
-import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { driverTokenService } from '@/modules/driver-auth/services/driver-token.service.js';
+import { DriverTripsController } from '@/modules/driver-trips/controllers/driver-trips.controller.js';
+import { PrismaDriverTripsRepository } from '@/modules/driver-trips/repositories/driver-trips.repository.js';
+import { TripOtpEmailRepository } from '@/modules/driver-trips/repositories/trip-otp-email.repository.js';
+import { createDriverTripsRouter } from '@/modules/driver-trips/routes/driver-trips.routes.js';
+import { DriverTripsService } from '@/modules/driver-trips/services/driver-trips.service.js';
+import type { DriverTrip } from '@/modules/driver-trips/types/driver-trips.types.js';
+import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
+import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
 
 // Use a disposable migrated DB because the payout ledger is immutable.
 const databaseUrl = process.env.TRIP_CLOSURE_TEST_DATABASE_URL;

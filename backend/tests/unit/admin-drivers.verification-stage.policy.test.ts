@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DriverVerificationStage } from '@prisma/client';
-import { resolveVerificationStage } from '../../src/modules/admin-drivers/policies/admin-drivers.verification-stage.policy.js';
+import { resolveVerificationStage } from '@/modules/admin-drivers/policies/admin-drivers.verification-stage.policy.js';
 
 describe('resolveVerificationStage policy', () => {
   it('moves SUBMITTED to UNDER_REVIEW on first partial approval', () => {

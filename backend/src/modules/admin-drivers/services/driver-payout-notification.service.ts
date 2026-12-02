@@ -1,5 +1,5 @@
-import type { INotificationService } from '@modules/notifications/index.js';
-import { logger } from '@shared/utils/logger.util.js';
+import type { INotificationService } from '@/modules/notifications/index.js';
+import { logger } from '@/shared/utils/logger.util.js';
 
 export async function notifyDriverPayoutSettlement(
   notifications: Pick<INotificationService, 'sendToDriver'>,

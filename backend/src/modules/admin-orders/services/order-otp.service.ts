@@ -1,5 +1,5 @@
-import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
-import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
+import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+import { generateSixDigitOtp } from '@/shared/utils/otp.util.js';
 import {
   AdminOrderDetailEntity,
   IAdminOrdersRepository,

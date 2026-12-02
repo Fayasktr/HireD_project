@@ -16,9 +16,9 @@ import {
   LiveTripsResponseData,
   DecimalLike,
 } from '../types/admin-telemetry.types.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
+import { hasPriceVisibility } from '@/shared/constants/staff-roles.js';
+import { ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
 import {
   buildTripCategoryView,
   mapCommercialForViewer,

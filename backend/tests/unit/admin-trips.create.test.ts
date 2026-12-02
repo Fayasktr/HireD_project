@@ -9,11 +9,11 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import type { INotificationService } from '../../src/modules/notifications/index.js';
+import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
+import type { INotificationService } from '@/modules/notifications/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
-import type { CreateDirectTripDto } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import type { CreateDirectTripDto } from '@/modules/admin-orders/types/admin-orders.types.js';
 
 describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
   let repo: InMemoryAdminOrdersRepository;

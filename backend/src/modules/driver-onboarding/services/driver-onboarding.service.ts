@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
 import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
-import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
-import { CompletePassbookUploadDto, DriverDocumentSide, REQUIRED_DOCUMENTS, UploadUrlResult } from '../../../shared/driver-documents/index.js';
+import type { DriverDocumentStorage } from '@/shared/storage/private-object-storage.js';
+import {
+  CompletePassbookUploadDto,
+  DriverDocumentSide,
+  REQUIRED_DOCUMENTS,
+  UploadUrlResult,
+} from '@/shared/driver-documents/types.js';
 import {
   DriverAddressResponseDto,
   UpsertDriverAddressDto,
   normalizeDriverAddressInput,
-} from '../../../shared/driver-address/index.js';
+} from '@/shared/driver-address/index.js';
 import {
   CompleteDocumentUploadDto,
   DriverOnboardingStatus,
@@ -19,8 +24,8 @@ import {
   UpdateDriverVehicleDto,
   UploadUrlRequest,
 } from '../types/driver-onboarding.types.js';
-import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
-import type { IRegionRepository } from '../../regions/types/region.types.js';
+import { DriverSessionIssuer } from '@/modules/driver-auth/services/driver-session.service.js';
+import type { IRegionRepository } from '@/modules/regions/types/region.types.js';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;

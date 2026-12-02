@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { assertCompanyFinance, hasCompanyFinanceRole } from '@shared/middleware/company-finance-access.middleware.js';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
+import { assertCompanyFinance, hasCompanyFinanceRole } from '@/shared/middleware/company-finance-access.middleware.js';
+import { hasPriceVisibility } from '@/shared/constants/staff-roles.js';
 import { NextFunction, Request, Response } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { AppError, BadRequestError, ForbiddenError } from '@shared/errors/app.error.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
-import { sendError, sendSuccess } from '../../../shared/utils/response.util.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
+import { AppError, BadRequestError, ForbiddenError } from '@/shared/errors/app.error.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
+import { sendError, sendSuccess } from '@/shared/utils/response.util.js';
 import { IApprovalsService } from '../types/approvals.types.js';
 
 export class ApprovalsController {

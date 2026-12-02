@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
+import { createApp } from '@/app.js';
+import { companyTokenService } from '@/modules/company-auth/services/company-token.service.js';
 import {
   CompanyVehicleRecord,
   CompanyVehicleDeletionResult,
@@ -10,8 +10,8 @@ import {
   ListCompanyVehiclesQuery,
   UpdateCompanyVehicleDto,
   createCompanyVehiclesModule,
-} from '../../src/modules/company-vehicles/index.js';
-import type { ICompanyVehiclesRepository } from '../../src/modules/company-vehicles/index.js';
+} from '@/modules/company-vehicles/index.js';
+import type { ICompanyVehiclesRepository } from '@/modules/company-vehicles/index.js';
 
 class InMemoryCompanyVehiclesRepository implements ICompanyVehiclesRepository {
   private readonly vehicles = new Map<string, CompanyVehicleRecord>();

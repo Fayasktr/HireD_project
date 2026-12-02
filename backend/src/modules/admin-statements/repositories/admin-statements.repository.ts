@@ -1,8 +1,8 @@
 import type { AdjustStatementDto } from '../validations/admin-statements.validation.js';
 import { applyStatementAdjustment } from './statement-adjustments.repository.js';
-import { rethrowLedgerConflict } from '../../financial-ledger/repositories/ledger-conflict.js';
-import { postStatementCharge, postStatementPayment, statementInvoiceTotal } from '../../financial-ledger/repositories/statement-posting.js';
-import { restoreUsedCreditOnPayment } from '@shared/credit/revolving-credit.helper.js';
+import { rethrowLedgerConflict } from '@/modules/financial-ledger/repositories/ledger-conflict.js';
+import { postStatementCharge, postStatementPayment, statementInvoiceTotal } from '@/modules/financial-ledger/repositories/statement-posting.js';
+import { restoreUsedCreditOnPayment } from '@/shared/credit/revolving-credit.helper.js';
 /**
  * ==============================================================================
  * Prisma Admin Statements Repository Implementation (EPIC-16: ADM-035 to ADM-039)
@@ -11,7 +11,7 @@ import { restoreUsedCreditOnPayment } from '@shared/credit/revolving-credit.help
  * ==============================================================================
  */
 
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
 import { PrismaClient, Prisma } from '@prisma/client';
 import {
   IAdminStatementsRepository,

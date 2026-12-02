@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository.js';
+import { PrismaNotificationRepository } from '@/modules/notifications/repositories/notification.repository.js';
 
 describe('PrismaNotificationRepository company scoping', () => {
   it('filters findByCompanyId and unreadCount to userId: null so staff notifications are excluded', async () => {

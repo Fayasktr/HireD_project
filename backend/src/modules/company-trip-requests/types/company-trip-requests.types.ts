@@ -1,4 +1,4 @@
-import type { B2BOtpChannel } from '@shared/utils/otp.util.js';
+import type { B2BOtpChannel } from '@/shared/utils/otp.util.js';
 
 export type B2BTripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
 
@@ -78,7 +78,7 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.HELD_FOR_CREDIT_APPROVAL]: number;
 };
 
-import { computeReportingAt } from '../../../shared/utils/schedule-date.util.js';
+import { computeReportingAt } from '@/shared/utils/schedule-date.util.js';
 
 // trip request entity properties
 export interface CompanyTripRequestProps {

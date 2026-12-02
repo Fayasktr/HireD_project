@@ -1,8 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
-import { isBrevoEmailConfigured } from '@config/env.config.js';
-import { brevoEmailService, type IEmailService, type SendEmailResult } from '@shared/utils/email.util.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { TripOtpEmailRepository } from '@modules/driver-trips/index.js';
+import { isBrevoEmailConfigured } from '@/config/env.config.js';
+import { brevoEmailService, type IEmailService, type SendEmailResult } from '@/shared/utils/email.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
+import { TripOtpEmailRepository } from '@/modules/driver-trips/index.js';
 
 const POLL_MS = 5_000;
 const MAX_ATTEMPTS = 3;

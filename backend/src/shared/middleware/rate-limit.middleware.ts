@@ -6,8 +6,8 @@
  */
 
 import { Request, Response, NextFunction, RequestHandler } from 'express';
-import { sendError } from '../utils/response.util.js';
-import { logger } from '../utils/logger.util.js';
+import { sendError } from '@/shared/utils/response.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
 
 export interface RateLimitOptions {
   windowMs: number;

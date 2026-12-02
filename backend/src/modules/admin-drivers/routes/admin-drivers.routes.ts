@@ -1,8 +1,8 @@
-import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { scopeLeadHeadTarget } from '@/shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
 import { IAdminDriversController } from '../types/admin-drivers.types.js';
 import { AdminDriversContractController } from '../controllers/admin-drivers.contract.controller.js';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
 import { updateDriverContractSchema } from '../validations/admin-drivers.contract.validation.js';
 import {
   createAdminDriverSchema,

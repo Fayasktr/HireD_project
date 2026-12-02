@@ -3,22 +3,22 @@
  */
 
 import crypto from 'node:crypto';
-import { env } from '../../../config/env.config.js';
+import { env } from '@/config/env.config.js';
 import {
   BadRequestError,
   PasswordReusedError,
-} from '../../../shared/errors/app.error.js';
+} from '@/shared/errors/app.error.js';
 import {
   IEmailService,
   emailUtil,
   SendCompanyPasswordResetEmailInput,
   SendEmailResult,
-} from '../../../shared/utils/email.util.js';
-import { logger } from '../../../shared/utils/logger.util.js';
+} from '@/shared/utils/email.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import {
   argon2PasswordHasher,
   IPasswordHasher,
-} from '../../../shared/security/password-hasher.js';
+} from '@/shared/security/password-hasher.js';
 import {
   CompanyEntity,
   ForgotPasswordInput,

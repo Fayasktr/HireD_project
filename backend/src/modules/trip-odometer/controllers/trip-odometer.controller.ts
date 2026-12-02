@@ -1,4 +1,4 @@
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
 import { Request, Response } from 'express';
 import { ITripOdometerService } from '../services/trip-odometer.service.js';
 import {

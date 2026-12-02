@@ -1,4 +1,4 @@
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { UnauthorizedError } from '@/shared/errors/app.error.js';
 import { LedgerReader, LedgerScope } from '../repositories/financial-ledger.repository.js';
 import { LedgerQuery } from '../validations/financial-ledger.validation.js';
 

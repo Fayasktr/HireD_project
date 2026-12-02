@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
 import { DriverOnlineStatusController } from './controllers/driver-online-status.controller.js';
 import { PrismaDriverOnlineStatusRepository } from './repositories/driver-online-status.repository.js';
 import { createDriverOnlineStatusRouter } from './routes/driver-online-status.routes.js';

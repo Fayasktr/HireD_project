@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { normalizeIndianRegistrationNumber } from '@/shared/validation/vehicle-registration.util.js';
 import {
   CompanyVehicleRecord,
   CreateCompanyVehicleDto,

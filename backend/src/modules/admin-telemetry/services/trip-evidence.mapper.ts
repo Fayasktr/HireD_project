@@ -1,5 +1,5 @@
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { logger } from '@shared/utils/logger.util.js';
+import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import type {
   DecimalLike,
   LiveTripClosureDto,

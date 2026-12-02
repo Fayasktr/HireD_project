@@ -1,13 +1,13 @@
 import { Prisma, TripPayoutStatus } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service.js';
-import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository.js';
-import { StatementBillingCalculator } from '@modules/admin-statements/services/statement-billing-calculator.js';
-import { presentMonthlyPayout } from '@modules/admin-drivers/payouts/monthly-payout.service.js';
-import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
-import { liveTripsQuerySchema } from '@modules/admin-telemetry/validations/admin-telemetry.validation.js';
-import { listTriageOrdersQuerySchema } from '@modules/admin-orders/validations/admin-orders.validation.js';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { TripOdometerService } from '@/modules/trip-odometer/services/trip-odometer.service.js';
+import { TripOdometerRepository } from '@/modules/trip-odometer/repositories/trip-odometer.repository.js';
+import { StatementBillingCalculator } from '@/modules/admin-statements/services/statement-billing-calculator.js';
+import { presentMonthlyPayout } from '@/modules/admin-drivers/payouts/monthly-payout.service.js';
+import { PriceChartsService } from '@/modules/admin-price-charts/services/price-charts.service.js';
+import { liveTripsQuerySchema } from '@/modules/admin-telemetry/validations/admin-telemetry.validation.js';
+import { listTriageOrdersQuerySchema } from '@/modules/admin-orders/validations/admin-orders.validation.js';
+import { BadRequestError } from '@/shared/errors/app.error.js';
 
 describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
   describe('Workstream 3: Odometer Hold, Adjustment Audit & Chart Billing', () => {

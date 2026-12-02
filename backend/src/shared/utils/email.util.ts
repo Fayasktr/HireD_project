@@ -7,7 +7,7 @@
  * ==============================================================================
  */
 
-import { env } from '../../config/env.config.js';
+import { env } from '@/config/env.config.js';
 import { logger } from './logger.util.js';
 
 export interface SendEmailOptions {

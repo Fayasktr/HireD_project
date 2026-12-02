@@ -9,12 +9,12 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminTripEntity,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+} from '@/modules/admin-orders/types/admin-orders.types.js';
+import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
 
 describe('AdminOrdersService - Driver Reassignment Unit Tests (ADM-019 / US-042)', () => {
   let repo: InMemoryAdminOrdersRepository;

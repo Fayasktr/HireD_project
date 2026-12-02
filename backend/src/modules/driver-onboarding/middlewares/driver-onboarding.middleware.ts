@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { UnauthorizedError } from '@/shared/errors/app.error.js';
 import { OnboardingTokenVerifier, onboardingTokenService } from '../services/onboarding-token.service.js';
-import { DriverTokenService, driverTokenService } from '../../driver-auth/services/driver-token.service.js';
+import { DriverTokenService, driverTokenService } from '@/modules/driver-auth/services/driver-token.service.js';
 
 export function createOnboardingTokenMiddleware(
   verifier: OnboardingTokenVerifier = onboardingTokenService,

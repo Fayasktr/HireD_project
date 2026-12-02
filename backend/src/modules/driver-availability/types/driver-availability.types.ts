@@ -1,4 +1,4 @@
-import { TomorrowCalendarStatus } from '@modules/leave-requests/types/leave-request.types.js';
+import { TomorrowCalendarStatus } from '@/modules/leave-requests/types/leave-request.types.js';
 
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

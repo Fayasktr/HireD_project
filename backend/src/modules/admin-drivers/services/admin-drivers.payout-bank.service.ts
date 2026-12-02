@@ -13,9 +13,9 @@ import {
   ReviewDriverBankDto,
   SettleDriverPayoutsDto,
 } from '../types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+import { BadRequestError, NotFoundError } from '@/shared/errors/app.error.js';
+import { logger } from '@/shared/utils/logger.util.js';
+import { INotificationService } from '@/modules/notifications/index.js';
 import { notifyDriverPayoutSettlement } from './driver-payout-notification.service.js';
 
 export interface PayoutBankServiceHost {

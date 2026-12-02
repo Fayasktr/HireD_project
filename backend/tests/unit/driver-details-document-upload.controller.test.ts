@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
-import { DriverDetailsController } from '../../src/modules/driver-details/controllers/driver-details.controller.js';
-import type { IDriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service.js';
-import type { IDriverVehicleCapabilitiesService } from '../../src/modules/driver-details/services/driver-vehicle-capabilities.service.js';
-import type { IDriverAccountSecurityService } from '../../src/modules/driver-details/services/driver-account-security.service.js';
+import { DriverDetailsController } from '@/modules/driver-details/controllers/driver-details.controller.js';
+import type { IDriverDetailsService } from '@/modules/driver-details/services/driver-details.service.js';
+import type { IDriverVehicleCapabilitiesService } from '@/modules/driver-details/services/driver-vehicle-capabilities.service.js';
+import type { IDriverAccountSecurityService } from '@/modules/driver-details/services/driver-account-security.service.js';
 
 function mockRes(): Response {
   return {

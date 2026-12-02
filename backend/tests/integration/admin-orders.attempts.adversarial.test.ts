@@ -16,11 +16,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
+import { createApp } from '@/app.js';
+import { createAdminOrdersModule } from '@/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { OrderAttemptTreeDbRecord } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { env } from '../../src/config/env.config.js';
+import { OrderAttemptTreeDbRecord } from '@/modules/admin-orders/types/admin-orders.types.js';
+import { env } from '@/config/env.config.js';
 
 describe('Adversarial QA & Security Penetration Suite: Order Execution Attempt Tree (ADM-022 / US-052)', () => {
   let repository: InMemoryAdminOrdersRepository;

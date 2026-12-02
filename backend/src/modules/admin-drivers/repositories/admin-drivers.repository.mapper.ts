@@ -13,7 +13,7 @@ import {
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '@shared/driver-bank/index.js';
+} from '@/shared/driver-bank/index.js';
 
 export const DRIVER_TIME_ZONE = 'Asia/Kolkata';
 

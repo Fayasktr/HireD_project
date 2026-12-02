@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient, TripCategory, TripStatus } from '@prisma/client';
-import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper.js';
-import { prismaService } from '@shared/database/prisma.js';
-import { getLocalDateRange } from '@shared/utils/schedule-date.util.js';
+import { releaseReservedCredit } from '@/shared/credit/revolving-credit.helper.js';
+import { prismaService } from '@/shared/database/prisma.js';
+import { getLocalDateRange } from '@/shared/utils/schedule-date.util.js';
 import {
   CancelOrderRepoInput,
   CompanyTripRequestEntity,

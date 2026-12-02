@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NotFoundError } from '../../../shared/errors/app.error.js';
+import { NotFoundError } from '@/shared/errors/app.error.js';
 import type { SupportContact } from '../types/support-contact.types.js';
 import { supportContactSchema } from '../validations/support-contact.validation.js';
 

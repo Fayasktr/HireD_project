@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError } from '../../src/shared/errors/app.error.js';
-import { OrderDispatchService } from '../../src/modules/admin-orders/services/order-dispatch.service.js';
-import { OrderStatus } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { INotificationService } from '../../src/modules/notifications/index.js';
+import { BadRequestError } from '@/shared/errors/app.error.js';
+import { OrderDispatchService } from '@/modules/admin-orders/services/order-dispatch.service.js';
+import { OrderStatus } from '@/modules/admin-orders/types/admin-orders.types.js';
+import { INotificationService } from '@/modules/notifications/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 
 const SCHEDULED_AT = new Date('2026-11-24T06:00:00.000Z'); // 2026-11-24 11:30 IST

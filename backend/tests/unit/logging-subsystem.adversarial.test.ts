@@ -28,7 +28,7 @@ import {
   combinedStream,
   errorStream,
   rejectionsStream,
-} from '../../src/shared/logging/index.js';
+} from '@/shared/logging/index.js';
 
 import {
   NotFoundError,
@@ -38,7 +38,7 @@ import {
   AccountLockedError,
   ValidationError,
   ConflictError,
-} from '../../src/shared/errors/app.error.js';
+} from '@/shared/errors/app.error.js';
 
 /**
  * Creates an in-memory Writable stream sink to intercept and inspect NDJSON log lines.

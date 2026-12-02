@@ -13,8 +13,8 @@ import { randomUUID } from 'node:crypto';
 import {
   updateDriverStatusParamsSchema,
   updateDriverStatusSchema,
-} from '../../src/modules/admin-drivers/validations/admin-drivers.validation.js';
-import { DriverStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+} from '@/modules/admin-drivers/validations/admin-drivers.validation.js';
+import { DriverStatus } from '@/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Drivers Status Transition Validation (ADM-009)', () => {
   describe('updateDriverStatusParamsSchema', () => {

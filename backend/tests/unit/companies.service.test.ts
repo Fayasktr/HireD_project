@@ -22,10 +22,10 @@ import {
   CompanyCreditAdjustmentDto,
   CompanyCreditLedgerEntryDto,
   FindCreditHistoryOptions,
-} from '../../src/modules/admin-company-management/index.js';
-import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper.js';
-import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/utils/email.util.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+} from '@/modules/admin-company-management/index.js';
+import { buildCompanyCreditSummary, CompanyCreditSummary } from '@/shared/credit/revolving-credit.helper.js';
+import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '@/shared/utils/email.util.js';
+import { DuplicateError, NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
 
 class InMemoryCompaniesRepository implements ICompaniesRepository {
   public companies = new Map<string, CompanyEntity>();

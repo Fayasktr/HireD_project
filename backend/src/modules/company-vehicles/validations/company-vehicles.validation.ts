@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { permanentIndianRegistrationSchema } from '@shared/validation/vehicle-registration.util.js';
+import { permanentIndianRegistrationSchema } from '@/shared/validation/vehicle-registration.util.js';
 import { VEHICLE_CATEGORIES, VEHICLE_FUEL_TYPES, VEHICLE_TRANSMISSIONS } from '../types/company-vehicles.types.js';
 
 const vehicleCategorySchema = z.enum(VEHICLE_CATEGORIES, {

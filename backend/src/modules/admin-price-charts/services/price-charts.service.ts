@@ -1,17 +1,17 @@
-import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper.js';
+import { MAX_CREDIT_AMOUNT } from '@/shared/credit/revolving-credit.helper.js';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,
   resolvePrimaryRouteMetrics,
-} from '@shared/routing/route-distance.provider.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { env } from '@config/env.config.js';
-import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util.js';
+} from '@/shared/routing/route-distance.provider.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { env } from '@/config/env.config.js';
+import { resolveRegionScope, type RegionScopedActor } from '@/shared/utils/region-scope.util.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
+} from '@/shared/ports/trip-activity-logger.port.js';
+import { IApprovalsService } from '@/modules/admin-approvals/types/approvals.types.js';
 import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
 import {
   ClientFareEstimateResponse,

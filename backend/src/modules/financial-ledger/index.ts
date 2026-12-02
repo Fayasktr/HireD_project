@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma } from '../../shared/database/prisma.js';
+import { prisma } from '@/shared/database/prisma.js';
 import { FinancialLedgerController } from './controllers/financial-ledger.controller.js';
 import { FinancialLedgerService } from './services/financial-ledger.service.js';
 import { PrismaFinancialLedgerRepository } from './repositories/financial-ledger.repository.js';

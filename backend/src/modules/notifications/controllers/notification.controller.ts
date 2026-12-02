@@ -9,7 +9,7 @@
  */
 
 import { Request, Response } from 'express';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+import { UnauthorizedError } from '@/shared/errors/app.error.js';
 import { INotificationService } from '../types/notification.types.js';
 import {
   adminListNotificationsQuerySchema,

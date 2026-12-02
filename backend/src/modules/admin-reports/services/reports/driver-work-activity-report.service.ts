@@ -4,14 +4,16 @@
 
 import { TripStatus, TripOutcome } from '@prisma/client';
 import {
-  IAdminReportsRepository,
-  IDriverWorkActivityReportService,
   DriverWorkActivityQueryDto,
   DriverWorkActivityReportDto,
   DriverWorkActivityItemDto,
   DriverWorkActivitySummaryDto,
 } from '../../types/admin-reports.types.js';
-import { round2, round1, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+import {
+  IAdminReportsRepository,
+  IDriverWorkActivityReportService,
+} from '../../types/admin-reports.raw.types.js';
+import { round2, round1, paginate, parseDateRange, calculatePercentage } from '@/shared/reporting/reporting.helpers.js';
 
 export class DriverWorkActivityReportService implements IDriverWorkActivityReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

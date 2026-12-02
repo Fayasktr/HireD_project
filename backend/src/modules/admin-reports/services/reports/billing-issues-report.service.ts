@@ -3,14 +3,16 @@
  */
 
 import {
-  IAdminReportsRepository,
-  IBillingIssuesReportService,
   BillingIssuesQueryDto,
   BillingIssuesReportDto,
   BillingIssueItemDto,
   BillingIssuesSummaryDto,
 } from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
+import {
+  IAdminReportsRepository,
+  IBillingIssuesReportService,
+} from '../../types/admin-reports.raw.types.js';
+import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '@/shared/reporting/reporting.helpers.js';
 
 export class BillingIssuesReportService implements IBillingIssuesReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

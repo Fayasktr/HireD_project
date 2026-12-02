@@ -1,5 +1,5 @@
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { tripClosureOtpField } from '@shared/utils/otp.util.js';
+import { BadRequestError } from '@/shared/errors/app.error.js';
+import { tripClosureOtpField } from '@/shared/utils/otp.util.js';
 import {
   ClosureEvidenceDto,
   StagedCloseTripDto,

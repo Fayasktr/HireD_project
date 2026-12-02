@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
+import { AdminStatementsService } from '@/modules/admin-statements/services/admin-statements.service.js';
 import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
 import {
   DuplicateError,
@@ -15,12 +15,12 @@ import {
   ForbiddenError,
   ConflictError,
   NotFoundError,
-} from '../../src/shared/errors/app.error.js';
+} from '@/shared/errors/app.error.js';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '@/modules/admin-statements/types/admin-statements.types.js';
+import { IEmailService } from '@/shared/utils/email.util.js';
 
 describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () => {
   let repository: InMemoryAdminStatementsRepository;

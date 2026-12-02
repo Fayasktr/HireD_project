@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ICompanyVehiclesRepository } from '../../src/modules/company-vehicles/repositories/company-vehicles.repository.js';
-import { CompanyVehiclesService } from '../../src/modules/company-vehicles/services/company-vehicles.service.js';
+import type { ICompanyVehiclesRepository } from '@/modules/company-vehicles/repositories/company-vehicles.repository.js';
+import { CompanyVehiclesService } from '@/modules/company-vehicles/services/company-vehicles.service.js';
 
 describe('CompanyVehiclesService', () => {
   it('rejects deletion when the vehicle has an assigned or ongoing trip', async () => {

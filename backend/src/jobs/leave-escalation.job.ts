@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
-import { logger } from '@shared/utils/logger.util.js';
-import { createLeaveRequestsModule, ILeaveRequestService } from '@modules/leave-requests/index.js';
+import { logger } from '@/shared/utils/logger.util.js';
+import { createLeaveRequestsModule, ILeaveRequestService } from '@/modules/leave-requests/index.js';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 

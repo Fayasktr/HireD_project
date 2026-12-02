@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ForbiddenError } from '../../src/shared/errors/app.error.js';
-import { resolveRegionScope } from '../../src/shared/utils/region-scope.util.js';
+import { ForbiddenError } from '@/shared/errors/app.error.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
 
 describe('resolveRegionScope', () => {
   const regA = '11111111-1111-4111-8111-111111111111';

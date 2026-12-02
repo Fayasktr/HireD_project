@@ -4,14 +4,14 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from '../../../shared/errors/app.error.js';
+} from '@/shared/errors/app.error.js';
 import { ITripOdometerRepository } from '../repositories/trip-odometer.repository.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@/shared/ports/trip-activity-logger.port.js';
+import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import {
   DiscrepancyQueryDto,
   EndOdometerDto,

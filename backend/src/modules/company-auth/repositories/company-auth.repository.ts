@@ -21,7 +21,7 @@ import {
   ConflictError,
   EmailAlreadyExistsError,
   NotFoundError,
-} from '../../../shared/errors/app.error.js';
+} from '@/shared/errors/app.error.js';
 import {
   AtomicPasswordResetInput,
   CompanyEntity,

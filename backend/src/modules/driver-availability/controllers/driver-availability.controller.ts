@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '@shared/utils/response.util.js';
-import { MarkAvailableDto, SubmitLeaveRequestDto } from '@modules/leave-requests/index.js';
+import { sendSuccess } from '@/shared/utils/response.util.js';
+import { MarkAvailableDto, SubmitLeaveRequestDto } from '@/modules/leave-requests/index.js';
 import { IDriverAvailabilityService } from '../services/driver-availability.service.js';
 
 export class DriverAvailabilityController {

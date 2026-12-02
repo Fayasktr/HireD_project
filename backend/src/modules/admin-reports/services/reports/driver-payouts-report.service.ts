@@ -4,15 +4,17 @@
 
 import { TripStatus, TripOutcome } from '@prisma/client';
 import {
-  IAdminReportsRepository,
-  IDriverPayoutsReportService,
   DriverPayoutsQueryDto,
   DriverPayoutsReportDto,
   DriverPayoutItemDto,
   DriverPayoutTripItemDto,
   DriverPayoutsSummaryDto,
 } from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
+import {
+  IAdminReportsRepository,
+  IDriverPayoutsReportService,
+} from '../../types/admin-reports.raw.types.js';
+import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '@/shared/reporting/reporting.helpers.js';
 
 export class DriverPayoutsReportService implements IDriverPayoutsReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}

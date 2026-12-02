@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { PrismaAdminStatementsRepository } from '@modules/admin-statements/repositories/admin-statements.repository.js';
-import { ConflictError } from '@shared/errors/app.error.js';
+import { PrismaAdminStatementsRepository } from '@/modules/admin-statements/repositories/admin-statements.repository.js';
+import { ConflictError } from '@/shared/errors/app.error.js';
 
 describe('Statement approval concurrency', () => {
   it('records the maker, then posts the company charge and resolves the approval in the statement transaction', async () => {

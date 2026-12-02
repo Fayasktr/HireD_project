@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { PrismaRegionRepository } from '../src/modules/regions/repositories/region.repository.js';
-import { DuplicateError } from '../src/shared/errors/app.error.js';
+import { PrismaRegionRepository } from '@/modules/regions/repositories/region.repository.js';
+import { DuplicateError } from '@/shared/errors/app.error.js';
 
 function createMockPrisma() {
   const now = new Date('2026-11-20T08:00:00.000Z');

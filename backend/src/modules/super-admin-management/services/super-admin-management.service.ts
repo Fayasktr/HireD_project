@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { BadRequestError, DuplicateError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { IEmailService } from '../../../shared/utils/email.util.js';
-import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
-import { UserStatus } from '../../auth/types/auth.types.js';
+import { BadRequestError, DuplicateError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { IEmailService } from '@/shared/utils/email.util.js';
+import { IPasswordHasher } from '@/shared/security/password-hasher.js';
+import { UserStatus } from '@/modules/auth/types/auth.types.js';
 import {
   AdminListQuery, AdminRecord, AdminResponse, CreateAdminDto, IAdminManagementRepository,
   ISuperAdminManagementService, ManageableAdminRole, UpdateAdminDto, UpdateAdminStatusDto,

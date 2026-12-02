@@ -8,7 +8,7 @@
 
 import { Router, RequestHandler } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
 import {
   IAdminTelemetryRepository,
   IAdminTelemetryService,
@@ -26,9 +26,9 @@ import { AdminTelemetryController } from './controllers/admin-telemetry.controll
 import { AdminVehicleReplacementService } from './services/admin-vehicle-replacement.service.js';
 import { AdminVehicleReplacementController } from './controllers/admin-vehicle-replacement.controller.js';
 import { createAdminTelemetryRouter } from './routes/admin-telemetry.routes.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
+import type { ITripActivityLogger } from '@/shared/ports/trip-activity-logger.port.js';
+import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
+import { S3DriverDocumentStorage } from '@/infrastructure/storage/s3-private-object-storage.js';
 
 export * from './types/admin-telemetry.types.js';
 export * from './types/admin-vehicle-replacement.types.js';

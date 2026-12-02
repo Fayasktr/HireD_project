@@ -11,7 +11,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { sendError } from '../../../shared/utils/response.util.js';
+import { sendError } from '@/shared/utils/response.util.js';
 
 const uuidSchema = z.string().uuid();
 

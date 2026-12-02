@@ -7,13 +7,13 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminVehicleReplacementService } from '../../src/modules/admin-telemetry/services/admin-vehicle-replacement.service.js';
+import { AdminVehicleReplacementService } from '@/modules/admin-telemetry/services/admin-vehicle-replacement.service.js';
 import { InMemoryAdminVehicleReplacementRepository } from '../helpers/in-memory-admin-vehicle-replacement.repository.js';
 import {
   TripForReplacementRecord,
   VehicleForReplacementRecord,
-} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '@/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
+import { NotFoundError } from '@/shared/errors/app.error.js';
 
 describe('AdminVehicleReplacementService Unit Tests (ADM-021 / US-051)', () => {
   let repository: InMemoryAdminVehicleReplacementRepository;

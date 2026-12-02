@@ -1,7 +1,7 @@
 import { CompanyCreditLedgerType, Prisma, PrismaClient } from '@prisma/client';
-import { notificationService } from '@modules/notifications/index.js';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
+import { notificationService } from '@/modules/notifications/index.js';
+import { BadRequestError } from '@/shared/errors/app.error.js';
+import { calculateClientFare } from '@/shared/pricing/client-fare-calculator.js';
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 

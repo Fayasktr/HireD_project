@@ -1,10 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
-import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
+import { calculateClientFare } from '@/shared/pricing/client-fare-calculator.js';
 import {
   upsertClientPriceChartSchema,
   upsertDriverPayoutChartSchema,
-} from '@modules/admin-price-charts/validations/price-charts.validation.js';
+} from '@/modules/admin-price-charts/validations/price-charts.validation.js';
 
 const flatBands = [
   { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },

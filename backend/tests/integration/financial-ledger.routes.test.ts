@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { FinancialLedgerService } from '../../src/modules/financial-ledger/services/financial-ledger.service.js';
-import { FinancialLedgerController } from '../../src/modules/financial-ledger/controllers/financial-ledger.controller.js';
-import { createFinancialLedgerRouters } from '../../src/modules/financial-ledger/routes/financial-ledger.routes.js';
-import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware.js';
-import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
-import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
-import { env } from '../../src/config/env.config.js';
+import { FinancialLedgerService } from '@/modules/financial-ledger/services/financial-ledger.service.js';
+import { FinancialLedgerController } from '@/modules/financial-ledger/controllers/financial-ledger.controller.js';
+import { createFinancialLedgerRouters } from '@/modules/financial-ledger/routes/financial-ledger.routes.js';
+import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
+import { driverTokenService } from '@/modules/driver-auth/services/driver-token.service.js';
+import { companyTokenService } from '@/modules/company-auth/services/company-token.service.js';
+import { env } from '@/config/env.config.js';
 
 const identity = '11111111-1111-4111-8111-111111111111';
 function setup() {

@@ -1,5 +1,5 @@
-import { Coordinates, estimateTransit } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { Coordinates, estimateTransit } from '@/shared/utils/distance.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
 
 export interface RouteOption {
   distanceKm: number;

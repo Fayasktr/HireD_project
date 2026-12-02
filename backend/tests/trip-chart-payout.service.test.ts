@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { applyChartPayout } from '@modules/driver-trips/services/trip-chart-payout.service.js';
-import { PayoutCalculationResult } from '@modules/driver-trips/services/trip-payout-snapshot.service.js';
+import { applyChartPayout } from '@/modules/driver-trips/repositories/trip-chart-payout.repository.js';
+import { PayoutCalculationResult } from '@/modules/driver-trips/utils/trip-payout-snapshot.calculator.js';
 
 const legacyBase: PayoutCalculationResult = {
   appliedDriverType: 'SALARIED',

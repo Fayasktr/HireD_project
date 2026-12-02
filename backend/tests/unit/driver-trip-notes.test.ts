@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toTripRecord } from '@modules/driver-trips/repositories/driver-trips.mapper.js';
+import { toTripRecord } from '@/modules/driver-trips/repositories/driver-trips.mapper.js';
 
 describe('driver trip notes', () => {
   const notesFor = (notes: string | null) => toTripRecord({ notes }).notes;

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, TripOtpEmailStatus } from '@prisma/client';
-import { generateSixDigitOtp, normalizeSixDigitOtp, tripClosureOtpField } from '@shared/utils/otp.util.js';
+import { generateSixDigitOtp, normalizeSixDigitOtp, tripClosureOtpField } from '@/shared/utils/otp.util.js';
 import { z } from 'zod';
 
 const LINK_LIFETIME_MS = 24 * 60 * 60 * 1000;

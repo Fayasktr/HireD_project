@@ -1,8 +1,11 @@
 import {
   AcceptOrderRepoInput,
   AdminOrderEntity,
+  DispatchedTripDetailsDto,
   OrderStatus,
 } from './admin-orders.analytics.types.js';
+
+export type { DispatchedTripDetailsDto };
 
 export interface AvailabilityWarningDto {
   code: 'DRIVER_LEAVE_PENDING' | 'DRIVER_AVAILABILITY_OVERRIDDEN';
@@ -23,18 +26,6 @@ export interface DispatchAdminOrderDto {
   opsOverrideConfirm?: boolean;
   amount?: number | null;
   note?: string | null;
-}
-
-export interface DispatchedTripDetailsDto {
-  id: string;
-  code: string;
-  status: string;
-  driverId: string;
-  driverName: string;
-  driverPhone: string;
-  vehicleNumber: string;
-  scheduledAt: string;
-  dropOtp: string;
 }
 
 export interface DispatchOrderResponseDto {

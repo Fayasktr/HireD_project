@@ -20,9 +20,7 @@
     "types": ["node"],
     "sourceMap": true,
     "paths": {
-      "@config/*": ["./src/config/*"],
-      "@shared/*": ["./src/shared/*"],
-      "@modules/*": ["./src/modules/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*"],

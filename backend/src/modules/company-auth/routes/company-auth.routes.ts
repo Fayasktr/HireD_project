@@ -7,7 +7,7 @@
  */
 
 import { Router } from 'express';
-import { createRateLimiter } from '../../../shared/middleware/rate-limit.middleware.js';
+import { createRateLimiter } from '@/shared/middleware/rate-limit.middleware.js';
 import {
   companyLoginSchema,
   changePasswordSchema,

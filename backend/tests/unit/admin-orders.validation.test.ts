@@ -9,8 +9,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { createAdminOrderSchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
-import { OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { createAdminOrderSchema } from '@/modules/admin-orders/validations/admin-orders.validation.js';
+import { OrderSource } from '@/modules/admin-orders/types/admin-orders.types.js';
 
 describe('createAdminOrderSchema Validation Unit Tests (ADM-012)', () => {
   const getValidPayload = () => ({

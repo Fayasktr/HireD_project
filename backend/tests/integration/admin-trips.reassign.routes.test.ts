@@ -10,12 +10,12 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
+import { createApp } from '@/app.js';
+import { createAdminOrdersModule } from '@/modules/admin-orders/index.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
 import {
   AdminTripEntity,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+} from '@/modules/admin-orders/types/admin-orders.types.js';
 
 describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () => {
   let repo: InMemoryAdminOrdersRepository;

@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
-import type { INotificationService } from '@modules/notifications/index.js';
-import { notifyDriverPayoutSettlement } from '@modules/admin-drivers/services/driver-payout-notification.service.js';
+import type { INotificationService } from '@/modules/notifications/index.js';
+import { notifyDriverPayoutSettlement } from '../services/driver-payout-notification.service.js';
 import { MonthlyPayoutRepository } from './monthly-payout.repository.js';
 import { z } from 'zod';
 import { monthlyPayoutQuery } from './monthly-payout.validation.js';

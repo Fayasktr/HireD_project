@@ -1,5 +1,5 @@
 import { OrderStatus, Prisma, PrismaClient, TripStatus } from '@prisma/client';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
 import {
   CompanyBadgeCounts,
   CompanyDashboardLimits,

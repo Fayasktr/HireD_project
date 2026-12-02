@@ -1,6 +1,6 @@
 import { AvailabilityResponseStatus, LeaveRequestStatus } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import {
   calculateOperatingDueAt,
   calculateOperatingElapsedMs,
@@ -8,9 +8,9 @@ import {
   isAtOrPastLocalTime,
   OperatingHoursConfig,
   toLocalIsoDate,
-} from '@shared/utils/operating-hours.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '@/shared/utils/operating-hours.util.js';
+import { INotificationService } from '@/modules/notifications/index.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
 import {
   DriverCalendarData,
   EscalationSweepResult,

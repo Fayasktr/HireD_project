@@ -1,7 +1,7 @@
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { env } from '../../config/env.config.js';
-import { PrivateObjectStorage, StoredObjectMetadata } from '../../shared/storage/private-object-storage.js';
+import { env } from '@/config/env.config.js';
+import { PrivateObjectStorage, StoredObjectMetadata } from '@/shared/storage/private-object-storage.js';
 
 export type S3PrivateObjectStorageOptions = {
   getBucket: () => string;

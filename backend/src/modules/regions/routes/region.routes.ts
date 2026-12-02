@@ -1,7 +1,7 @@
 import { RequestHandler, Router } from 'express';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware.js';
+import { authenticateStaff } from '@/shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
+import { validateBody, validateParams, validateQuery } from '@/shared/middleware/validate-request.middleware.js';
 import { RegionController } from '../controllers/region.controller.js';
 import {
   createRegionSchema,

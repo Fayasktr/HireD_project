@@ -11,17 +11,17 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { PrismaClient, OrderStatus as PrismaOrderStatus } from '@prisma/client';
-import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
+import { listTriageOrdersQuerySchema } from '@/modules/admin-orders/validations/admin-orders.validation.js';
 import {
   OrderStatus,
   OrderSource,
   AdminOrderDetailEntity,
   TriageOrderEntity,
   TriageCompanySummaryDto,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
+} from '@/modules/admin-orders/types/admin-orders.types.js';
+import { AdminOrdersService } from '@/modules/admin-orders/services/admin-orders.service.js';
 import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository.js';
+import { PrismaAdminOrdersRepository } from '@/modules/admin-orders/repositories/admin-orders.repository.js';
 
 describe('Admin orders list database filters', () => {
   it.each([

@@ -8,10 +8,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
-import { createCompanyAuthModule } from '../../src/modules/company-auth/index.js';
-import { emailUtil } from '../../src/shared/utils/email.util.js';
+import { createApp } from '@/app.js';
+import { createAdminCompanyManagementModule } from '@/modules/admin-company-management/index.js';
+import { createCompanyAuthModule } from '@/modules/company-auth/index.js';
+import { emailUtil } from '@/shared/utils/email.util.js';
 import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.repository.js';
 
 describe('Company Auth API Routes Integration Tests', () => {

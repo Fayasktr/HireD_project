@@ -5,7 +5,7 @@ import type {
   TripPayoutHoldStatus,
   TripStatus,
 } from '@prisma/client';
-import type { StaffRole } from '@shared/constants/staff-roles.js';
+import type { StaffRole } from '@/shared/constants/staff-roles.js';
 
 export interface DashboardActor {
   sub?: string;

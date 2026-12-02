@@ -1,6 +1,6 @@
 import { RequestHandler, Router } from 'express';
-import { authenticateAdmin } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { validateBody, validateParams, validateQuery } from '../../../shared/middleware/validate-request.middleware.js';
+import { authenticateAdmin } from '@/shared/middleware/authenticate-admin.middleware.js';
+import { validateBody, validateParams, validateQuery } from '@/shared/middleware/validate-request.middleware.js';
 import { SuperAdminManagementController } from '../controllers/super-admin-management.controller.js';
 import { adminIdParamSchema, createAdminSchema, listAdminsQuerySchema, updateAdminSchema, updateAdminStatusSchema } from '../validations/super-admin-management.validation.js';
 

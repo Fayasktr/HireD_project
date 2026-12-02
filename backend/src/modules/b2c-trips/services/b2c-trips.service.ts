@@ -1,12 +1,12 @@
 import crypto from 'crypto';
 import { B2CPackage } from '@prisma/client';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { generateSixDigitOtp } from '@shared/utils/otp.util.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { generateSixDigitOtp } from '@/shared/utils/otp.util.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
-import { IApprovalsService } from '@modules/admin-approvals/types/approvals.types.js';
+} from '@/shared/ports/trip-activity-logger.port.js';
+import { IApprovalsService } from '@/modules/admin-approvals/types/approvals.types.js';
 import { IB2CTripsRepository } from '../repositories/b2c-trips.repository.js';
 import {
   B2CInvoiceResponse,

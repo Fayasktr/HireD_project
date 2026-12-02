@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { IB2CTripsRepository } from '@modules/b2c-trips/repositories/b2c-trips.repository.js';
-import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { IB2CTripsRepository } from '@/modules/b2c-trips/repositories/b2c-trips.repository.js';
+import { B2CTripsService } from '@/modules/b2c-trips/services/b2c-trips.service.js';
 
 describe('B2CTripsService Unit Tests', () => {
   let repository: IB2CTripsRepository;

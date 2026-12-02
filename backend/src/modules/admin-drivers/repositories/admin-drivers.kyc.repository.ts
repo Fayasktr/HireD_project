@@ -13,7 +13,7 @@ import {
   REQUIRED_KYC_SLOTS,
   UpdateDriverBankVerificationPersistence,
 } from '../types/admin-drivers.types.js';
-import { DuplicateError, NotFoundError } from '@shared/errors/app.error.js';
+import { DuplicateError, NotFoundError } from '@/shared/errors/app.error.js';
 import {
   driverUserInclude,
   mapBankAccountRecord,

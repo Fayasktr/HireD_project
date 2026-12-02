@@ -1,4 +1,4 @@
-import { ForbiddenError } from '../errors/app.error.js';
+import { ForbiddenError } from '@/shared/errors/app.error.js';
 
 export interface RegionScopedActor {
   role?: string;

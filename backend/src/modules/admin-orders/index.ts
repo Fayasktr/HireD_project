@@ -10,9 +10,9 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { INotificationService } from '@modules/notifications/index.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { INotificationService } from '@/modules/notifications/index.js';
+import type { ITripActivityLogger } from '@/shared/ports/trip-activity-logger.port.js';
 import {
   IAdminOrdersRepository,
   IAdminOrdersService,
@@ -23,7 +23,7 @@ import { AdminOrdersService } from './services/admin-orders.service.js';
 import { AdminOrdersController } from './controllers/admin-orders.controller.js';
 import { createAdminOrdersRouter, createAdminDashboardRouter } from './routes/admin-orders.routes.js';
 import { createAdminTripsRouter } from './routes/admin-trips.routes.js';
-import { IEmailService } from '@shared/utils/email.util.js';
+import { IEmailService } from '@/shared/utils/email.util.js';
 
 export * from './types/admin-orders.types.js';
 export * from './validations/admin-orders.validation.js';

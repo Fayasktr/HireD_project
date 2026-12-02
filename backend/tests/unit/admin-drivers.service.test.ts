@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import argon2 from 'argon2';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
+import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { DriverStatus, AdminDriverEntity } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { DuplicateError, ConflictError } from '../../src/shared/errors/app.error.js';
+import { DriverStatus, AdminDriverEntity } from '@/modules/admin-drivers/types/admin-drivers.types.js';
+import { DuplicateError, ConflictError } from '@/shared/errors/app.error.js';
 
 describe('AdminDriversService Unit Tests', () => {
   let repository: InMemoryAdminDriversRepository;

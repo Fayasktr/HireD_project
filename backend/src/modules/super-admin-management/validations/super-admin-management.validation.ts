@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { phoneSchema } from '../../../shared/validation/phone.js';
-import { MANAGEABLE_STAFF_ROLES } from '../../../shared/constants/staff-roles.js';
+import { phoneSchema } from '@/shared/validation/phone.js';
+import { MANAGEABLE_STAFF_ROLES } from '@/shared/constants/staff-roles.js';
 
 const adminFullNameSchema = z
   .string({ invalid_type_error: 'Full name must be a text value' })

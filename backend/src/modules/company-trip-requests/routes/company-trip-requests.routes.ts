@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
+import { asyncHandler } from '@/shared/utils/async.handler.util.js';
 import {
   createCompanyAuthMiddleware,
   validateBody,
   validateParams,
   validateQuery,
-} from '../../company-auth/middlewares/company-auth.middleware.js';
+} from '@/modules/company-auth/middlewares/company-auth.middleware.js';
 import { requireCompanyTenant } from '../middlewares/company-tenant.middleware.js';
 import { CompanyTripRequestsController } from '../controllers/company-trip-requests.controller.js';
 import {

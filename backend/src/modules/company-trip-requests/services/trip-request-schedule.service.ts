@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { BadRequestError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
-import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util.js';
+import { BadRequestError, VehicleAlreadyRequestedError } from '@/shared/errors/app.error.js';
+import { parseLocalSchedule } from '@/shared/utils/schedule-date.util.js';
 import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
 
 export interface ITripRequestSchedule {

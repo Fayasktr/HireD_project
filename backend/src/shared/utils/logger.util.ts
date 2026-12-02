@@ -25,7 +25,7 @@ export {
   exceptionsLogPath,
   loggingStreams,
   loggingPaths,
-} from '../logging/index.js';
+} from '@/shared/logging/index.js';
 
-import { logger } from '../logging/index.js';
+import { logger } from '@/shared/logging/index.js';
 export default logger;

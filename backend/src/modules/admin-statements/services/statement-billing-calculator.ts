@@ -3,7 +3,7 @@
  * Extracted from admin-statements repository (SRP / DIP).
  */
 
-import { calculateClientFare } from '@shared/pricing/client-fare-calculator.js';
+import { calculateClientFare } from '@/shared/pricing/client-fare-calculator.js';
 import {
   CompanyBillingInfoEntity,
   EligibleTripEntity,

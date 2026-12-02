@@ -1,16 +1,16 @@
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@/shared/errors/app.error.js';
+import type { IRouteDistanceProvider } from '@/shared/routing/route-distance.provider.js';
+import { logger } from '@/shared/utils/logger.util.js';
+import { INotificationService, noopNotificationService } from '@/modules/notifications/index.js';
 import {
   ITripActivityLogger,
   noopTripActivityLogger,
-} from '@shared/ports/trip-activity-logger.port.js';
+} from '@/shared/ports/trip-activity-logger.port.js';
 import {
   ITripSupportContactResolver,
   noopTripSupportContactResolver,
   TripSupportContact,
-} from '@shared/ports/trip-support-contact.port.js';
+} from '@/shared/ports/trip-support-contact.port.js';
 import type { IDriverTripsRepository, TripRecord } from '../repositories/driver-trips.repository.js';
 import {
   ClosureEvidenceDto,

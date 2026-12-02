@@ -1,8 +1,8 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware.js';
-import { asyncHandler } from '../../src/shared/utils/async.handler.util.js';
+import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
+import { asyncHandler } from '@/shared/utils/async.handler.util.js';
 import {
   DRIVER_ADDRESS_SELECT,
   DriverAddressRecord,
@@ -10,16 +10,16 @@ import {
   normalizeDriverAddressInput,
   toDriverAddressPersistence,
   upsertDriverAddressSchema,
-} from '../../src/shared/driver-address/index.js';
-import { DriverOnboardingService } from '../../src/modules/driver-onboarding/services/driver-onboarding.service.js';
-import { DriverOnboardingController } from '../../src/modules/driver-onboarding/controllers/driver-onboarding.controller.js';
-import { createDriverOnboardingRouter } from '../../src/modules/driver-onboarding/routes/driver-onboarding.routes.js';
-import { DriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service.js';
-import { DriverDetailsController } from '../../src/modules/driver-details/controllers/driver-details.controller.js';
-import { createDriverDetailsRouter } from '../../src/modules/driver-details/routes/driver-details.routes.js';
-import { onboardingTokenService } from '../../src/modules/driver-onboarding/services/onboarding-token.service.js';
-import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
-import { UnauthorizedError } from '../../src/shared/errors/app.error.js';
+} from '@/shared/driver-address/index.js';
+import { DriverOnboardingService } from '@/modules/driver-onboarding/services/driver-onboarding.service.js';
+import { DriverOnboardingController } from '@/modules/driver-onboarding/controllers/driver-onboarding.controller.js';
+import { createDriverOnboardingRouter } from '@/modules/driver-onboarding/routes/driver-onboarding.routes.js';
+import { DriverDetailsService } from '@/modules/driver-details/services/driver-details.service.js';
+import { DriverDetailsController } from '@/modules/driver-details/controllers/driver-details.controller.js';
+import { createDriverDetailsRouter } from '@/modules/driver-details/routes/driver-details.routes.js';
+import { onboardingTokenService } from '@/modules/driver-onboarding/services/onboarding-token.service.js';
+import { driverTokenService } from '@/modules/driver-auth/services/driver-token.service.js';
+import { UnauthorizedError } from '@/shared/errors/app.error.js';
 
 const DRIVER_ID = '11111111-1111-4111-8111-111111111111';
 

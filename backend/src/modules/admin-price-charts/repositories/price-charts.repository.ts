@@ -1,11 +1,11 @@
 import { Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
-import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
-import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository.js';
+import { BadRequestError, ConflictError, ForbiddenError } from '@/shared/errors/app.error.js';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@/shared/payout/outsourced-share.repository.js';
 import {
   buildCompanyCreditSummary,
   notifyCreditLimitReachedOrExceeded,
   recordCompanyCreditLedger,
-} from '@shared/credit/revolving-credit.helper.js';
+} from '@/shared/credit/revolving-credit.helper.js';
 import {
   PayoutCalculationResult,
   UpsertClientPriceChartDto,

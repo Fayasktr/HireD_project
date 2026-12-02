@@ -1,6 +1,6 @@
 import { Messaging } from 'firebase-admin/messaging';
-import { firebaseMessaging as defaultMessaging } from '@config/firebase.config.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { firebaseMessaging as defaultMessaging } from '@/config/firebase.config.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import {
   ICompanyDeviceRepository,
   PrismaCompanyDeviceRepository,

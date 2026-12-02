@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { DriverDocumentStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { PrismaAdminDriversRepository } from '@/modules/admin-drivers/repositories/admin-drivers.repository.js';
+import { DriverDocumentStatus } from '@/modules/admin-drivers/types/admin-drivers.types.js';
 
 function setup() {
   const document = { id: 'passbook-id', objectKey: 'passbook-key', status: 'UPLOADED', updatedAt: new Date() };

@@ -1,4 +1,4 @@
-import { env } from '../../config/env.config.js';
+import { env } from '@/config/env.config.js';
 
 /**
  * Builds a public object URL. Prefer CDN_BASE_URL when configured; otherwise the regional S3 virtual-hosted URL.

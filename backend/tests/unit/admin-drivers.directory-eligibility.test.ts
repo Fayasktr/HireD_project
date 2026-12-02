@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { ONBOARDING_DOCUMENT_SLOTS, REQUIRED_KYC_SLOTS } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
+import { PrismaAdminDriversRepository } from '@/modules/admin-drivers/repositories/admin-drivers.repository.js';
+import { ONBOARDING_DOCUMENT_SLOTS, REQUIRED_KYC_SLOTS } from '@/modules/admin-drivers/types/admin-drivers.types.js';
+import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
 
 const query = { page: 1, limit: 10, sortBy: 'createdAt' as const, sortOrder: 'desc' as const };
 

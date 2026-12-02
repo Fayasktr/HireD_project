@@ -2,13 +2,13 @@ import { DriverType } from '@prisma/client';
 import type {
   ClientFareTierBreakdown,
   ClientPricingModeValue,
-} from '@shared/pricing/client-fare-calculator.js';
+} from '@/shared/pricing/client-fare-calculator.js';
 
 export { DriverType };
 export type {
   ClientFareTierBreakdown,
   ClientPricingModeValue,
-} from '@shared/pricing/client-fare-calculator.js';
+} from '@/shared/pricing/client-fare-calculator.js';
 
 export interface ClientPriceChartBandDto {
   minDistanceKm: number;

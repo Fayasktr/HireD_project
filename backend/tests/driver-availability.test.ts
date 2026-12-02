@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PrismaDriverAvailabilityRepository } from '../src/modules/driver-availability/repositories/driver-availability.repository.js';
+import { PrismaDriverAvailabilityRepository } from '@/modules/driver-availability/repositories/driver-availability.repository.js';
 
 describe('PrismaDriverAvailabilityRepository', () => {
   it('derives tripAssignedDates using the driver local IST calendar day', async () => {

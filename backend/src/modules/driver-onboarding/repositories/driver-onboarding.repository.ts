@@ -5,7 +5,7 @@ import {
   NormalizedDriverAddressInput,
   mapDriverAddressRecord,
   toDriverAddressPersistence,
-} from '../../../shared/driver-address/index.js';
+} from '@/shared/driver-address/index.js';
 import {
   DriverDocumentRecord,
   DriverDocumentSide,

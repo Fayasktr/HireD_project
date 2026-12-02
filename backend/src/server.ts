@@ -1,23 +1,23 @@
-import { startPickupDelayJob } from './jobs/pickup-delay.job.js';
-import { startMonthlyStatementsJob } from './jobs/monthly-statements.job.js';
-import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job.js';
-import { startLeaveEscalationJob } from './jobs/leave-escalation.job.js';
-import { startApprovalEscalationJob } from './jobs/approval-escalation.job.js';
-import { startTripOtpEmailJob } from './jobs/trip-otp-email.job.js';
+import { startPickupDelayJob } from '@/jobs/pickup-delay.job.js';
+import { startMonthlyStatementsJob } from '@/jobs/monthly-statements.job.js';
+import { startDriverAvailabilityPromptJob } from '@/jobs/driver-availability-prompt.job.js';
+import { startLeaveEscalationJob } from '@/jobs/leave-escalation.job.js';
+import { startApprovalEscalationJob } from '@/jobs/approval-escalation.job.js';
+import { startTripOtpEmailJob } from '@/jobs/trip-otp-email.job.js';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
 // Handles HTTP binding, database connectivity, and graceful shutdown
 // ==============================================================================
 
-import { createApp } from './app.js';
-import { env } from './config/env.config.js';
-import { prismaService } from './shared/database/prisma.js';
+import { createApp } from '@/app.js';
+import { env } from '@/config/env.config.js';
+import { prismaService } from '@/shared/database/prisma.js';
 import {
   logger,
   registerGlobalExceptionHandlers,
   flushLogs,
   closeLogger,
-} from './shared/utils/logger.util.js';
+} from '@/shared/utils/logger.util.js';
 
 async function bootstrap(): Promise<void> {
   // Register global crash and rejection handlers immediately at startup

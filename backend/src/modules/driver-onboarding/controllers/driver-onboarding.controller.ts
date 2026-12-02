@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { sendSuccess } from '@/shared/utils/response.util.js';
 import { IDriverOnboardingService } from '../services/driver-onboarding.service.js';
 import {
   completePassbookUploadSchema,

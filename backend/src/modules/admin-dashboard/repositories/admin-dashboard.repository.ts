@@ -1,5 +1,5 @@
-import { ACTIVE_TRIP_STATUSES, delayedTripCondition } from '@shared/utils/dashboard-trip-delay.util.js';
-import { regionalApprovalWhere } from '@shared/utils/approval-region-scope.util.js';
+import { ACTIVE_TRIP_STATUSES, delayedTripCondition } from '@/shared/utils/dashboard-trip-delay.util.js';
+import { regionalApprovalWhere } from '@/shared/utils/approval-region-scope.util.js';
 import {
   ApprovalStatus,
   AvailabilityResponseStatus,

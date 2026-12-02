@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
+import { phoneSchema } from '@/shared/validation/phone.js';
 import { OrderSource, OrderStatus } from '../types/admin-orders.types.js';
 import { tripClassificationFields } from './admin-orders-operations.validation.js';
 

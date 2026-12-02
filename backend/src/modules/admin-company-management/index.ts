@@ -8,9 +8,9 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
-import { IPasswordHasher, argon2PasswordHasher } from '../../shared/security/index.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import { IEmailService, emailUtil } from '@/shared/utils/email.util.js';
+import { IPasswordHasher, argon2PasswordHasher } from '@/shared/security/password-hasher.js';
 import { ICompaniesRepository, ICompaniesService } from './types/companies.types.js';
 import { PrismaCompaniesRepository } from './repositories/companies.repository.js';
 import { CompaniesService } from './services/companies.service.js';

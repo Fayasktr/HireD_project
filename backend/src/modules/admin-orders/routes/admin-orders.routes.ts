@@ -1,6 +1,6 @@
-import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { scopeStaffTarget } from '@/shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
   acceptAdminOrderSchema,

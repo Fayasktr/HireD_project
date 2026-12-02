@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import type { DriverDocumentStorage } from '../../shared/storage/private-object-storage.js';
-import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
-import { PrismaRegionRepository } from '../regions/repositories/region.repository.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
+import type { DriverDocumentStorage } from '@/shared/storage/private-object-storage.js';
+import { S3DriverDocumentStorage } from '@/infrastructure/storage/s3-private-object-storage.js';
+import { PrismaRegionRepository } from '@/modules/regions/repositories/region.repository.js';
 import { DriverDetailsController } from './controllers/driver-details.controller.js';
 import { PrismaDriverAccountSecurityRepository } from './repositories/driver-account-security.repository.js';
 import { PrismaDriverDetailsRepository } from './repositories/driver-details.repository.js';

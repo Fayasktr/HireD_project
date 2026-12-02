@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyPreStartTripEdit } from '@modules/admin-orders/repositories/admin-orders-trip-edit.repository.js';
+import { applyPreStartTripEdit } from '@/modules/admin-orders/repositories/admin-orders-trip-edit.repository.js';
 
 function setup(linked: boolean) {
   const row = {

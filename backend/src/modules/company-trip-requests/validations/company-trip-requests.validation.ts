@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { inlineCompanyVehicleSchema } from '@modules/company-vehicles/index.js';
-import { phoneSchema } from '@shared/validation/phone.js';
-import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util.js';
+import { inlineCompanyVehicleSchema } from '@/modules/company-vehicles/index.js';
+import { phoneSchema } from '@/shared/validation/phone.js';
+import { normalizeIndianRegistrationNumber } from '@/shared/validation/vehicle-registration.util.js';
 import { OrderStatus } from '../types/company-trip-requests.types.js';
 
 export const draftInlineVehicleSchema = z

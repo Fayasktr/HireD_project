@@ -4,14 +4,16 @@
 
 import { TripStatus, TripOutcome } from '@prisma/client';
 import {
-  IAdminReportsRepository,
-  IRevenueSummaryReportService,
   RevenueSummaryQueryDto,
   RevenueSummaryReportDto,
   RevenueTrendPointDto,
   TopRevenueClientDto,
 } from '../../types/admin-reports.types.js';
-import { round2, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index.js';
+import {
+  IAdminReportsRepository,
+  IRevenueSummaryReportService,
+} from '../../types/admin-reports.raw.types.js';
+import { round2, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '@/shared/reporting/reporting.helpers.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 

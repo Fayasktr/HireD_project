@@ -4,23 +4,23 @@ import {
   mapCommercialForViewer,
   resolveTripEditLock,
   TRIP_EDIT_LOCK_MESSAGE,
-} from '@modules/admin-telemetry/services/trip-category-view.mapper.js';
-import { LiveTripRecord } from '@modules/admin-telemetry/types/admin-telemetry.types.js';
+} from '@/modules/admin-telemetry/services/trip-category-view.mapper.js';
+import { LiveTripRecord } from '@/modules/admin-telemetry/types/admin-telemetry.types.js';
 import {
   PRESTART_EDIT_LOCKED_MESSAGE,
   TripPreStartEditService,
-} from '@modules/admin-orders/services/trip-prestart-edit.service.js';
-import { TripBackdatedService } from '@modules/admin-orders/services/trip-backdated.service.js';
+} from '@/modules/admin-orders/services/trip-prestart-edit.service.js';
+import { TripBackdatedService } from '@/modules/admin-orders/services/trip-backdated.service.js';
 import {
   createBackdatedTripSchema,
   editPreStartTripSchema,
   rejectBackdatedTripSchema,
-} from '@modules/admin-orders/validations/admin-trips-day3.validation.js';
-import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service.js';
-import { createB2CTripSchema } from '@modules/b2c-trips/validations/b2c-trips.validation.js';
-import { PrismaAdminStatementsRepository } from '@modules/admin-statements/repositories/admin-statements.repository.js';
-import { AdminDriversPayoutRepository } from '@modules/admin-drivers/repositories/admin-drivers.payout.repository.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+} from '@/modules/admin-orders/validations/admin-trips-day3.validation.js';
+import { B2CTripsService } from '@/modules/b2c-trips/services/b2c-trips.service.js';
+import { createB2CTripSchema } from '@/modules/b2c-trips/validations/b2c-trips.validation.js';
+import { PrismaAdminStatementsRepository } from '@/modules/admin-statements/repositories/admin-statements.repository.js';
+import { AdminDriversPayoutRepository } from '@/modules/admin-drivers/repositories/admin-drivers.payout.repository.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
 
 const baseLiveTripRecord = (overrides: Partial<LiveTripRecord> = {}): LiveTripRecord => ({
   id: '11111111-1111-4111-8111-111111111111',

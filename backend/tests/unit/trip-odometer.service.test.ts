@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
-import { ITripOdometerRepository } from '../../src/modules/trip-odometer/repositories/trip-odometer.repository.js';
-import { TripOdometerService } from '../../src/modules/trip-odometer/services/trip-odometer.service.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
+import { ITripOdometerRepository } from '@/modules/trip-odometer/repositories/trip-odometer.repository.js';
+import { TripOdometerService } from '@/modules/trip-odometer/services/trip-odometer.service.js';
 import { TripPayoutStatus } from '@prisma/client';
 
 describe('TripOdometerService Unit Tests', () => {

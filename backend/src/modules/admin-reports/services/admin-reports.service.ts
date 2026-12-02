@@ -8,8 +8,6 @@
  */
 
 import {
-  IAdminReportsService,
-  IAdminReportsRepository,
   BillingIssuesQueryDto,
   BillingIssuesReportDto,
   DriverDelaysQueryDto,
@@ -29,15 +27,17 @@ import {
   RevenueSummaryReportDto,
 } from '../types/admin-reports.types.js';
 import {
-  BillingIssuesReportService,
-  DriverDelaysReportService,
-  ClientPerformanceReportService,
-  DriverPayoutsReportService,
-  TripsSummaryReportService,
-  OrdersSummaryReportService,
-  DriverWorkActivityReportService,
-  RevenueSummaryReportService,
-} from './reports/index.js';
+  IAdminReportsService,
+  IAdminReportsRepository,
+} from '../types/admin-reports.raw.types.js';
+import { BillingIssuesReportService } from './reports/billing-issues-report.service.js';
+import { DriverDelaysReportService } from './reports/driver-delays-report.service.js';
+import { ClientPerformanceReportService } from './reports/client-performance-report.service.js';
+import { DriverPayoutsReportService } from './reports/driver-payouts-report.service.js';
+import { TripsSummaryReportService } from './reports/trips-summary-report.service.js';
+import { OrdersSummaryReportService } from './reports/orders-summary-report.service.js';
+import { DriverWorkActivityReportService } from './reports/driver-work-activity-report.service.js';
+import { RevenueSummaryReportService } from './reports/revenue-summary-report.service.js';
 
 /** Re-export shared helpers for existing unit-test import paths. */
 export {
@@ -46,7 +46,7 @@ export {
   calculatePercentage,
   paginate,
   parseDateRange,
-} from '../../../shared/reporting/index.js';
+} from '@/shared/reporting/reporting.helpers.js';
 
 export class AdminReportsService implements IAdminReportsService {
   private readonly billingIssues: BillingIssuesReportService;

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
+import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -10,8 +10,8 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { INotificationService } from '../../src/modules/notifications/types/notification.types.js';
+} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+import { INotificationService } from '@/modules/notifications/types/notification.types.js';
 
 describe('AdminDriversService Push Notification Integration Tests', () => {
   let repository: InMemoryAdminDriversRepository;

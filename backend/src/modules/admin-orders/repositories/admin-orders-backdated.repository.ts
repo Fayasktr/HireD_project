@@ -1,4 +1,4 @@
-import { creditEligibleOutsourcedShare } from '@shared/payout/outsourced-share.repository.js';
+import { creditEligibleOutsourcedShare } from '@/shared/payout/outsourced-share.repository.js';
 import crypto from 'crypto';
 import { Prisma, PrismaClient, TripPayoutHoldStatus, TripPayoutStatus, TripStatus } from '@prisma/client';
 import {

@@ -2,24 +2,24 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { env } from '@config/env.config.js';
-import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
-import type { RecordTripActivityInput } from '@shared/ports/trip-activity-logger.port.js';
-import { TripLogsController } from '@modules/trip-logs/controllers/trip-logs.controller.js';
+import { env } from '@/config/env.config.js';
+import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
+import type { RecordTripActivityInput } from '@/shared/ports/trip-activity-logger.port.js';
+import { TripLogsController } from '@/modules/trip-logs/controllers/trip-logs.controller.js';
 import {
   createTripLogsRouter,
   createTripTimelineRouter,
-} from '@modules/trip-logs/routes/trip-logs.routes.js';
-import { TripLogsService } from '@modules/trip-logs/services/trip-logs.service.js';
+} from '@/modules/trip-logs/routes/trip-logs.routes.js';
+import { TripLogsService } from '@/modules/trip-logs/services/trip-logs.service.js';
 import type {
   ITripLogsRepository,
   TripActivityLogRow,
   TripLegacyAuditSource,
   TripLogsQueryDto,
-} from '@modules/trip-logs/types/trip-logs.types.js';
-import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port.js';
-import { OrderDispatchService } from '@modules/admin-orders/services/order-dispatch.service.js';
-import { noopNotificationService } from '@modules/notifications/index.js';
+} from '@/modules/trip-logs/types/trip-logs.types.js';
+import type { TripActivityEventType } from '@/shared/ports/trip-activity-logger.port.js';
+import { OrderDispatchService } from '@/modules/admin-orders/services/order-dispatch.service.js';
+import { noopNotificationService } from '@/modules/notifications/index.js';
 
 const TRIP_ID = '11111111-1111-4111-8111-111111111111';
 const LEGACY_TRIP_ID = '22222222-2222-4222-8222-222222222222';

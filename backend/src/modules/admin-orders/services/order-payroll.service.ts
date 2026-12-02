@@ -1,4 +1,4 @@
-import { NotFoundError, BadRequestError } from '@shared/errors/app.error.js';
+import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
 import {
   FreezeOrderPayrollDto,
   FreezeOrderPayrollResponseDto,

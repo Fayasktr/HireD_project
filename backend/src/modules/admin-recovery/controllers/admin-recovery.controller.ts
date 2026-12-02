@@ -9,9 +9,9 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
 import { IAdminRecoveryController, IAdminRecoveryService } from '../types/admin-recovery.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { sendSuccess } from '@/shared/utils/response.util.js';
 
 export class AdminRecoveryController implements IAdminRecoveryController {
   constructor(private readonly service: IAdminRecoveryService) {}

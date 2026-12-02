@@ -1,7 +1,7 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateStaff } from '@shared/middleware/authenticate-admin.middleware.js';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
+import { authenticateStaff } from '@/shared/middleware/authenticate-admin.middleware.js';
+import { asyncHandler } from '@/shared/utils/async.handler.util.js';
 import { B2CTripsController } from '../controllers/b2c-trips.controller.js';
 
 export function createStaffB2CRouter(

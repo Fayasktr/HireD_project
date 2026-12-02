@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { RequestHandler, Router } from 'express';
-import { prismaService } from '@shared/database/prisma.js';
+import { prismaService } from '@/shared/database/prisma.js';
 import { AdminDashboardRepository } from './repositories/admin-dashboard.repository.js';
 import { AdminDashboardService } from './services/admin-dashboard.service.js';
 import { AdminDashboardController } from './controllers/admin-dashboard.controller.js';

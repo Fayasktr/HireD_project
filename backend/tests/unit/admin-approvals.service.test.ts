@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApprovalsService } from '../../src/modules/admin-approvals/services/approvals.service.js';
+import { ApprovalsService } from '@/modules/admin-approvals/services/approvals.service.js';
 import {
   ApprovalRequestRecord,
   ApprovalRequestType,
   ApprovalStatus,
   IApprovalsRepository,
   ListApprovalsQuery,
-} from '../../src/modules/admin-approvals/types/approvals.types.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '@/modules/admin-approvals/types/approvals.types.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/shared/errors/app.error.js';
 
 class InMemoryApprovalsRepository implements IApprovalsRepository {
   private readonly store = new Map<string, ApprovalRequestRecord>();

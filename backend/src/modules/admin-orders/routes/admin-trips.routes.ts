@@ -1,8 +1,8 @@
-import { env } from '@config/env.config.js';
-import { ForbiddenError } from '@shared/errors/app.error.js';
-import { requireLeadHeadReviewGrant, scopeLeadHeadTarget, scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware.js';
+import { env } from '@/config/env.config.js';
+import { ForbiddenError } from '@/shared/errors/app.error.js';
+import { requireLeadHeadReviewGrant, scopeLeadHeadTarget, scopeStaffTarget } from '@/shared/middleware/lead-head-review.middleware.js';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
 import { IAdminOrdersController } from '../types/admin-orders.types.js';
 import {
   createDirectTripSchema,

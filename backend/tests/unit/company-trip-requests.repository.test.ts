@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { PrismaCompanyTripRequestsRepository } from '../../src/modules/company-trip-requests/repositories/company-trip-requests.repository.js';
+import { PrismaCompanyTripRequestsRepository } from '@/modules/company-trip-requests/repositories/company-trip-requests.repository.js';
 
 describe('company trip request repository', () => {
   it('loads the stored rejection reason for a company-scoped request', async () => {

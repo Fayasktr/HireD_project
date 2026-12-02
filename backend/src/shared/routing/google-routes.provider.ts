@@ -1,5 +1,5 @@
-import { Coordinates } from '@shared/utils/distance.util.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { Coordinates } from '@/shared/utils/distance.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
 import {
   HaversineRouteDistanceProvider,
   IRouteDistanceProvider,

@@ -20,7 +20,7 @@ import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
 } from '@simplewebauthn/server';
-import { env } from '../../../config/env.config.js';
+import { env } from '@/config/env.config.js';
 import {
   AppError,
   BadRequestError,
@@ -28,7 +28,7 @@ import {
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../../shared/errors/app.error.js';
+} from '@/shared/errors/app.error.js';
 import {
   CompanyAuthResult,
   CompanyLoginMethod,

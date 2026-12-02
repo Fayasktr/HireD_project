@@ -8,8 +8,8 @@
 import { describe, it, expect } from 'vitest';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
+import { createApp } from '@/app.js';
+import { createAdminCompanyManagementModule } from '@/modules/admin-company-management/index.js';
 import { InMemoryCompaniesRepository } from '../helpers/in-memory-company.repository.js';
 
 describe('Companies API Routes Integration Tests', () => {

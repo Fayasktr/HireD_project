@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HtmlStatementInvoicePresenter } from '../../src/modules/admin-statements/services/statement-invoice-presenter.js';
-import type { StatementDetailWithRelations } from '../../src/modules/admin-statements/types/admin-statements.types.js';
+import { HtmlStatementInvoicePresenter } from '@/modules/admin-statements/services/statement-invoice-presenter.js';
+import type { StatementDetailWithRelations } from '@/modules/admin-statements/types/admin-statements.types.js';
 
 describe('statement invoice email', () => {
   it('uses the configured statement URL and escapes it for the HTML attribute', () => {

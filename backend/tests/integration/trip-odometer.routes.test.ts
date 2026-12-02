@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { env } from '@config/env.config.js';
-import { createStaffOdometerRouter } from '@modules/trip-odometer/routes/trip-odometer.routes.js';
-import { TripOdometerController } from '@modules/trip-odometer/controllers/trip-odometer.controller.js';
-import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
+import { env } from '@/config/env.config.js';
+import { createStaffOdometerRouter } from '@/modules/trip-odometer/routes/trip-odometer.routes.js';
+import { TripOdometerController } from '@/modules/trip-odometer/controllers/trip-odometer.controller.js';
+import { errorHandlerMiddleware } from '@/shared/middleware/error.handler.middleware.js';
 
 function createStaffToken(role: string): string {
   return jwt.sign(

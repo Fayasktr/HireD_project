@@ -3,7 +3,7 @@
  */
 
 import { StatementDetailWithRelations } from '../types/admin-statements.types.js';
-import { env } from '../../../config/env.config.js';
+import { env } from '@/config/env.config.js';
 
 export interface IStatementInvoicePresenter {
   presentInvoiceHtml(statement: StatementDetailWithRelations): string;

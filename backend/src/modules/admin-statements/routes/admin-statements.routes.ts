@@ -1,5 +1,5 @@
 import { Router, RequestHandler } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
 import {
   authenticateAdmin,
   honeypotTrap,

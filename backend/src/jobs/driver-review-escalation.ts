@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
-import { env } from '@config/env.config.js';
-import { calculateOperatingElapsedMs } from '@shared/utils/operating-hours.util.js';
+import { env } from '@/config/env.config.js';
+import { calculateOperatingElapsedMs } from '@/shared/utils/operating-hours.util.js';
 
 export async function escalateDriverReviews(db: PrismaClient, now = new Date()): Promise<void> {
   const config = {

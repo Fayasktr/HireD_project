@@ -7,14 +7,14 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
-import { ForbiddenError } from '@shared/errors/app.error.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
+import { ForbiddenError } from '@/shared/errors/app.error.js';
 import {
   IAdminTelemetryController,
   IAdminTelemetryService,
   LiveTripsQueryDto,
 } from '../types/admin-telemetry.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { sendSuccess } from '@/shared/utils/response.util.js';
 
 export class AdminTelemetryController implements IAdminTelemetryController {
   constructor(private readonly service: IAdminTelemetryService) {}

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
+import { createApp } from '@/app.js';
+import { companyTokenService } from '@/modules/company-auth/services/company-token.service.js';
 import {
   CompanyBadgeCounts,
   createCompanyDashboardModule,
   ICompanyDashboardRepository,
-} from '../../src/modules/company-dashboard/index.js';
+} from '@/modules/company-dashboard/index.js';
 
 describe('Company dashboard badge counts API routes', () => {
   const companyId = 'c0000000-0000-0000-0000-000000000001';

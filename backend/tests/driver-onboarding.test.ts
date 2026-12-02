@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError } from '../src/shared/errors/app.error.js';
-import { IDriverOnboardingRepository } from '../src/modules/driver-onboarding/repositories/driver-onboarding.repository.js';
-import { DriverOnboardingService } from '../src/modules/driver-onboarding/services/driver-onboarding.service.js';
-import { DriverDocumentStorage } from '../src/modules/driver-onboarding/services/s3-document-storage.service.js';
-import { DriverSessionIssuer } from '../src/modules/driver-auth/services/driver-session.service.js';
-import { updateLocationSchema } from '../src/modules/driver-onboarding/validations/driver-onboarding.validation.js';
+import { BadRequestError, ConflictError } from '@/shared/errors/app.error.js';
+import { IDriverOnboardingRepository } from '@/modules/driver-onboarding/repositories/driver-onboarding.repository.js';
+import { DriverOnboardingService } from '@/modules/driver-onboarding/services/driver-onboarding.service.js';
+import { DriverDocumentStorage } from '@/modules/driver-onboarding/services/s3-document-storage.service.js';
+import { DriverSessionIssuer } from '@/modules/driver-auth/services/driver-session.service.js';
+import { updateLocationSchema } from '@/modules/driver-onboarding/validations/driver-onboarding.validation.js';
 
 const VALID_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const REGION_A_ID = '11111111-1111-4111-8111-111111111111';

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { AppError, getUserFriendlyErrorMessage } from '../errors/app.error.js';
-import { logger } from '../utils/logger.util.js';
+import { AppError, getUserFriendlyErrorMessage } from '@/shared/errors/app.error.js';
+import { logger } from '@/shared/utils/logger.util.js';
 
 export const errorHandlerMiddleware = (
   err: Error,

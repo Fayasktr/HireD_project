@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { hasPriceVisibility } from '@shared/constants/staff-roles.js';
-import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { hasPriceVisibility } from '@/shared/constants/staff-roles.js';
+import { ForbiddenError, UnauthorizedError } from '@/shared/errors/app.error.js';
+import { resolveRegionScope } from '@/shared/utils/region-scope.util.js';
 import { IB2CTripsService } from '../services/b2c-trips.service.js';
 import {
   createB2CPackageSchema,

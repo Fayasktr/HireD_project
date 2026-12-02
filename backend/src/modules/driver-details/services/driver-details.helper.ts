@@ -1,16 +1,16 @@
-import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError } from '@/shared/errors/app.error.js';
 import {
   ACCOUNT_BANK_REJECTED_FIELDS,
   DriverBankFieldRejectionReasons,
   DriverBankRejectedField,
   DriverBankVerificationStatus,
-} from '@shared/driver-bank/index.js';
+} from '@/shared/driver-bank/index.js';
 import {
   CompletePassbookUploadDto,
   DriverDocumentSide,
   DriverDocumentType,
-} from '@shared/driver-documents/index.js';
-import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
+} from '@/shared/driver-documents/types.js';
+import type { DriverDocumentStorage } from '@/shared/storage/private-object-storage.js';
 import {
   CompleteDocumentUploadDto,
   CompleteProfilePictureUploadDto,

@@ -12,12 +12,12 @@ import {
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../../shared/errors/app.error.js';
-import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+} from '@/shared/errors/app.error.js';
+import { IEmailService, emailUtil } from '@/shared/utils/email.util.js';
 import {
   argon2PasswordHasher,
   IPasswordHasher,
-} from '../../../shared/security/password-hasher.js';
+} from '@/shared/security/password-hasher.js';
 import {
   CompanyAuthResult,
   CompanyLoginInput,

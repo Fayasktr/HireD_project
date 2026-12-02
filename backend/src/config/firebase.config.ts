@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { applicationDefault, cert, getApps, initializeApp, App } from 'firebase-admin/app';
 import { getAuth, Auth } from 'firebase-admin/auth';
 import { getMessaging, Messaging } from 'firebase-admin/messaging';
-import { logger } from '../shared/utils/logger.util.js';
+import { logger } from '@/shared/utils/logger.util.js';
 
 function resolveCredential() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {

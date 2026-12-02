@@ -1,17 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { normalizeIndianRegistrationNumber } from '../../src/shared/validation/vehicle-registration.util.js';
-import { CompanyTripRequestsService } from '../../src/modules/company-trip-requests/services/company-trip-requests.service.js';
-import { OrderCodeService } from '../../src/modules/company-trip-requests/services/order-code.service.js';
-import { TripRequestScheduleService } from '../../src/modules/company-trip-requests/services/trip-request-schedule.service.js';
+import type { IRouteDistanceProvider } from '@/shared/routing/route-distance.provider.js';
+import { normalizeIndianRegistrationNumber } from '@/shared/validation/vehicle-registration.util.js';
+import { CompanyTripRequestsService } from '@/modules/company-trip-requests/services/company-trip-requests.service.js';
+import { OrderCodeService } from '@/modules/company-trip-requests/services/order-code.service.js';
+import { TripRequestScheduleService } from '@/modules/company-trip-requests/services/trip-request-schedule.service.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
 import {
   CompanyCreditGuardPort,
   CompanyTripRequestEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/company-trip-requests/types/company-trip-requests.types.js';
+} from '@/modules/company-trip-requests/types/company-trip-requests.types.js';
 import {
   NotFoundError,
   BadRequestError,
@@ -20,9 +20,9 @@ import {
   VehicleUnavailableTodayError,
   ERROR_MESSAGES,
   getUserFriendlyErrorMessage,
-} from '../../src/shared/errors/app.error.js';
-import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
-import { estimateTransit } from '../../src/shared/utils/distance.util.js';
+} from '@/shared/errors/app.error.js';
+import { formatLocalDate } from '@/shared/utils/schedule-date.util.js';
+import { estimateTransit } from '@/shared/utils/distance.util.js';
 
 describe('CompanyTripRequestsService Unit Tests', () => {
   let repository: InMemoryCompanyTripRequestsRepository;

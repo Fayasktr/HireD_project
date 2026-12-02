@@ -1,12 +1,12 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { createBackdatedTripRecord } from '@modules/admin-orders/repositories/admin-orders-backdated.repository.js';
-import { atomicDispatchOrder, createDirectTrip } from '@modules/admin-orders/repositories/admin-orders-dispatch.repository.js';
-import { createDirectTripSchema } from '@modules/admin-orders/validations/admin-orders-operations.validation.js';
-import { createBackdatedTripSchema } from '@modules/admin-orders/validations/admin-trips-day3.validation.js';
-import type { RegionAdminContactRow, RegionSupportContactRepository } from '@modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
-import { SupportContactService } from '@modules/support-contacts/services/support-contact.service.js';
-import type { RegionAdminContact } from '@modules/support-contacts/types/support-contact.types.js';
+import { createBackdatedTripRecord } from '@/modules/admin-orders/repositories/admin-orders-backdated.repository.js';
+import { atomicDispatchOrder, createDirectTrip } from '@/modules/admin-orders/repositories/admin-orders-dispatch.repository.js';
+import { createDirectTripSchema } from '@/modules/admin-orders/validations/admin-orders-operations.validation.js';
+import { createBackdatedTripSchema } from '@/modules/admin-orders/validations/admin-trips-day3.validation.js';
+import type { RegionAdminContactRow, RegionSupportContactRepository } from '@/modules/support-contacts/repositories/prisma-region-support-contact.repository.js';
+import { SupportContactService } from '@/modules/support-contacts/services/support-contact.service.js';
+import type { RegionAdminContact } from '@/modules/support-contacts/types/support-contact.types.js';
 
 const kochiRegion = { id: '11111111-1111-4111-8111-111111111111', name: 'Kochi', code: 'KOCHI' };
 const thrissurRegion = { id: '22222222-2222-4222-8222-222222222222', name: 'Thrissur', code: 'TCR' };

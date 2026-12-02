@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { ValidationError } from '../../../shared/errors/app.error.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+import { ValidationError } from '@/shared/errors/app.error.js';
+import { sendSuccess } from '@/shared/utils/response.util.js';
 import { IDriverOnlineStatusService } from '../services/driver-online-status.service.js';
 import { updateOnlineStatusSchema } from '../validations/driver-online-status.validation.js';
 

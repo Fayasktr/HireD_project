@@ -8,7 +8,7 @@ import {
   PrismaClient,
   TripStatus,
 } from '@prisma/client';
-import { prisma as defaultPrisma } from '../src/shared/database/prisma.js';
+import { prisma as defaultPrisma } from '@/shared/database/prisma.js';
 import { ensureDriverProfile } from './seed-helpers.js';
 
 const TARGET_ORDER_CODE = 'ORD-261023-0002';

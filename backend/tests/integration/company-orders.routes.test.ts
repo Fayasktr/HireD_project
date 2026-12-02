@@ -7,10 +7,10 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createCompanyTripRequestsModule } from '../../src/modules/company-trip-requests/index.js';
+import { createApp } from '@/app.js';
+import { createCompanyTripRequestsModule } from '@/modules/company-trip-requests/index.js';
 import { InMemoryCompanyTripRequestsRepository } from '../helpers/in-memory-company-trip-requests.repository.js';
-import { CompanyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
+import { CompanyTokenService } from '@/modules/company-auth/services/company-token.service.js';
 
 describe('Company Orders API Routes Integration Tests (CMP-004 / US-031)', () => {
   const orderRepo = new InMemoryCompanyTripRequestsRepository();

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CompanyAuthService } from '../../src/modules/company-auth/services/company-auth.service.js';
-import { changePasswordSchema } from '../../src/modules/company-auth/validations/company-auth.validation.js';
+import { CompanyAuthService } from '@/modules/company-auth/services/company-auth.service.js';
+import { changePasswordSchema } from '@/modules/company-auth/validations/company-auth.validation.js';
 
 describe('company change password', () => {
   it('requires a valid password and matching confirmation', () => {

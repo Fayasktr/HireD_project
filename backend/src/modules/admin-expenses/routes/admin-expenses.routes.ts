@@ -10,7 +10,7 @@
 
 import { Router, RequestHandler } from 'express';
 import { IAdminExpensesController } from '../types/admin-expenses.types.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@/shared/constants/staff-roles.js';
 import {
   authenticateAdmin,
   validateBody,

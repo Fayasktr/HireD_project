@@ -7,9 +7,9 @@ import {
   createStaffOdometerRouter,
 } from './routes/trip-odometer.routes.js';
 import { TripOdometerService, type IOdometerNotificationSender } from './services/trip-odometer.service.js';
-import type { ITripActivityLogger } from '@shared/ports/trip-activity-logger.port.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
+import type { ITripActivityLogger } from '@/shared/ports/trip-activity-logger.port.js';
+import type { PrivateObjectStorage } from '@/shared/storage/private-object-storage.js';
+import { S3DriverDocumentStorage } from '@/infrastructure/storage/s3-private-object-storage.js';
 
 export interface TripOdometerModule {
   driverRouter: Router;

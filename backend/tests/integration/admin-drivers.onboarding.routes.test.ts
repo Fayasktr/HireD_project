@@ -12,13 +12,13 @@
 
 import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
 import type { Driver } from '@prisma/client';
-import { prisma } from '@shared/database/prisma.js';
+import { prisma } from '@/shared/database/prisma.js';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { env } from '../../src/config/env.config.js';
-import { createApp } from '../../src/app.js';
-import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
+import { env } from '@/config/env.config.js';
+import { createApp } from '@/app.js';
+import { createAdminDriversModule } from '@/modules/admin-drivers/index.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -28,7 +28,7 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+} from '@/modules/admin-drivers/types/admin-drivers.types.js';
 
 describe('Admin Driver Onboarding Desk 3-API Routes Integration Tests', () => {
   let repository: InMemoryAdminDriversRepository;

@@ -1,5 +1,5 @@
 import { OrderStatus, TripStatus } from '@prisma/client';
-import { resolveExistingB2bOtp } from '@shared/utils/otp.util.js';
+import { resolveExistingB2bOtp } from '@/shared/utils/otp.util.js';
 import { ICompanyDashboardRepository } from '../repositories/company-dashboard.repository.js';
 import {
   CompanyBadgeCounts,

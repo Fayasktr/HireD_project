@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { BadRequestError } from '@/shared/errors/app.error.js';
 import {
   calculateClientFare,
   ClientPricingModeValue,
-} from '@shared/pricing/client-fare-calculator.js';
+} from '@/shared/pricing/client-fare-calculator.js';
 import {
   ClientFareEstimateResponse,
   ClientRateCardBandResponse,

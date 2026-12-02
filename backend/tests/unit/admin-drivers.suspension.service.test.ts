@@ -13,8 +13,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
-import { AdminDriversStatusRepository } from '@modules/admin-drivers/repositories/admin-drivers.status.repository.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
+import { AdminDriversStatusRepository } from '@/modules/admin-drivers/repositories/admin-drivers.status.repository.js';
+import { AdminDriversService } from '@/modules/admin-drivers/services/admin-drivers.service.js';
 import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
 import {
   AdminDriverEntity,
@@ -24,9 +24,9 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
-import { logger } from '../../src/shared/utils/logger.util.js';
+} from '@/modules/admin-drivers/types/admin-drivers.types.js';
+import { NotFoundError, BadRequestError } from '@/shared/errors/app.error.js';
+import { logger } from '@/shared/utils/logger.util.js';
 
 describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-010)', () => {
   let repository: InMemoryAdminDriversRepository;

@@ -3,7 +3,7 @@ import {
   LeaveRequestRecord,
   MarkAvailableDto,
   SubmitLeaveRequestDto,
-} from '@modules/leave-requests/index.js';
+} from '@/modules/leave-requests/index.js';
 import {
   DriverAvailabilityResponse,
   IDriverTripDatesRepository,

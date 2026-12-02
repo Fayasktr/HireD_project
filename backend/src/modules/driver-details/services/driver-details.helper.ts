@@ -1,4 +1,4 @@
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError } from '@shared/errors/app.error.js';
 import {
   ACCOUNT_BANK_REJECTED_FIELDS,
   DriverBankFieldRejectionReasons,
@@ -194,9 +194,6 @@ export async function verifyPassbookUploadMetadata(
   dto: CompletePassbookUploadDto,
   storage: DriverDocumentStorage,
 ): Promise<number> {
-  if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
-    throw new NotFoundError('Bank details', driverId);
-  }
   if (driver.bankVerificationStatus === 'REJECTED' && !driver.bankRejectedFields.includes('PASSBOOK')) {
     throw new ConflictError('Passbook can only be replaced when it was rejected');
   }

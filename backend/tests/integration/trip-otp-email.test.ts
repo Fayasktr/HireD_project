@@ -60,27 +60,29 @@ it('validates the public token before looking up or revealing the OTP', async ()
   expect(findActiveOtp).toHaveBeenCalledWith(id, expect.any(Date));
 });
 
-it('retries a confirmed provider throttle and does not retry an uncertain submission', async () => {
+it('skips missing codes, retries confirmed throttles, and records uncertain submissions', async () => {
   const now = new Date();
-  const pending = [0, 1, 2, 3].map(() => ({
+  const pending = [0, 1, 2, 3, 4].map(() => ({
     id: randomUUID(), email: 'receiver@example.test', attempts: 0,
   }));
-  pending[2].attempts = 2;
+  pending[3].attempts = 2;
   const queue = {
     expireAndFindPending: vi.fn().mockResolvedValue(pending),
     claim: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
+    findActiveOtp: vi.fn().mockResolvedValue({ tripCode: 'TRIP-1', otp: '001234' }).mockResolvedValueOnce(null),
     finish: vi.fn().mockResolvedValue(undefined),
   };
   const sendEmail = vi.fn()
     .mockResolvedValueOnce({ success: false, statusCode: 429 })
     .mockResolvedValueOnce({ success: false, statusCode: 429 })
     .mockRejectedValueOnce(new Error('timeout'));
-  await sendPendingTripOtpEmail(queue, { origin, secret }, { sendEmail }, () => now);
+  await sendPendingTripOtpEmail(queue, { sendEmail }, () => now);
   expect(sendEmail).toHaveBeenCalledTimes(3);
   expect(queue.finish.mock.calls).toEqual([
-    [pending[1].id, 'PENDING', new Date(now.getTime() + 30_000)],
-    [pending[2].id, 'FAILED', now],
-    [pending[3].id, 'UNCERTAIN', now],
+    [pending[1].id, 'FAILED', now],
+    [pending[2].id, 'PENDING', new Date(now.getTime() + 30_000)],
+    [pending[3].id, 'FAILED', now],
+    [pending[4].id, 'UNCERTAIN', now],
   ]);
 });
 
@@ -154,17 +156,18 @@ describe.skipIf(!db)('OTP email on PostgreSQL', () => {
       const returnEmail = deliveries.find(row => row.tripId === returning.id)!;
       const sendEmail = vi.fn().mockResolvedValue({ success: true, messageId: '<sample@example.test>' });
       await Promise.all([
-        sendPendingTripOtpEmail(queue, { origin, secret }, { sendEmail }),
-        sendPendingTripOtpEmail(queue, { origin, secret }, { sendEmail }),
+        sendPendingTripOtpEmail(queue, { sendEmail }),
+        sendPendingTripOtpEmail(queue, { sendEmail }),
       ]);
-      for (const [address, id] of [['customer@example.test', retailEmail.id], ['receiver@example.test', returnEmail.id]]) {
-        const url = `${origin}/trip-otp#${signTripOtpLink(id, secret)}`;
-        expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      const instruction = 'Share this code with your HireD driver when you are ready to close the trip.';
+      for (const [address, code] of [['customer@example.test', '001234'], ['receiver@example.test', '654321']]) {
+        expect(sendEmail).toHaveBeenCalledWith({
           toEmail: address,
-          htmlContent: expect.stringContaining(`href="${url}"`),
-          textContent: expect.stringContaining(url),
+          subject: 'Your HireD trip closure code',
+          htmlContent: `<p>Your trip closure code is <strong>${code}</strong>.</p><p>${instruction}</p>`,
+          textContent: `Your trip closure code is ${code}.\n\n${instruction}`,
           sensitive: true,
-        }));
+        });
       }
       expect(sendEmail).toHaveBeenCalledTimes(2);
       expect(await database.tripOtpEmail.findUnique({ where: { id: retailEmail.id } }))

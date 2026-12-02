@@ -251,10 +251,6 @@ export class DriverDetailsService implements IDriverDetailsService {
 
   async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
     const driver = await this.requireDriver(driverId);
-    if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
-      throw new NotFoundError('Bank details', driverId);
-    }
-
     const persistence: UpdateDriverBankDetailsPersistence = { ...dto };
     if (driver.bankVerificationStatus === 'REJECTED') {
       Object.assign(persistence, this.buildRejectedAccountUpdate(driver, dto));

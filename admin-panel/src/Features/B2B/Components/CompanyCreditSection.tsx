@@ -116,7 +116,7 @@ export function CompanyCreditSection({
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-info-bg text-primary border border-info-border"
             >
               <MapPin className="w-3 h-3" />
-              {region.name} ({region.code})
+              {region.name}
             </span>
           ))}
         </div>

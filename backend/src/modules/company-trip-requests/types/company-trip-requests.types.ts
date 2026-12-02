@@ -78,6 +78,8 @@ export type CompanyTripRequestStatusCounts = {
   [OrderStatus.HELD_FOR_CREDIT_APPROVAL]: number;
 };
 
+import { computeReportingAt } from '../../../shared/utils/schedule-date.util.js';
+
 // trip request entity properties
 export interface CompanyTripRequestProps {
   id: string;
@@ -95,6 +97,9 @@ export interface CompanyTripRequestProps {
   dropLatitude: number | null;
   dropLongitude: number | null;
   scheduledAt: Date | null;
+  scheduledStartAt?: Date | null;
+  scheduledEndAt?: Date | null;
+  reportingAt?: Date | null;
   vehicleId: string | null;
   vehicleMakeAndModel: string | null;
   vehicleRegistrationNumber: string | null;
@@ -183,6 +188,13 @@ export class CompanyTripRequestEntity {
   public get dropLatitude(): number | null { return this.props.dropLatitude; }
   public get dropLongitude(): number | null { return this.props.dropLongitude; }
   public get scheduledAt(): Date | null { return this.props.scheduledAt; }
+  public get scheduledStartAt(): Date | null { return this.props.scheduledStartAt ?? this.props.scheduledAt; }
+  public get scheduledEndAt(): Date | null { return this.props.scheduledEndAt ?? null; }
+  public get reportingAt(): Date | null {
+    if (this.props.reportingAt) return this.props.reportingAt;
+    const start = this.scheduledStartAt;
+    return start ? computeReportingAt(start) : null;
+  }
   public get vehicleId(): string | null { return this.props.vehicleId; }
   public get vehicleMakeAndModel(): string | null { return this.props.vehicleMakeAndModel; }
   public get vehicleRegistrationNumber(): string | null { return this.props.vehicleRegistrationNumber; }
@@ -238,6 +250,9 @@ export class CompanyTripRequestEntity {
       dropLatitude: this.props.dropLatitude,
       dropLongitude: this.props.dropLongitude,
       scheduledAt: this.props.scheduledAt ? this.props.scheduledAt.toISOString() : null,
+      scheduledStartAt: this.scheduledStartAt ? this.scheduledStartAt.toISOString() : null,
+      scheduledEndAt: this.scheduledEndAt ? this.scheduledEndAt.toISOString() : null,
+      reportingAt: this.reportingAt ? this.reportingAt.toISOString() : null,
       vehicleId: this.props.vehicleId,
       vehicleMakeAndModel: this.props.vehicleMakeAndModel,
       vehicleType: this.props.vehicleNeeded,

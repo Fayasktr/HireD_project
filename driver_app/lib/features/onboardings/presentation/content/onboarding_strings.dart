@@ -137,11 +137,34 @@ class OnboardingStrings {
   // Upload slot
   static const String removeImage = 'Remove image';
 
-  // Consent
-  static const String consentTitle = 'Before we submit';
+  // Document info + consent (shown before the document uploads)
+  static const String consentTitle = 'Documents you will need';
   static const String consentSubtitle =
-      'Please review how HireD will use your documents.';
-  static const String documentsSharingTitle = 'Documents you are sharing';
+      'Keep these documents ready. You will upload each one in the '
+      'next steps, and each upload is saved right away.';
+  static const String documentsSharingTitle = 'Documents you will need';
+  static const String documentInfoWhyTitle = 'Why we collect these';
+  static const String documentInfoWhyBody =
+      'HireD uses your documents to verify who you are and that you '
+      'are allowed to drive. Only authorised HireD admins can view '
+      'them, and they are stored securely.';
+  static String documentSidesHint(DocumentType type) {
+    switch (type) {
+      case DocumentType.drivingLicence:
+        return 'Front and back';
+      case DocumentType.aadhaar:
+        return 'Front and back';
+      case DocumentType.pan:
+        return 'Front only';
+      case DocumentType.policeClearance:
+        return 'Certificate photo';
+    }
+  }
+
+  static const String uploadAndContinueLabel = 'Upload and continue';
+  static const String submitForReviewLabel = 'Submit for review';
+  static const String privacyPolicyUrl =
+      'https://sites.google.com/view/hired-privacy-policy/home';
   static const String documentUploaded = 'Uploaded';
   static const String documentReady = 'Ready';
   static const String documentUploading = 'Uploading…';
@@ -182,6 +205,10 @@ class OnboardingStrings {
   static const String bankIfscLabel = 'IFSC code';
   static const String bankIfscHint = 'e.g. SBIN0001234';
   static const String bankContinueLabel = 'Save and continue';
+  static const String bankSkipLabel = 'Skip for now';
+  static const String bankSkipHint =
+      'Bank details are optional. You can add them later from Profile '
+      'before your first payout.';
   static const String bankRequiredBeforeContinue =
       'Please upload your passbook and fill every account field.';
   static const String bankAccountMismatch =

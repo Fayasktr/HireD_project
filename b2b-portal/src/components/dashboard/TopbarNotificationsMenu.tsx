@@ -59,7 +59,7 @@ function resolveNotificationRoute(item: CompanyNotificationItem): string | null 
 export const TopbarNotificationsMenu: React.FC = () => {
   const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread'>('unread');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading, isError, refetch } = useCompanyNotifications(filter);
@@ -173,7 +173,7 @@ export const TopbarNotificationsMenu: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5 px-4 py-2 border-b border-slate-100 bg-slate-50/60">
-            {(['all', 'unread'] as const).map((tab) => (
+            {(['unread', 'all'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"

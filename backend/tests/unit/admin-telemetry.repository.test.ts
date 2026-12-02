@@ -17,7 +17,10 @@ describe('Trips Management delay filter', () => {
   it('combines the dashboard delay rule with region and search before counting or paging', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);
-    const prisma = { trip: { findMany, count } } as unknown as PrismaClient;
+    const prisma = {
+      trip: { findMany, count },
+      driverPayoutChart: { findFirst: vi.fn().mockResolvedValue(null) },
+    } as unknown as PrismaClient;
     const repository = new PrismaAdminTelemetryRepository(prisma);
 
     await repository.findLiveTrips({

@@ -159,7 +159,7 @@ export const OrdersPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
 
       {/* Orders Intake & Fulfillment Trends Chart with Stats Cards */}
       <OrderTrendsGraph />
@@ -327,7 +327,7 @@ export const OrdersPage: React.FC = () => {
       {isError && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
           <p className="text-sm font-medium text-rose-800">
-            {getApiErrorMessage(error, 'Failed to fetch orders from backend service.')}
+            {getApiErrorMessage(error, 'Unable to load orders right now. Please try again.')}
           </p>
           <Button
             variant="secondary"

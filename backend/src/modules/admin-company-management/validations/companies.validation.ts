@@ -187,30 +187,6 @@ export const updateCompanyDetailsSchema = z
   );
 export type UpdateCompanyDetailsSchemaInput = z.infer<typeof updateCompanyDetailsSchema>;
 
-export const updateCompanySplitsSchema = z
-  .object({
-    driverSplitPercent: z.coerce
-      .number({ required_error: 'driverSplitPercent is required' })
-      .min(0, 'driverSplitPercent must be at least 0')
-      .max(100, 'driverSplitPercent cannot exceed 100'),
-    companySplitPercent: z.coerce
-      .number({ required_error: 'companySplitPercent is required' })
-      .min(0, 'companySplitPercent must be at least 0')
-      .max(100, 'companySplitPercent cannot exceed 100'),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    const sum = Number((data.driverSplitPercent + data.companySplitPercent).toFixed(2));
-    if (sum !== 100.00) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'The sum of driverSplitPercent and companySplitPercent must equal 100.00',
-        path: ['companySplitPercent'],
-      });
-    }
-  });
-export type UpdateCompanySplitsSchemaInput = z.infer<typeof updateCompanySplitsSchema>;
-
 export const listCompaniesQuerySchema = z.object({
   page: z.coerce.number().int().min(1, 'Page must be at least 1').default(1),
   limit: z.coerce.number().int().min(1, 'Limit must be at least 1').max(100, 'Limit cannot exceed 100').default(10),

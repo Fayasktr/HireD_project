@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { env } from '@config/env.config.js';
+import { env, isBrevoEmailConfigured } from '@config/env.config.js';
 import { prisma as defaultPrisma } from '@shared/database/prisma.js';
 import { getSharedRouteDistanceProvider } from '@shared/routing/cached-route-distance.provider.js';
 import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
@@ -19,7 +19,6 @@ import { TripOtpEmailRepository } from './repositories/trip-otp-email.repository
 import { createTripOtpLinkRouter } from './routes/trip-otp-link.routes.js';
 
 export { TripOtpEmailRepository };
-export { signTripOtpLink } from './services/trip-otp-link.service.js';
 
 export type DriverTripsModuleDeps = {
   storage?: PrivateObjectStorage;
@@ -33,7 +32,7 @@ export function createDriverTripsModule(
   db: PrismaClient = defaultPrisma,
   deps: DriverTripsModuleDeps = {},
 ) {
-  const repository = new PrismaDriverTripsRepository(db, undefined, Boolean(env.TRIP_OTP_LINK_SECRET));
+  const repository = new PrismaDriverTripsRepository(db, undefined, isBrevoEmailConfigured);
   const storage = deps.storage ?? new S3DriverDocumentStorage();
   const notifier = deps.notificationService ?? defaultNotificationService;
   const mapsApiKey = (env.MAP_API ?? env.GOOGLE_MAPS_API_KEY)?.trim();

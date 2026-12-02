@@ -51,11 +51,10 @@ export const payrollApi = {
     }
   },
 
-  async getDriverPayoutChart(): Promise<DriverPayoutChart> {
+  async getDriverPayoutChart(): Promise<DriverPayoutChart | null> {
     try {
       const res = await httpClient.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART)
-      const data = res.data?.data || res.data
-      return data
+      return res.data?.data === null ? null : (res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }

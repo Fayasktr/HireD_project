@@ -61,6 +61,8 @@ export interface DispatchCandidateDriverDto {
     code?: string;
     status: string;
     scheduledAt: Date;
+    scheduledStartAt?: Date | null;
+    scheduledEndAt?: Date | null;
     execution?: { startedAt: Date | null } | null;
     route?: {
       etaMinutes: number;

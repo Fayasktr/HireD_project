@@ -223,6 +223,12 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
         findUnique: vi.fn().mockResolvedValue(null),
         create: tripCreate,
       },
+      driver: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+      driverPayoutChart: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
     };
     const prisma = {
       $transaction: vi.fn().mockImplementation((cb: (client: typeof tx) => Promise<unknown>) => cb(tx)),
@@ -258,6 +264,12 @@ describe('Trip pickupRegionId persistence on dispatch and direct/backdated creat
       trip: {
         findUnique: vi.fn().mockResolvedValue(null),
         create: tripCreate,
+      },
+      driver: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+      driverPayoutChart: {
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     } as unknown as PrismaClient;
 

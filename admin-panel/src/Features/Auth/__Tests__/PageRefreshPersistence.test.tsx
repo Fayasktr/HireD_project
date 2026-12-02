@@ -355,7 +355,7 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     resolveRefresh?.(true)
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Driver Fleet Directory' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Drivers' })).toBeInTheDocument()
     })
 
     expect(useAuthStore.getState().status).toBe('authenticated')

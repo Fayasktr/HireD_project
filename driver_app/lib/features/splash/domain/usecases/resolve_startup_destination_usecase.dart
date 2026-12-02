@@ -148,8 +148,9 @@ class ResolveStartupDestinationUseCase {
       return docsDest;
     }
 
-    // Docs complete on server — finish payout bank before home.
-    if (!await local.isBankDetailsSaved()) {
+    // Docs complete on server — finish payout bank before home (unless skipped).
+    if (!await local.isBankDetailsSaved() &&
+        !await local.isBankDetailsSkipped()) {
       return const GoToBankDetails();
     }
 
@@ -194,7 +195,8 @@ class ResolveStartupDestinationUseCase {
     if (!stillOnboarding) {
       return const GoToHome();
     }
-    if (!await local.isBankDetailsSaved()) {
+    if (!await local.isBankDetailsSaved() &&
+        !await local.isBankDetailsSkipped()) {
       return const GoToBankDetails();
     }
     return const GoToHome();

@@ -73,6 +73,12 @@ class _FakeProfileRepository implements DriverProfileRepository {
       Left(const ServerFailure());
 
   @override
+  Future<Either<Failure, Unit>> uploadPassbook(
+    PickedDocumentImage image,
+  ) async =>
+      const Right(unit);
+
+  @override
   Future<Either<Failure, List<DriverDocument>>> getDocuments() async =>
       const Right([]);
 
@@ -164,7 +170,23 @@ void main() {
     expect(controller.isEditing, isFalse);
   });
 
-  test('load not found maps to notFound phase', () async {
+  test('load not found with canEdit opens empty edit form', () async {
+    repository.getResult =
+        const Left(NotFoundFailure('Residential address not found'));
+
+    await controller.load();
+
+    expect(controller.phase, ProfileLoadPhase.loaded);
+    expect(controller.isEditing, isTrue);
+    expect(controller.address?.permanent.houseName, isEmpty);
+  });
+
+  test('load not found without canEdit maps to notFound phase', () async {
+    controller = AddressDetailsController(
+      getAddress: GetDriverAddress(repository),
+      updateAddress: UpdateDriverAddress(repository),
+      canEdit: false,
+    );
     repository.getResult =
         const Left(NotFoundFailure('Residential address not found'));
 

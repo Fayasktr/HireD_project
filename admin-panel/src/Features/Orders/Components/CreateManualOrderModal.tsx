@@ -549,7 +549,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
           <div>
             <label htmlFor="schedTime" className="block text-xs font-semibold text-text mb-1.5">
-              Scheduled Time <span className="text-rose-500">*</span>
+              Trip Start Time <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <Clock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -564,6 +564,17 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
                 className={`pl-10 ${fieldErrors.scheduledTime ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
               />
             </div>
+            {scheduledTime && /^\d{2}:\d{2}/.test(scheduledTime) && (
+              <p className="text-[11px] text-primary font-medium mt-1">
+                Driver can report from{' '}
+                {(() => {
+                  const [hh, mm] = scheduledTime.split(':').map(Number)
+                  const total = (hh * 60 + mm - 60 + 1440) % 1440
+                  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+                })()}{' '}
+                (up to 1 hr before trip start)
+              </p>
+            )}
             {fieldErrors.scheduledTime && (
               <p className="text-xs text-rose-600 mt-1">{fieldErrors.scheduledTime}</p>
             )}

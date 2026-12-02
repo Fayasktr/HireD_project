@@ -9,6 +9,7 @@ import 'package:driver_app/features/profile/domain/entities/bank_rejected_field.
 import 'package:driver_app/features/profile/domain/entities/bank_verification_status.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_passbook.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
@@ -74,12 +75,56 @@ void main() {
     expect(controller.details, isNull);
   });
 
-  test('maps not found failure to notFound phase', () async {
+  test('not found opens the add-bank form', () async {
     repository.bankResult = const Left(NotFoundFailure());
 
     await controller.load();
 
-    expect(controller.phase, ProfileLoadPhase.notFound);
+    expect(controller.phase, ProfileLoadPhase.loaded);
+    expect(controller.isAdding, isTrue);
+    expect(controller.details, isNull);
+  });
+
+  test('add mode saves passbook upload then creates the account', () async {
+    repository.bankResult = const Left(NotFoundFailure());
+    final addController = BankDetailsController(
+      GetDriverBankDetails(repository),
+      UpdateDriverBankDetails(repository),
+      PickDocumentImageUseCase(
+        _FakeImageRepository(
+          const Right(
+            PickedDocumentImage(
+              path: '/tmp/passbook.jpg',
+              name: 'passbook.jpg',
+              sizeInBytes: 2048,
+            ),
+          ),
+        ),
+      ),
+      uploadPassbook: UploadDriverPassbook(repository),
+    );
+    addTearDown(addController.dispose);
+
+    await addController.load();
+    expect(addController.canSaveAccount, isFalse);
+
+    addController
+      ..updateHolderName('Ravi Kumar')
+      ..updateAccountNumber('123456789012')
+      ..updateConfirmAccountNumber('123456789012')
+      ..updateIfsc('SBIN0001234');
+    expect(addController.canSaveAccount, isFalse);
+
+    await addController.pickPassbook(ImagePickSource.gallery);
+    expect(addController.canSaveAccount, isTrue);
+
+    final failure = await addController.saveAccount();
+
+    expect(failure, isNull);
+    expect(repository.uploadPassbookCalls, 1);
+    expect(repository.updateBankCalls, 1);
+    expect(repository.lastBankUpdate?.accountHolderName, 'Ravi Kumar');
+    expect(addController.isEditing, isFalse);
   });
 
   test('saveAccount requires matching account numbers', () async {

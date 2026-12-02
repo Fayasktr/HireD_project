@@ -15,6 +15,7 @@ import type { IDriverTripsRepository, TripRecord } from '../repositories/driver-
 import {
   ClosureEvidenceDto,
   CloseTripDto,
+  CustomChecklistItemDto,
   DriverTrip,
   DriverTripsResult,
   StartTripDto,
@@ -22,6 +23,7 @@ import {
   SubmitDiscrepancyExplanationDto,
   SubmitDiscrepancyExplanationResult,
   TripClosureProgress,
+  UpdateTripChecklistItemDto,
 } from '../types/driver-trips.types.js';
 import { TripCategoryPolicyService, tripCategoryPolicyService } from './trip-category-policy.service.js';
 import { TripOdometerCrosscheckService, tripOdometerCrosscheckService } from './trip-odometer-crosscheck.service.js';
@@ -73,7 +75,11 @@ export class DriverTripLifecycleService {
     this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
 
     const startedAt = this.now();
-    this.policy.requireWithinStartWindow(trip.scheduledAt, startedAt);
+    this.policy.requireWithinStartWindow(
+      trip.scheduledStartAt ?? trip.scheduledAt,
+      startedAt,
+      trip.reportingAt
+    );
 
     // validate category-specific start evidence
     const evidenceKeys = this.categoryPolicy.validateStartEvidence(trip, dto);
@@ -156,10 +162,19 @@ export class DriverTripLifecycleService {
     return this.mapper.toClosureProgress(saved, now);
   }
 
-  private async requireOngoingTrip(driverId: string, tripId: string) {
+  async saveChecklistItem(driverId: string, tripId: string, dto: UpdateTripChecklistItemDto): Promise<CustomChecklistItemDto[]> {
+    const trip = await this.requireOngoingTrip(driverId, tripId, 'Only an ongoing trip can update its checklist');
+    const item = this.categoryPolicy.normalizeChecklistUpdate(trip, dto);
+    if (item.photoPath) await this.selfieService.verifyEvidenceObject(item.photoPath, driverId, tripId);
+    const items = await this.repository.saveChecklistItem(tripId, driverId, item);
+    if (!items) throw new ConflictError('Trip is no longer available to update');
+    return items;
+  }
+
+  private async requireOngoingTrip(driverId: string, tripId: string, message?: string) {
     const trip = await this.repository.findByIdForDriver(tripId, driverId);
     if (!trip) throw new NotFoundError('Trip', tripId);
-    this.policy.requireOngoing(trip.status, 'Only an ongoing trip can be closed');
+    this.policy.requireOngoing(trip.status, message);
     return trip;
   }
 
@@ -175,6 +190,9 @@ export class DriverTripLifecycleService {
 
   async closeTrip(driverId: string, tripId: string, dto: CloseTripDto | StagedCloseTripDto): Promise<DriverTrip> {
     const trip = await this.requireOngoingTrip(driverId, tripId);
+    const checkedChecklistItems = trip.entityType === 'B2B' && trip.category === 'OTHER_WORKS' &&
+      trip.customChecklistConfig?.some((item) => item.required) ? trip.customChecklistItems ?? [] : undefined;
+    if (checkedChecklistItems) this.categoryPolicy.validateRequiredChecklist(trip, checkedChecklistItems);
     const legacyEvidence = 'endOdometerReading' in dto ? dto : null;
     const savedEvidence = trip.closureWorkflow?.evidence ?? null;
     const staged = trip.closureWorkflow?.staged ?? false;
@@ -212,6 +230,7 @@ export class DriverTripLifecycleService {
       otpChannel: otpCheck.otpChannel,
       confirmZeroExpenses: dto.confirmZeroExpenses === true || trip.closureWorkflow?.zeroExpensesConfirmed === true,
       ...(savedEvidence && { savedEvidence }),
+      ...(checkedChecklistItems && { checkedChecklistItems }),
       selfiePath: trip.closeSelfiePath ?? null,
       endOdometerReading: evidence.endOdometerReading,
       endOdometerPhotoPath: evidence.endOdometerPhotoPath,

@@ -45,6 +45,10 @@ export interface CreateTripRequestPayload {
   pickupRegionId?: string | null;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm or HH:mm:ss
+  endDate?: string;
+  endTime?: string;
+  scheduledStartAt?: string;
+  scheduledEndAt?: string;
   vehicleId?: string;
   newVehicle?: InlineVehicleInput;
   newSecondaryVehicle?: InlineVehicleInput;

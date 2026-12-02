@@ -12,10 +12,14 @@ class AddressDetailsController extends ChangeNotifier {
   AddressDetailsController({
     required this._getAddress,
     required this._updateAddress,
+    this.canEdit = true,
   });
 
   final GetDriverAddress _getAddress;
   final UpdateDriverAddress _updateAddress;
+
+  /// When false (e.g. PENDING_REVIEW), hide edit actions.
+  final bool canEdit;
 
   ProfileLoadPhase _phase = ProfileLoadPhase.initial;
   DriverResidentialAddress? _address;
@@ -53,6 +57,30 @@ class AddressDetailsController extends ChangeNotifier {
 
       result.fold(
         (failure) {
+          // Pending drivers may open Profile before saving an address.
+          if (failure is NotFoundFailure && canEdit) {
+            _address = const DriverResidentialAddress(
+              sameAsPermanent: false,
+              permanent: ResidentialAddressFields(
+                houseName: '',
+                addressLine: '',
+                district: '',
+                state: '',
+                pinCode: '',
+              ),
+              current: ResidentialAddressFields(
+                houseName: '',
+                addressLine: '',
+                district: '',
+                state: '',
+                pinCode: '',
+              ),
+            );
+            _phase = ProfileLoadPhase.loaded;
+            _isEditing = true;
+            _errorMessage = null;
+            return;
+          }
           _phase = _mapFailure(failure);
           _errorMessage = failure.message;
           _address = null;
@@ -72,6 +100,7 @@ class AddressDetailsController extends ChangeNotifier {
   Future<void> retry() => load();
 
   void startEditing() {
+    if (!canEdit) return;
     _isEditing = true;
     notifyListeners();
   }

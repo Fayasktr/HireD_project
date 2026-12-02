@@ -1,4 +1,5 @@
-import { DriverDevicePlatform, PrismaClient, UserStatus } from '@prisma/client';
+import { DriverDevicePlatform, Prisma, PrismaClient, UserStatus } from '@prisma/client';
+import { ConflictError } from '@shared/errors/app.error.js';
 import { DriverAuthStatus, DriverProfile, RegisterDriverDto } from '../types/driver-auth.types.js';
 
 export interface DriverRecord { id: string; email: string | null; phone: string; passwordHash: string; status: DriverAuthStatus; }
@@ -11,7 +12,7 @@ export interface DriverRefreshTokenRecord {
   driver: Pick<DriverRecord, 'id' | 'email' | 'phone' | 'status'>;
 }
 export interface IDriverAuthRepository {
-  findByEmailOrPhone(email: string, phone: string): Promise<DriverRecord | null>;
+  isRegistrationContactInUse(email: string, phone: string): Promise<boolean>;
   findByEmail(email: string): Promise<DriverRecord | null>;
   findByPhone(phone: string): Promise<DriverRecord | null>;
   findById(driverId: string): Promise<DriverRecord | null>;
@@ -25,6 +26,8 @@ export interface IDriverAuthRepository {
   updatePassword(driverId: string, passwordHash: string): Promise<void>;
   revokeAllRefreshTokens(driverId: string): Promise<void>;
 }
+
+export const REGISTRATION_CONTACT_CONFLICT = 'This email or phone is already in use';
 
 type DriverWithUser = {
   id: string;
@@ -63,17 +66,12 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
     };
   }
 
-  async findByEmailOrPhone(email: string, phone: string): Promise<DriverRecord | null> {
-    // A driver cannot register twice with the same contact detail (unique on users).
-    const record = await this.prisma.driver.findFirst({
-      where: {
-        user: {
-          OR: [{ email }, { phone }],
-        },
-      },
-      select: driverAuthSelect,
+  async isRegistrationContactInUse(email: string, phone: string): Promise<boolean> {
+    const user = await this.prisma.user.findFirst({
+      where: { OR: [{ email }, { phone }] },
+      select: { id: true },
     });
-    return record ? this.toDriverRecord(record as DriverWithUser) : null;
+    return user !== null;
   }
 
   async findByEmail(email: string): Promise<DriverRecord | null> {
@@ -156,6 +154,16 @@ export class PrismaDriverAuthRepository implements IDriverAuthRepository {
         },
         select: driverAuthSelect,
       });
+    }).catch((error: unknown) => {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        Array.isArray(error.meta?.target) &&
+        error.meta.target.some((field) => field === 'email' || field === 'phone')
+      ) {
+        throw new ConflictError(REGISTRATION_CONTACT_CONFLICT);
+      }
+      throw error;
     });
 
     return this.toDriverRecord(record as DriverWithUser);

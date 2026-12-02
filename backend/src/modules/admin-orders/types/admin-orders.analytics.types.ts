@@ -49,7 +49,7 @@ export interface CreateAdminOrderDto {
   contactPhone: string;
   notes?: string | null;
   entityType?: 'B2B' | 'B2C';
-  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
   otpRequired?: boolean;
   customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
@@ -63,7 +63,7 @@ export interface CreateAdminOrderRepoInput {
   source: OrderSource;
   companyId: string;
   entityType?: 'B2B' | 'B2C';
-  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
   otpRequired?: boolean;
   customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
@@ -161,7 +161,7 @@ export interface AdminOrderResponseDto {
   source: OrderSource;
   companyId: string;
   entityType?: 'B2B' | 'B2C';
-  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
   otpRequired?: boolean;
   customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
@@ -200,7 +200,7 @@ export interface AdminOrderProps {
   source: OrderSource;
   companyId: string;
   entityType?: 'B2B' | 'B2C';
-  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
   otpRequired?: boolean;
   customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
@@ -286,6 +286,9 @@ export class AdminOrderEntity {
     const p = this.props;
     return {
       id: p.id, code: p.code, status: p.status, source: p.source, companyId: p.companyId,
+      ...(p.entityType !== undefined ? { entityType: p.entityType } : {}),
+      ...(p.category !== undefined ? { category: p.category } : {}),
+      ...(p.b2cType !== undefined ? { b2cType: p.b2cType } : {}),
       pickupRegionId: this.pickupRegionId,
       pickupAddress: p.pickupAddress, pickupLatitude: p.pickupLatitude, pickupLongitude: p.pickupLongitude,
       dropAddress: p.dropAddress, dropLatitude: p.dropLatitude, dropLongitude: p.dropLongitude,

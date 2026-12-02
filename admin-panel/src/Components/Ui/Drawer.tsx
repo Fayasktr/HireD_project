@@ -122,7 +122,7 @@ export function Drawer({
   if (!isMounted) return null
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans">
+    <div className="fixed inset-0 z-50 overflow-clip font-sans">
       <div
         className={cn(
           'fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-250 ease-out',
@@ -138,7 +138,7 @@ export function Drawer({
         aria-label={ariaLabel}
         tabIndex={-1}
         className={cn(
-          'fixed top-0 right-0 bottom-0 bg-surface border-l border-border sm:rounded-l-2xl overflow-hidden z-50 flex flex-col shadow-2xl focus:outline-none',
+          'fixed top-0 right-0 bottom-0 bg-surface border-l border-border sm:rounded-l-2xl overflow-clip z-50 flex flex-col shadow-2xl focus:outline-none',
           'transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform',
           isVisible ? 'translate-x-0' : 'translate-x-full',
           widthClassName,

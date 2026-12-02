@@ -16,6 +16,7 @@ import {
   ClosureEvidenceDto,
   CloseSelfieUploadResult,
   CloseTripDto,
+  CustomChecklistItemDto,
   DriverConcern,
   DriverTrip,
   DriverTripsResult,
@@ -34,6 +35,7 @@ import {
   TripHistoryDetails,
   TripHistoryPage,
   TripHistoryQuery,
+  UpdateTripChecklistItemDto,
   VerifyCloseSelfieDto,
 } from '../types/driver-trips.types.js';
 import { DriverConcernService } from './driver-concern.service.js';
@@ -54,6 +56,7 @@ export interface IDriverTripsService {
   requestEvidenceUpload(driverId: string, tripId: string, dto: RequestTripEvidenceUploadDto): Promise<TripEvidenceUploadResult>;
   verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
+  saveChecklistItem(driverId: string, tripId: string, dto: UpdateTripChecklistItemDto): Promise<CustomChecklistItemDto[]>;
   closeTrip(driverId: string, tripId: string, dto: CloseTripDto | StagedCloseTripDto): Promise<DriverTrip>;
   confirmZeroExpenses(driverId: string, tripId: string): Promise<TripClosureProgress>;
   saveClosureEvidence(driverId: string, tripId: string, dto: ClosureEvidenceDto): Promise<TripClosureProgress>;
@@ -143,6 +146,10 @@ export class DriverTripsService implements IDriverTripsService {
 
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip> {
     return this.lifecycle.startTrip(driverId, tripId, dto);
+  }
+
+  saveChecklistItem(driverId: string, tripId: string, dto: UpdateTripChecklistItemDto): Promise<CustomChecklistItemDto[]> {
+    return this.lifecycle.saveChecklistItem(driverId, tripId, dto);
   }
 
   requestCloseSelfieUpload(

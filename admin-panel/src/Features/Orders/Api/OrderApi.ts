@@ -38,6 +38,9 @@ interface RawOrderDto {
   status?: Order['status']
   source?: Order['source']
   pickupRegionId?: string | null
+  entityType?: 'B2B' | 'B2C'
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C' | string | null
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null
   pickupAddress?: string
   pickupLatitude?: number
   pickupLongitude?: number
@@ -124,7 +127,31 @@ function calculateSummary(orders: Order[]) {
   }
 }
 
+function toIstDateAndTime(isoString?: string): { date: string; time: string } | null {
+  if (!isoString) return null
+  const parsed = new Date(isoString)
+  if (Number.isNaN(parsed.getTime())) return null
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(parsed)
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || ''
+  const hour = get('hour') === '24' ? '00' : get('hour')
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    time: `${hour}:${get('minute')}`,
+  }
+}
+
 function mapRawOrder(raw: RawOrderDto): Order {
+  const istSchedule = toIstDateAndTime(raw.scheduledAt)
   const vehicleObj: OrderVehicle | null = raw.vehicle
     ? {
         vehicleType: raw.vehicle.vehicleType || null,
@@ -150,6 +177,9 @@ function mapRawOrder(raw: RawOrderDto): Order {
     companyName: String(raw.company?.companyName || raw.companyName || ''),
     status: raw.status || 'RECEIVED',
     source: raw.source || 'B2B_PORTAL',
+    entityType: raw.entityType,
+    category: raw.category ?? null,
+    b2cType: raw.b2cType ?? null,
     pickupRegionId: raw.pickupRegionId ?? null,
     pickupAddress: raw.pickupAddress || '',
     pickupLatitude: Number(raw.pickupLatitude || 0),
@@ -169,12 +199,8 @@ function mapRawOrder(raw: RawOrderDto): Order {
     cargoWeightKg: raw.cargoWeightKg != null ? Number(raw.cargoWeightKg) : 0,
     distanceKm: raw.distanceKm != null ? Number(raw.distanceKm) : 0,
     etaMinutes: raw.etaMinutes != null ? Number(raw.etaMinutes) : 0,
-    scheduledDate: raw.scheduledAt
-      ? raw.scheduledAt.split('T')[0]
-      : (raw.scheduledDate || ''),
-    scheduledTime: raw.scheduledAt && raw.scheduledAt.includes('T')
-      ? raw.scheduledAt.split('T')[1].substring(0, 5)
-      : (raw.scheduledTime || ''),
+    scheduledDate: istSchedule?.date || raw.scheduledDate || '',
+    scheduledTime: istSchedule?.time || raw.scheduledTime || '',
     scheduledAt: raw.scheduledAt,
     fare: raw.amount ?? raw.fare ?? null,
     amount: raw.amount ?? raw.fare ?? null,

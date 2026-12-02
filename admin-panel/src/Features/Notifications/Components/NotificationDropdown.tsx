@@ -29,7 +29,7 @@ import type { NotificationItem } from '../Types'
 export const NotificationDropdown: React.FC = () => {
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD'>('ALL')
+  const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD'>('UNREAD')
   const dropdownRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -193,18 +193,6 @@ export const NotificationDropdown: React.FC = () => {
           <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-4 py-2">
             <button
               type="button"
-              onClick={() => setActiveTab('ALL')}
-              aria-pressed={activeTab === 'ALL'}
-              className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                activeTab === 'ALL'
-                  ? 'bg-primary text-white'
-                  : 'text-foreground-muted hover:text-foreground hover:bg-surface-muted'
-              }`}
-            >
-              All ({allNotifications.length})
-            </button>
-            <button
-              type="button"
               onClick={() => setActiveTab('UNREAD')}
               aria-pressed={activeTab === 'UNREAD'}
               className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
@@ -214,6 +202,18 @@ export const NotificationDropdown: React.FC = () => {
               }`}
             >
               Unread ({unreadCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('ALL')}
+              aria-pressed={activeTab === 'ALL'}
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                activeTab === 'ALL'
+                  ? 'bg-primary text-white'
+                  : 'text-foreground-muted hover:text-foreground hover:bg-surface-muted'
+              }`}
+            >
+              All ({allNotifications.length})
             </button>
           </div>
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
@@ -269,6 +269,7 @@ export const BookDriverPage: React.FC = () => {
   const [destinationCoords, setDestinationCoords] = useState<LocationCoordinate | undefined>(undefined);
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [additionalPhones, setAdditionalPhones] = useState<string[]>([]);
@@ -281,10 +282,21 @@ export const BookDriverPage: React.FC = () => {
   const hasRouteForEstimate = Boolean(
     pickupLocation.trim() && destinationLocation.trim() && pickupCoords && destinationCoords
   );
-  const { data: fareEstimate } = useTripFareEstimate(
+  const { data: fareEstimate, isFetching: isEstimatingRoute } = useTripFareEstimate(
     hasRouteForEstimate ? pickupCoords : undefined,
     hasRouteForEstimate ? destinationCoords : undefined
   );
+
+  const estimatedRoute = useMemo(() => {
+    if (!hasRouteForEstimate || !pickupCoords || !destinationCoords) return null;
+    const fallback = calculateDistanceAndEta(pickupCoords, destinationCoords);
+    return {
+      distanceKm:
+        typeof fareEstimate?.distanceKm === 'number' ? fareEstimate.distanceKm : fallback.distanceKm,
+      etaMinutes:
+        typeof fareEstimate?.etaMinutes === 'number' ? fareEstimate.etaMinutes : fallback.etaMinutes,
+    };
+  }, [hasRouteForEstimate, pickupCoords, destinationCoords, fareEstimate]);
 
   const selectedVehicle = vehicles.find((v) => v.id === effectiveVehicleId) || null;
   const displayPrimaryVehicle: CompanyVehicle | null =
@@ -340,6 +352,7 @@ export const BookDriverPage: React.FC = () => {
     pickupRegionId?: string;
     pickupDate?: string;
     pickupTime?: string;
+    endTime?: string;
     tripNotes?: string;
     vehicleId?: string;
     secondaryVehicleId?: string;
@@ -427,6 +440,7 @@ export const BookDriverPage: React.FC = () => {
     setDestinationCoords(undefined);
     setPickupDate('');
     setPickupTime('');
+    setEndTime('');
     setContactName('');
     setContactPhone('');
     setTripNotes('');
@@ -748,14 +762,18 @@ export const BookDriverPage: React.FC = () => {
       }
     }
 
-    // 4. Reporting Time mandatory & cannot be in past for today
+    // 4. Start Time mandatory & cannot be in past for today
     if (!pickupTime || !pickupTime.trim()) {
-      newErrors.pickupTime = 'Reporting time is required.';
+      newErrors.pickupTime = 'Start time is required.';
     } else if (pickupDate) {
       const scheduleError = validateReportingSchedule(pickupDate, pickupTime);
       if (scheduleError) {
         newErrors.pickupTime = scheduleError;
       }
+    }
+
+    if (endTime && pickupTime && endTime <= pickupTime) {
+      newErrors.endTime = 'End time must be after start time.';
     }
 
     // 5. Vehicle mandatory & availability validation (Saved fleet OR inline new entry)
@@ -1185,11 +1203,26 @@ export const BookDriverPage: React.FC = () => {
                     setPickupTime(val);
                     if (val && pickupDate) {
                       const timeErr = validateReportingSchedule(pickupDate, val);
-                      setErrors((prev) => ({ ...prev, pickupTime: timeErr }));
+                      setErrors((prev) => ({
+                        ...prev,
+                        pickupTime: timeErr,
+                        endTime: endTime && val && endTime <= val ? 'End time must be after start time.' : undefined,
+                      }));
                     } else {
                       setErrors((prev) => ({ ...prev, pickupTime: undefined }));
                     }
                   }}
+                  endTime={endTime}
+                  onEndTimeChange={(val) => {
+                    setEndTime(val);
+                    setErrors((prev) => ({
+                      ...prev,
+                      endTime: val && pickupTime && val <= pickupTime ? 'End time must be after start time.' : undefined,
+                    }));
+                  }}
+                  estimatedDistanceKm={estimatedRoute?.distanceKm}
+                  estimatedEtaMinutes={estimatedRoute?.etaMinutes}
+                  isEstimatingRoute={hasRouteForEstimate && isEstimatingRoute}
                   vehicles={vehicles}
                   selectedVehicleId={effectiveVehicleId}
                   onSelectVehicle={(vehId) => {

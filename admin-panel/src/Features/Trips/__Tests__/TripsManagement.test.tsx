@@ -158,7 +158,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(screen.getByLabelText(/Vehicle Number/i)).toHaveValue('')
 
     // 4. Schedule and fare inputs empty (no legacy driver/platform split)
-    expect(screen.getByLabelText(/Scheduled Pickup Time/i)).toHaveValue('')
+    expect(screen.getByLabelText(/Trip Start Time/i)).toHaveValue('')
     expect(screen.getByLabelText(/Agreed Fare/i)).toHaveValue(null)
     expect(screen.queryByLabelText(/Driver Payout Split %/i)).not.toBeInTheDocument()
   })
@@ -319,7 +319,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
 
     // 5. Schedule & Fare
-    const scheduleInput = screen.getByLabelText(/Scheduled Pickup Time/i)
+    const scheduleInput = screen.getByLabelText(/Trip Start Time/i)
     fireEvent.change(scheduleInput, { target: { value: '2026-11-01T10:00' } })
 
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)

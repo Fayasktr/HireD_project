@@ -24,6 +24,7 @@ class VehicleProfileController extends ChangeNotifier {
     required GetDriverVehicleCapabilities getVehicleCapabilities,
     required UpdateDriverVehicleCapabilities updateVehicleCapabilities,
     required UpdateDriverLocation updateLocation,
+    this.canEdit = true,
     OfficeZonesDataSource? officeZonesDataSource,
     // ignore: prefer_initializing_formals
   })  : _getVehicleProfile = getVehicleProfile,
@@ -41,6 +42,9 @@ class VehicleProfileController extends ChangeNotifier {
   final UpdateDriverVehicleCapabilities _updateVehicleCapabilities;
   final UpdateDriverLocation _updateLocation;
   final OfficeZonesDataSource _officeZonesDataSource;
+
+  /// When false (e.g. PENDING_REVIEW), hide save actions.
+  final bool canEdit;
 
   ProfileLoadPhase _phase = ProfileLoadPhase.initial;
   String? _errorMessage;
@@ -74,6 +78,7 @@ class VehicleProfileController extends ChangeNotifier {
       );
 
   bool get canSave =>
+      canEdit &&
       !_isSaving &&
       _phase == ProfileLoadPhase.loaded &&
       _selectedZones.isNotEmpty &&
@@ -203,6 +208,9 @@ class VehicleProfileController extends ChangeNotifier {
   ///
   /// Returns `null` on success, otherwise an error message for the snackbar.
   Future<String?> save() async {
+    if (!canEdit) {
+      return 'Details cannot be changed while your account is under review.';
+    }
     if (!canSave) return 'Please complete all required fields before saving.';
 
     final primary = _selectedZones.first;

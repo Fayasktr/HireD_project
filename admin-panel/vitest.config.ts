@@ -8,7 +8,7 @@ export default defineConfig({
     alias: [
       {
         find: '@/App/Router',
-        replacement: fileURLToPath(new URL('./src/App/Router.static.tsx', import.meta.url)),
+        replacement: fileURLToPath(new URL('./src/Test/TestRouter.tsx', import.meta.url)),
       },
       {
         find: '@',

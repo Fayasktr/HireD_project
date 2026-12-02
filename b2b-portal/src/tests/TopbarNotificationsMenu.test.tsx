@@ -137,6 +137,6 @@ describe('TopbarNotificationsMenu (Live Partner Notifications)', () => {
     const bellBtn = await screen.findByRole('button', { name: 'Notifications' });
     fireEvent.click(bellBtn);
 
-    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
+    expect(await screen.findByText('No unread notifications')).toBeInTheDocument();
   });
 });

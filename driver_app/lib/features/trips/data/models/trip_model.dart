@@ -20,6 +20,9 @@ class TripModel {
     required this.driverId,
     required this.status,
     required this.scheduledAt,
+    this.scheduledStartAt,
+    this.scheduledEndAt,
+    this.reportingAt,
     required this.pickupLat,
     required this.pickupLng,
     required this.dropLat,
@@ -69,6 +72,9 @@ class TripModel {
   final String driverId;
   final TripStatus status;
   final DateTime scheduledAt;
+  final DateTime? scheduledStartAt;
+  final DateTime? scheduledEndAt;
+  final DateTime? reportingAt;
   final double pickupLat;
   final double pickupLng;
   final double dropLat;
@@ -123,6 +129,9 @@ class TripModel {
       driverId: json['driverId'] as String? ?? '',
       status: _statusFromApi(json['status'] as String?),
       scheduledAt: _parseDate(json['scheduledAt']) ?? DateTime.now().toUtc(),
+      scheduledStartAt: _parseDate(json['scheduledStartAt']),
+      scheduledEndAt: _parseDate(json['scheduledEndAt']),
+      reportingAt: _parseDate(json['reportingAt']),
       pickupLat: pickup.$1,
       pickupLng: pickup.$2,
       dropLat: destination.$1,
@@ -229,6 +238,9 @@ class TripModel {
       driverId: driverId,
       status: status,
       scheduledAt: scheduledAt,
+      scheduledStartAt: scheduledStartAt,
+      scheduledEndAt: scheduledEndAt,
+      reportingAt: reportingAt,
       pickup: TripLocation(latitude: pickupLat, longitude: pickupLng),
       destination: TripLocation(latitude: dropLat, longitude: dropLng),
       startLocation: startLat != null && startLng != null

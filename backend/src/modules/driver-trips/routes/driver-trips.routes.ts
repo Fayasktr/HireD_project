@@ -11,6 +11,7 @@ export function createDriverTripsRouter(controller: DriverTripsController): Rout
   router.post('/:tripId/start-selfie/upload-url', asyncHandler(controller.requestStartSelfieUpload.bind(controller)));
   router.post('/:tripId/evidence/upload-url', asyncHandler(controller.requestEvidenceUpload.bind(controller)));
   router.post('/:tripId/start', asyncHandler(controller.startTrip.bind(controller)));
+  router.patch('/:tripId/checklist', asyncHandler(controller.saveChecklistItem.bind(controller)));
   router.post('/:tripId/end-selfie/upload-url', asyncHandler(controller.requestCloseSelfieUpload.bind(controller)));
   router.post('/:tripId/close-selfie/upload-url', asyncHandler(controller.requestCloseSelfieUpload.bind(controller)));
   router.post('/:tripId/end-selfie/verify', asyncHandler(controller.verifyCloseSelfie.bind(controller)));

@@ -68,6 +68,7 @@ const baseTrip: TripRecord = {
   b2cLinkOtp: null,
   closeSelfiePath: null,
   startOdometerReading: null,
+  startLocation: null,
   endOdometerReading: null,
   odometerDistanceKm: null,
   gpsDistanceKm: null,
@@ -94,6 +95,7 @@ function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTrips
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
     confirmZeroExpenses: vi.fn(),
     saveClosureEvidence: vi.fn(),
+    saveChecklistItem: vi.fn(),
     requestClosureOtp: vi.fn(),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
@@ -136,7 +138,7 @@ describe('TripCategoryPolicyService', () => {
     expect(keys).toHaveLength(9);
   });
 
-  it('enforces required admin checklist items for OTHER_WORKS and supports optional OTP', () => {
+  it('defers required admin checklist items for OTHER_WORKS and supports optional OTP', () => {
     const trip = {
       entityType: 'B2B' as const,
       category: 'OTHER_WORKS' as const,
@@ -148,11 +150,10 @@ describe('TripCategoryPolicyService', () => {
       dropOtp: '123456',
     };
 
-    expect(() => policy.validateStartEvidence(trip, {
+    expect(policy.validateStartEvidence(trip, {
       startOdometerReading: 5000,
       startOdometerPhotoPath: evidenceKey('0'),
-      customChecklistItems: [{ id: 'c1', label: 'Job card signed', completed: false }],
-    })).toThrow(BadRequestError);
+    })).toEqual([evidenceKey('0')]);
 
     const keys = policy.validateStartEvidence(trip, {
       startOdometerReading: 5000,
@@ -189,7 +190,7 @@ describe('TripCategoryPolicyService', () => {
       ],
     });
 
-    expect(() => policy.validateStartEvidence(trip, parsed.dto)).toThrow(BadRequestError);
+    expect(() => policy.validateRequiredChecklist(trip, parsed.dto.customChecklistItems ?? [])).toThrow(BadRequestError);
 
     const validParsed = parseStartTripRequest(TRIP_ID, {
       selfiePath: 'selfies/start.jpg',
@@ -201,7 +202,7 @@ describe('TripCategoryPolicyService', () => {
       ],
     });
 
-    expect(policy.validateStartEvidence(trip, validParsed.dto)).toEqual([evidenceKey('0')]);
+    expect(() => policy.validateRequiredChecklist(trip, validParsed.dto.customChecklistItems ?? [])).not.toThrow();
   });
 
   it('requires 4 close vehicle photos for DELIVERY/RETURN/VEHICLE_CHANGE/B2C but not OTHER_WORKS', () => {

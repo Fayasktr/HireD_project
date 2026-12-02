@@ -168,7 +168,10 @@ export const TripsPage: React.FC = () => {
   const canLogOfflineTrip = canBookB2C || Boolean(currentAdmin?.canCreateBackdatedTrips)
 
   const { data: summaryData, isLoading: isLoadingSummary } = useTripsSummary()
-  const { data: pendingReviewsData } = usePendingBackdatedReviews({ page: 1, limit: 10 })
+  const { data: pendingReviewsData } = usePendingBackdatedReviews(
+    { page: 1, limit: 10 },
+    { enabled: canReviewBackdated },
+  )
   const pendingReviewsCount = pendingReviewsData?.pagination?.total ?? pendingReviewsData?.items?.length ?? 0
 
   const filterKey = JSON.stringify([
@@ -644,7 +647,7 @@ export const TripsPage: React.FC = () => {
       )}
 
       {/* Pending Back-Dated Reviews Modal (FR-1106, FR-1202) */}
-      {isPendingReviewsOpen && (
+      {canReviewBackdated && isPendingReviewsOpen && (
         <PendingBackdatedReviewsModal
           isOpen={isPendingReviewsOpen}
           onClose={() => setIsPendingReviewsOpen(false)}

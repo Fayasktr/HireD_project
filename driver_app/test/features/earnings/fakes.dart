@@ -322,8 +322,10 @@ class FakeWalletRepository implements WalletRepository {
   Either<Failure, List<WalletTransaction>> monthTransactionsResult = Right([
     octoberCredit,
   ]);
-  Either<Failure, List<WalletTransaction>> rangeTransactionsResult =
-      const Right([]);
+  /// Default matches month credits so all-time home loads work in unit tests.
+  Either<Failure, List<WalletTransaction>> rangeTransactionsResult = Right([
+    octoberCredit,
+  ]);
 
   /// Optional per-range override. Falls back to [rangeTransactionsResult].
   Either<Failure, List<WalletTransaction>> Function(

@@ -10,7 +10,6 @@ import {
   createCompanySchema,
   updateCompanyStatusSchema,
   updateCompanyDetailsSchema,
-  updateCompanySplitsSchema,
   companyIdParamSchema,
   listCompaniesQuerySchema,
   creditAdjustmentSchema,
@@ -224,49 +223,6 @@ describe('updateCompanyDetailsSchema Validation Tests', () => {
     const result = updateCompanyDetailsSchema.safeParse({
       companyName: 'Valid Name',
       isAdmin: true,
-    });
-    expect(result.success).toBe(false);
-  });
-});
-
-describe('updateCompanySplitsSchema Validation Tests', () => {
-  it('passes validation when splits sum exactly to 100.00%', () => {
-    const result = updateCompanySplitsSchema.safeParse({
-      driverSplitPercent: 85,
-      companySplitPercent: 15,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('passes validation for decimal splits summing to 100.00%', () => {
-    const result = updateCompanySplitsSchema.safeParse({
-      driverSplitPercent: 68.75,
-      companySplitPercent: 31.25,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('fails validation when split sum is less than or greater than 100.00%', () => {
-    const under = updateCompanySplitsSchema.safeParse({
-      driverSplitPercent: 60,
-      companySplitPercent: 30,
-    });
-    expect(under.success).toBe(false);
-    if (!under.success) {
-      expect(under.error.issues[0].message).toContain('must equal 100.00');
-    }
-
-    const over = updateCompanySplitsSchema.safeParse({
-      driverSplitPercent: 70,
-      companySplitPercent: 40,
-    });
-    expect(over.success).toBe(false);
-  });
-
-  it('fails validation for negative split percentage', () => {
-    const result = updateCompanySplitsSchema.safeParse({
-      driverSplitPercent: -5,
-      companySplitPercent: 105,
     });
     expect(result.success).toBe(false);
   });

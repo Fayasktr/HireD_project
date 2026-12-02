@@ -15,6 +15,7 @@ import {
   parseTripEvidenceUploadRequest,
   parseTripHistoryQuery,
   parseTripId,
+  parseUpdateChecklistItemRequest,
   parseVerifyCloseSelfieRequest,
 } from '../validations/driver-trips.validation.js';
 
@@ -46,6 +47,12 @@ export class DriverTripsController {
     const { tripId, dto } = parseStartTripRequest(req.params.tripId, req.body);
     const trip = await this.service.startTrip(res.locals.driverId as string, tripId, dto);
     sendSuccess(res, trip, 'Trip started successfully');
+  }
+
+  async saveChecklistItem(req: Request, res: Response): Promise<void> {
+    const { tripId, dto } = parseUpdateChecklistItemRequest(req.params.tripId, req.body);
+    const customChecklistItems = await this.service.saveChecklistItem(res.locals.driverId as string, tripId, dto);
+    sendSuccess(res, { customChecklistItems }, 'Trip checklist item saved');
   }
 
   async closeTrip(req: Request, res: Response): Promise<void> {

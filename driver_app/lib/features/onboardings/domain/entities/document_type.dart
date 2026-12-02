@@ -14,9 +14,9 @@ enum DocumentType {
   final List<DocumentSide> sides;
 
   /// 1-based position in the full onboarding flow (after OTP / profile /
-  /// address / vehicle, steps 1–4). Driving licence is step 5; consent is
-  /// step 9; bank details is step 10 (last).
-  int get step => index + 5;
+  /// address / vehicle, steps 1–4, and the document info + consent screen
+  /// at step 5). Driving licence is step 6; bank details is step 10 (last).
+  int get step => index + 6;
 
   /// Document that follows this one, or `null` for the last document.
   DocumentType? get next =>

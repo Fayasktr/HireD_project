@@ -4,8 +4,6 @@ class ProfileStrings {
 
   static const String screenTitle = 'Profile';
   static const String brandTitle = 'HireD';
-  static const String onlineBadge = 'Online';
-  static const String offlineBadge = 'Offline';
   static const String activeBadge = 'Active';
   static const String pendingBadge = 'Pending';
   static const String driverIdLabel = 'Driver ID';
@@ -32,6 +30,8 @@ class ProfileStrings {
   static const String addressNotFoundTitle = 'Address not found';
   static const String addressNotFoundBody =
       'No residential address is saved for this account yet.';
+  static const String profileReadOnlyWhileReview =
+      'These details are read-only while your account is under review.';
   static const String editCta = 'Edit';
   static const String cancelCta = 'Cancel';
   static const String saveCta = 'Save';
@@ -237,6 +237,7 @@ class ProfileStrings {
       'For your security the full account number is never shown. '
       'Re-enter it to save changes.';
   static const String bankSaveAccountLabel = 'Save account details';
+  static const String bankAddCta = 'Add bank details';
   static const String bankSavePassbookLabel = 'Save passbook photo';
   static const String bankChangePassbookLabel = 'Change passbook photo';
   static const String bankPassbookUpdateSoon =

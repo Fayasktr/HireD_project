@@ -92,7 +92,7 @@ export function CompanyDetailPage() {
   const { role, isSuperAdmin, can } = usePermission()
   const canRecordCreditAdjustment =
     isSuperAdmin || role === 'ADMIN' || role === 'ACCOUNTS'
-  const canEditCompany = role !== 'LEAD_HEAD'
+  const canEditCompany = can('companies:manage')
   const canViewApprovals = can('approvals:view')
 
   const { data: pendingApprovalsData } = useApprovals(
@@ -128,14 +128,6 @@ export function CompanyDetailPage() {
             name: details.contactName || details.contactPerson,
             email: details.contactEmail,
             phone: details.contactNumber || details.contactPhone,
-          },
-          activeCommissionConfig: {
-            id: '',
-            companyId: details.id,
-            driverSharePct: details.driverSplitPercent,
-            hiredSharePct: details.companySplitPercent,
-            effectiveFrom: details.createdAt,
-            status: 'ACTIVE',
           },
         }
       : null)
@@ -280,7 +272,7 @@ export function CompanyDetailPage() {
             <span>Account Suspended</span>
           </div>
           <p className="text-xs text-rose-600 leading-relaxed">
-            New transport order creation is blocked. Existing in-flight trips will continue unaffected until fulfillment.
+            New bookings are blocked. Ongoing trips will still finish normally.
           </p>
         </div>
       )}
@@ -416,7 +408,7 @@ export function CompanyDetailPage() {
                 canRecordAdjustment={canRecordCreditAdjustment}
                 onOpenHistory={() => setIsCreditHistoryModalOpen(true)}
                 onOpenAdjustment={() => setIsCreditAdjustmentModalOpen(true)}
-                onOpenLimit={canEditCompany ? () => setIsCreditLimitModalOpen(true) : undefined}
+                onOpenLimit={canEditCompany || canRecordCreditAdjustment ? () => setIsCreditLimitModalOpen(true) : undefined}
               />
 
               <CompanyRateChartSection

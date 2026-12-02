@@ -45,6 +45,10 @@ class ApiConstants {
   /// Residential KYC address during onboarding (`GET` / `PUT`).
   static const String onboardingAddress = '$driverOnboarding/profile/address';
 
+  /// Operating zone + vehicle capabilities during onboarding (`GET` / `PUT` / `PATCH`).
+  static const String onboardingOperationalDetails =
+      '$driverOnboarding/profile/operational-details';
+
   /// `GET /regions` — public active operating regions (no auth).
   static const String regions = '/regions';
 
@@ -105,6 +109,14 @@ class ApiConstants {
   /// `GET /driver/me/bank` — payout account + passbook for the profile screen.
   static const String driverBank = '$driverMe/bank';
 
+  /// `POST /driver/me/bank/passbook/upload-url`
+  static const String driverBankPassbookUploadUrl =
+      '$driverBank/passbook/upload-url';
+
+  /// `POST /driver/me/bank/passbook/complete`
+  static const String driverBankPassbookComplete =
+      '$driverBank/passbook/complete';
+
   /// Residential address for ACTIVE drivers (`GET` / `PUT`).
   static const String driverAddress = '$driverMe/address';
 
@@ -143,8 +155,16 @@ class ApiConstants {
   static const String driverProfilePictureComplete =
       '$driverMe/profile-picture/complete';
 
-  /// `GET` / `PUT /driver/me/online-status` — Trips home Online/Offline toggle.
-  static const String driverOnlineStatus = '$driverMe/online-status';
+  /// In-app notifications for the signed-in driver (`/driver/notifications`).
+  static const String driverNotifications = '/driver/notifications';
+
+  /// `PATCH /driver/notifications/{id}/read`
+  static String driverNotificationRead(String id) =>
+      '$driverNotifications/$id/read';
+
+  /// `PATCH /driver/notifications/mark-all-read`
+  static const String driverNotificationsMarkAllRead =
+      '$driverNotifications/mark-all-read';
 
   /// `POST /driver/me/email/send-otp` — start email update verification.
   static const String driverEmailSendOtp = '$driverMe/email/send-otp';

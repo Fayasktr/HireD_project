@@ -90,50 +90,6 @@ describe('CompanyApi Unit Tests (Enterprise B2B Client)', () => {
     })
   })
 
-  describe('scheduleCommissionUpdate', () => {
-    it('sends commission split payload to PATCH /api/v1/admin/companies/:id/splits', async () => {
-      const mockPatch = vi.spyOn(httpClient, 'patch').mockResolvedValueOnce({
-        data: {
-          status: 'success',
-          data: {
-            company: {
-              id: 'comp-101',
-              companyName: 'Zenith Retail Ltd',
-              contactPerson: 'Suresh Menon',
-              contactEmail: 'suresh@zenith.com',
-              contactPhone: '9847123456',
-              address: 'MG Road, Kochi, Kerala',
-              driverSplitPercent: 80,
-              companySplitPercent: 20,
-              createdAt: '2026-01-01T00:00:00.000Z',
-            },
-          },
-        },
-      } as never)
-
-      const result = await companyApi.scheduleCommissionUpdate('comp-101', {
-        driverSharePct: 80,
-        hiredSharePct: 20,
-        effectiveFrom: '2026-11-01T00:00:00.000Z',
-        rationale: 'Quarterly fleet partner rate review',
-      })
-
-      expect(mockPatch).toHaveBeenCalledWith(
-        COMPANY_ENDPOINTS.SPLITS('comp-101'),
-        {
-          driverSplitPercent: 80,
-          companySplitPercent: 20,
-          driverSharePct: 80,
-          hiredSharePct: 20,
-          effectiveFrom: '2026-11-01T00:00:00.000Z',
-          rationale: 'Quarterly fleet partner rate review',
-        }
-      )
-      expect(result.driverSplitPercent).toBe(80)
-      expect(result.companySplitPercent).toBe(20)
-    })
-  })
-
   describe('getClientPriceChart', () => {
     it('returns parsed client price chart when backend returns 200 OK', async () => {
       vi.spyOn(httpClient, 'get').mockResolvedValueOnce({

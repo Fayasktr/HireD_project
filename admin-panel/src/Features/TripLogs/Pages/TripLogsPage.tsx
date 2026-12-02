@@ -212,8 +212,8 @@ export const TripLogsPage: React.FC = () => {
           })}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="relative md:col-span-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3">
+          <div className="relative md:col-span-2 xl:col-span-5 min-w-0">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
             <Input
               type="text"
@@ -234,7 +234,7 @@ export const TripLogsPage: React.FC = () => {
               setEventType(e.target.value as '' | TripActivityEventType)
               setPage(1)
             }}
-            className="h-10 px-3 rounded-xl border border-border bg-page text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full min-w-0 xl:col-span-3 h-10 px-3 rounded-xl border border-border bg-page text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary"
           >
             {EVENT_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -243,7 +243,7 @@ export const TripLogsPage: React.FC = () => {
             ))}
           </select>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0 xl:col-span-4">
             <input
               type="date"
               aria-label="From date"
@@ -252,7 +252,7 @@ export const TripLogsPage: React.FC = () => {
                 setFromDate(e.target.value)
                 setPage(1)
               }}
-              className="w-full h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
+              className="w-full min-w-0 h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
             />
             <input
               type="date"
@@ -262,7 +262,7 @@ export const TripLogsPage: React.FC = () => {
                 setToDate(e.target.value)
                 setPage(1)
               }}
-              className="w-full h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
+              className="w-full min-w-0 h-10 px-2.5 rounded-xl border border-border bg-page text-xs text-text"
             />
           </div>
         </div>

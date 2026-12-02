@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
-import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
+import { ROLE_PROFILES_METADATA, hasPermission, normalizeRole } from '@/Features/Auth/Utils/Permissions'
 import { NotificationDropdown } from '@/Features/Notifications/Components/NotificationDropdown'
 import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import { APPROVALS, DRIVERS } from '@/Lib/Constants'
@@ -33,14 +33,14 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 }) => {
   const location = useLocation()
   const navigate = useNavigate()
-  const [isAccountOpen, setIsAccountOpen] = useState(false)
-  const { count: pendingCount } = usePendingApprovalsCount()
-
-  const accountRef = useRef<HTMLDivElement>(null)
-
   const isSuperAdmin = Boolean(
     admin?.isSuperAdmin || admin?.role === 'SUPER_ADMIN' || admin?.role === 'super_admin',
   )
+  const canActOnApprovals = isSuperAdmin || hasPermission(admin?.role, 'approvals:act')
+  const [isAccountOpen, setIsAccountOpen] = useState(false)
+  const { count: pendingCount } = usePendingApprovalsCount({ enabled: canActOnApprovals })
+
+  const accountRef = useRef<HTMLDivElement>(null)
   const roleProfile = React.useMemo(() => {
     if (isSuperAdmin) return ROLE_PROFILES_METADATA.SUPER_ADMIN
     const normalized = normalizeRole(admin?.role)
@@ -82,7 +82,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       return 'Driver Details'
     }
     if (p === DRIVERS || p === `${DRIVERS}/`) {
-      return 'Driver Fleet Directory'
+      return 'Drivers'
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
       return 'Companies'
@@ -141,21 +141,23 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Pending Maker-Checker Approvals */}
-        <button
-          type="button"
-          onClick={() => navigate(APPROVALS)}
-          aria-label="Pending Approvals"
-          title="Pending Maker-Checker Approvals"
-          className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border/80 text-foreground-muted hover:text-foreground hover:bg-slate-50 transition-colors relative cursor-pointer"
-        >
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          {pendingCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[16px] text-center px-1 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold tabular-nums">
-              {pendingCount > 99 ? '99+' : pendingCount}
-            </span>
-          )}
-        </button>
+        {/* Pending Maker-Checker Approvals (Admin, Lead/Head, Super Admin) */}
+        {canActOnApprovals && (
+          <button
+            type="button"
+            onClick={() => navigate(APPROVALS)}
+            aria-label="Pending Approvals"
+            title="Pending Maker-Checker Approvals"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border/80 text-foreground-muted hover:text-foreground hover:bg-slate-50 transition-colors relative cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 text-primary" />
+            {pendingCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] text-center px-1 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold tabular-nums">
+                {pendingCount > 99 ? '99+' : pendingCount}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* Notifications Dropdown */}
         <NotificationDropdown />

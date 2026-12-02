@@ -564,56 +564,6 @@ describe('CompaniesService Unit Tests', () => {
     });
   });
 
-  describe('updateCompanySplits (US-016 / US-ADM-12)', () => {
-    it('successfully updates commission splits summing exactly to 100.00', async () => {
-      const created = await service.createCompany({
-        companyName: 'Split Test Co',
-        contactPerson: 'Manager',
-        contactEmail: 'manager@split.com',
-        contactPhone: '+919876543216',
-        address: 'Split Address',
-        driverSplitPercent: 70,
-        companySplitPercent: 30,
-      });
-
-      const updated = await service.updateCompanySplits(created.company.id, {
-        driverSplitPercent: 85,
-        companySplitPercent: 15,
-      });
-
-      expect(updated.driverSplitPercent).toBe(85);
-      expect(updated.companySplitPercent).toBe(15);
-    });
-
-    it('throws BadRequestError when splits do not sum to 100', async () => {
-      const created = await service.createCompany({
-        companyName: 'Invalid Split Co',
-        contactPerson: 'Manager',
-        contactEmail: 'invalid@split.com',
-        contactPhone: '+919876543217',
-        address: 'Split Address',
-        driverSplitPercent: 70,
-        companySplitPercent: 30,
-      });
-
-      await expect(
-        service.updateCompanySplits(created.company.id, {
-          driverSplitPercent: 60,
-          companySplitPercent: 30, // 90%
-        })
-      ).rejects.toThrow(BadRequestError);
-    });
-
-    it('throws NotFoundError when company does not exist', async () => {
-      await expect(
-        service.updateCompanySplits(randomUUID(), {
-          driverSplitPercent: 80,
-          companySplitPercent: 20,
-        })
-      ).rejects.toThrow(NotFoundError);
-    });
-  });
-
   describe('listCompanies', () => {
     it('returns paginated companies with default pagination metadata', async () => {
       for (let i = 1; i <= 15; i++) {

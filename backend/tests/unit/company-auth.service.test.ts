@@ -442,6 +442,25 @@ describe('CompanyAuthService Unit Tests', () => {
       ).rejects.toThrow(InvalidCredentialsError);
     });
 
+    it('accepts the same copied temporary password at login and initial setup', async () => {
+      const currentPassword = ` ${tempPassword} `;
+      const newPassword = 'SecurePermanentPassword@2026!';
+
+      const login = await service.loginWithPassword({
+        email: 'partner@acmefreight.com',
+        password: currentPassword,
+      });
+      expect(login.requiresPasswordChange).toBe(true);
+
+      const result = await service.setupInitialPassword(companyId, {
+        currentPassword,
+        newPassword,
+        confirmPassword: newPassword,
+      });
+      expect(result.company.isActive).toBe(true);
+      expect(result.company.mustChangePassword).toBe(false);
+    });
+
     it('rejects password login when account is suspended (isActive=false and mustChangePassword=false)', async () => {
       const suspended = new CompanyEntity({
         id: companyId,

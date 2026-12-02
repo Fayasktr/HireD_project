@@ -29,6 +29,9 @@ const assignedTrip: TripRecord = {
   customChecklistConfig: null,
   workType: null,
   scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
+  scheduledStartAt: new Date('2026-10-12T05:00:00.000Z'),
+  scheduledEndAt: null,
+  reportingAt: null,
   pickupLatitude: '9.977200',
   pickupLongitude: '76.275600',
   destinationLatitude: '10.006700',
@@ -53,6 +56,7 @@ const assignedTrip: TripRecord = {
   b2cLinkOtp: null,
   closeSelfiePath: null,
   startOdometerReading: null,
+  startLocation: null,
   endOdometerReading: null,
   odometerDistanceKm: null,
   gpsDistanceKm: null,
@@ -126,6 +130,8 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
       b2cLinkOtp: trip.b2cLinkOtp ?? null,
       closeSelfiePath: trip.closeSelfiePath,
       startOdometerReading: trip.startOdometerReading,
+      startLatitude: trip.startLocation?.latitude ?? null,
+      startLongitude: trip.startLocation?.longitude ?? null,
       endOdometerReading: trip.endOdometerReading,
       odometerDistanceKm: trip.odometerDistanceKm,
       gpsDistanceKm: trip.gpsDistanceKm,
@@ -150,6 +156,7 @@ function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDrive
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
     confirmZeroExpenses: vi.fn(),
     saveClosureEvidence: vi.fn(),
+    saveChecklistItem: vi.fn(),
     requestClosureOtp: vi.fn(),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
@@ -325,6 +332,9 @@ describe('Get my trips', () => {
         workType: null,
         customChecklistConfig: null,
         scheduledAt: '2026-10-12T05:00:00.000Z',
+        scheduledStartAt: '2026-10-12T05:00:00.000Z',
+        scheduledEndAt: '2026-10-12T05:35:00.000Z',
+        reportingAt: '2026-10-12T04:00:00.000Z',
         scheduledLabel: 'Today · 10:30 AM',
         isToday: true,
         startLocked: true,
@@ -345,6 +355,7 @@ describe('Get my trips', () => {
         contactCompanyLabel: 'On-site contact · Sharma Travels',
         notes: 'Pickup from main lobby.',
         startedAt: null,
+        startLocation: null,
         completedAt: null,
         startOdometerReading: null,
         endOdometerReading: null,
@@ -359,6 +370,25 @@ describe('Get my trips', () => {
         supportContact: null,
       },
     ]);
+  });
+
+  it.each([
+    { latitude: '0.000000', longitude: '76.123456', expected: { latitude: 0, longitude: 76.123456 } },
+    { latitude: '9.977200', longitude: null, expected: null },
+  ])('returns the saved start GPS only when both coordinates exist ($latitude, $longitude)', async ({
+    latitude, longitude, expected,
+  }) => {
+    const row = toPrismaTrip({ ...assignedTrip, status: 'ONGOING' });
+    const findMany = vi.fn().mockResolvedValue([{
+      ...row,
+      execution: { ...row.execution, startLatitude: latitude, startLongitude: longitude },
+    }]);
+    const repository = new PrismaDriverTripsRepository({ trip: { findMany } } as any);
+    const service = new DriverTripsService(repository, makeStorage());
+
+    const { trips } = await service.getMyTrips(assignedTrip.driverId);
+
+    expect(trips[0]?.startLocation).toEqual(expected);
   });
 
   it('returns an empty list when the driver has no active trips', async () => {
@@ -413,7 +443,13 @@ describe('Start trip', () => {
   };
 
   it('atomically changes an owned assigned trip to ongoing', async () => {
-    const ongoingTrip: TripRecord = { ...assignedTrip, status: 'ONGOING', startedAt: serverTime, startOdometerReading: '42100' };
+    const ongoingTrip: TripRecord = {
+      ...assignedTrip,
+      status: 'ONGOING',
+      startedAt: serverTime,
+      startOdometerReading: '42100',
+      startLocation: dto.location,
+    };
     const repository = makeRepository({
       findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
       startAssignedTrip: vi.fn().mockResolvedValue(ongoingTrip),
@@ -442,6 +478,7 @@ describe('Start trip', () => {
       id: assignedTrip.id,
       status: 'ongoing',
       startedAt: serverTime.toISOString(),
+      startLocation: dto.location,
       startLocked: false,
       startOdometerReading: 42100,
     });
@@ -450,9 +487,9 @@ describe('Start trip', () => {
   });
 
   it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: assignedTrip.id, orderId: null });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...assignedTrip, status: 'ONGOING', startedAt: serverTime }));
-    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, update } }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, update } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.startAssignedTrip({
@@ -469,19 +506,18 @@ describe('Start trip', () => {
       location: null,
     });
 
-    expect(findFirst).toHaveBeenCalledWith({
+    expect(updateMany).toHaveBeenCalledWith({
       where: {
         id: assignedTrip.id,
         driverId: assignedTrip.driverId,
         status: 'ASSIGNED',
         scheduledAt: { lte: serverTime },
       },
-      select: { id: true, orderId: true },
+      data: { status: 'ONGOING' },
     });
     expect(update).toHaveBeenCalledWith({
       where: { id: assignedTrip.id },
       data: {
-        status: 'ONGOING',
         execution: {
           upsert: {
             create: expect.objectContaining({

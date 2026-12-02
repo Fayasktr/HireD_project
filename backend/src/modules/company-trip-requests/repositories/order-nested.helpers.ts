@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { OrderCodeConflictError, VehicleAlreadyRequestedError } from '@shared/errors/app.error.js';
+import { computeReportingAt } from '@shared/utils/schedule-date.util.js';
 import {
   CompanyTripRequestEntity,
   CreateOrderRepoInput,
@@ -134,6 +135,9 @@ export function mapOrderToDomain(record: OrderWithTripAssignment): CompanyTripRe
     dropLatitude: num(route?.dropLatitude),
     dropLongitude: num(route?.dropLongitude),
     scheduledAt: route?.scheduledAt ?? null,
+    scheduledStartAt: route?.scheduledStartAt ?? route?.scheduledAt ?? null,
+    scheduledEndAt: route?.scheduledEndAt ?? null,
+    reportingAt: route?.reportingAt ?? (route?.scheduledAt ? computeReportingAt(route.scheduledAt) : null),
     vehicleId: vr?.vehicleId ?? null,
     vehicleMakeAndModel: vr?.vehicle?.makeAndModel ?? null,
     vehicleRegistrationNumber: vr?.vehicle?.registrationNumber ?? null,

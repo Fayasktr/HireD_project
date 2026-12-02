@@ -362,6 +362,8 @@ class _TripsScreenState extends State<TripsScreen> {
       trip: trip,
       canCloseTrip: _actions.canCloseTrip(trip),
       hasCloseSelfie: _actions.hasCloseSelfie(trip),
+      hasClosureEvidence: _actions.hasClosureEvidence(trip),
+      closureProgress: trip.closureProgress,
       onTap: () => _flows.openDetails(context, trip),
       onAddExpense: () => _flows.addExpense(context, trip),
       onCloseTrip: () => _flows.closeTrip(context, trip),

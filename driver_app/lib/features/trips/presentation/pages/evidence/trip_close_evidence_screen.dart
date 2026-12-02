@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
@@ -59,7 +60,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   final ValueNotifier<String?> _odometerError = ValueNotifier<String?>(null);
   bool _gpsSignalPoor = false;
   bool _isAdvancing = false;
-  bool _resumedDirectly = false;
+  bool _otpEmailRequested = false;
+  ChecklistIncompleteFailure? _pendingChecklistFailure;
+  bool _pendingConflict = false;
 
   @override
   void initState() {
@@ -67,7 +70,13 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     _actions = widget.actionsController ?? TripsInjector.tripActionsController();
     _flow = TripEvidenceFlowController(trip: widget.trip)
       ..startOdometerReading = widget.trip.startOdometerReading;
-    _odometerController = TextEditingController();
+    final draft = _actions.evidenceDraftFor(widget.trip.id);
+    if (draft != null) {
+      draft.applyTo(_flow);
+    }
+    _odometerController = TextEditingController(
+      text: _flow.endOdometerReading?.toString() ?? '',
+    );
     _odometerController.addListener(_revalidateOdometerInput);
 
     final progress = widget.trip.closureProgress;
@@ -76,9 +85,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     final resumeReadyToClose = progress?.isReadyToClose ?? false;
 
     if (resumeReadyToClose) {
-      _resumedDirectly = true;
       _flow.closeSelfieVerified = true;
       _flow.goTo(TripEvidenceFlowStep.completed);
+      _flow.addListener(_persistDraft);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _resumeReadyToClose();
@@ -87,10 +96,10 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     }
 
     if (resumeAtOtp) {
-      _resumedDirectly = true;
       _flow.closeSelfieVerified = true;
+      _flow.goTo(TripEvidenceFlowStep.completed);
+      _flow.addListener(_persistDraft);
       if (TripOtpResolution.isRequired(widget.trip)) {
-        _flow.goTo(TripEvidenceFlowStep.otp);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _resumeAtOtp(
@@ -98,7 +107,6 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           );
         });
       } else {
-        _flow.goTo(TripEvidenceFlowStep.completed);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _resumeReadyToClose();
@@ -107,13 +115,16 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       return;
     }
 
-    // Jump to first close-phase step (skip start/execution steps in the plan).
-    if (_flow.plan.contains(TripEvidenceFlowStep.closeSelfie)) {
-      _flow.goTo(TripEvidenceFlowStep.closeSelfie);
-    } else if (_flow.plan.contains(TripEvidenceFlowStep.closeVehiclePhotos)) {
-      _flow.goTo(TripEvidenceFlowStep.closeVehiclePhotos);
-    } else {
-      _flow.goTo(TripEvidenceFlowStep.endOdometer);
+    // Restore draft step when present; otherwise first close-phase step.
+    if (draft == null || !_closeSteps.contains(_flow.step)) {
+      if (_flow.plan.contains(TripEvidenceFlowStep.closeSelfie)) {
+        _flow.goTo(TripEvidenceFlowStep.closeSelfie);
+      } else if (_flow.plan
+          .contains(TripEvidenceFlowStep.closeVehiclePhotos)) {
+        _flow.goTo(TripEvidenceFlowStep.closeVehiclePhotos);
+      } else {
+        _flow.goTo(TripEvidenceFlowStep.endOdometer);
+      }
     }
     if (_actions.hasCloseSelfie(widget.trip)) {
       _flow.closeSelfieVerified = true;
@@ -121,10 +132,21 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         _flow.advance();
       }
     }
+    _flow.addListener(_persistDraft);
+  }
+
+  void _persistDraft() {
+    _actions.saveEvidenceDraft(widget.trip.id, _flow);
+  }
+
+  bool _handleBack() {
+    return _flow.retreatWithin(_wizardSteps);
   }
 
   @override
   void dispose() {
+    _persistDraft();
+    _flow.removeListener(_persistDraft);
     _odometerController.removeListener(_revalidateOdometerInput);
     _odometerError.dispose();
     _flow.dispose();
@@ -218,10 +240,9 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         start: widget.trip.startLocation,
         end: gps.location,
       );
-      final gpsSignalPoor = gps.gpsSignalPoor ||
-          gps.location == null ||
-          widget.trip.startLocation == null ||
-          gpsDistanceKm == null;
+      // Missing server startLocation only means no GPS distance; it is not
+      // poor device signal (backend must return startLocation to re-enable).
+      final gpsSignalPoor = gps.gpsSignalPoor || gps.location == null;
       _flow.gpsDistanceKm = gpsDistanceKm;
       _flow.gpsSignalPoor = gpsSignalPoor;
       _gpsSignalPoor = gpsSignalPoor;
@@ -247,12 +268,10 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           AppSnackBar.error(context, saveError);
           return;
         }
-        if (!_flow.advance()) return;
-        if (_flow.step == TripEvidenceFlowStep.otp) {
-          await _requestOtpAndOpenScreen(requestEmail: true);
-        } else if (_flow.step == TripEvidenceFlowStep.completed) {
-          await _closeStagedWithoutOtp();
-        }
+        // Evidence is persisted server-side. Stop on the saved screen so the
+        // driver can leave/resume without re-uploading; OTP is a next tap.
+        _flow.goTo(TripEvidenceFlowStep.completed);
+        AppSnackBar.success(context, TripsStrings.closureEvidenceSavedTitle);
         return;
       }
 
@@ -276,6 +295,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   Future<void> _requestOtpAndOpenScreen({required bool requestEmail}) async {
+    String? infoMessage;
     if (requestEmail && _actions.requestClosureOtpUseCase != null) {
       showTripProcessingDialog(
         context,
@@ -287,12 +307,25 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         Navigator.of(context, rootNavigator: true).pop();
       }
       if (!mounted) return;
-      dispatch.fold(
-        (_) => AppSnackBar.info(context, TripsStrings.otpEmailFallbackHint),
-        (_) => AppSnackBar.success(context, TripsStrings.otpEmailSent),
+      _otpEmailRequested = true;
+      // Shown inline on the OTP screen, not as a floating snackbar over Verify.
+      infoMessage = dispatch.fold(
+        (_) => TripsStrings.otpEmailFallbackHint,
+        (result) => switch (result.status) {
+          ClosureEmailStatus.unavailable =>
+            TripsStrings.otpEmailUnavailableHint,
+          ClosureEmailStatus.notRequired =>
+            TripsStrings.otpEmailUnavailableHint,
+          ClosureEmailStatus.failed => TripsStrings.otpEmailFallbackHint,
+          _ => TripsStrings.otpEmailSent,
+        },
       );
     }
-    await _runOtpAndClose(location: null, staged: true);
+    await _runOtpAndClose(
+      location: null,
+      staged: true,
+      infoMessage: infoMessage,
+    );
   }
 
   Future<void> _closeStagedWithoutOtp() async {
@@ -330,16 +363,20 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   Future<void> _runOtpAndClose({
     required TripLocation? location,
     required bool staged,
+    String? infoMessage,
   }) async {
     final label =
         TripOtpResolution.labelFor(widget.trip) ?? TripsStrings.verifyOtp;
     CloseTripResult? closeResult;
+    _pendingChecklistFailure = null;
+    _pendingConflict = false;
     final verified = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => OtpVerificationScreen(
           mode: OtpVerificationMode.tripClose,
           title: label,
           subtitle: TripsStrings.otpSubtitleFor(widget.trip),
+          infoMessage: infoMessage,
           supportPhone: widget.trip.contactPhone,
           onResend:
               staged && _actions.requestClosureOtpUseCase != null
@@ -353,9 +390,16 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
                   : _closeRequest(location: location, otp: otp),
             );
             return outcome.fold(
-              (failure) => failure.message.isNotEmpty
-                  ? failure.message
-                  : 'Incorrect OTP. Please try again.',
+              (failure) {
+                if (failure is ChecklistIncompleteFailure) {
+                  _pendingChecklistFailure = failure;
+                } else if (failure is ConflictFailure) {
+                  _pendingConflict = true;
+                }
+                return failure.message.isNotEmpty
+                    ? failure.message
+                    : 'Incorrect OTP. Please try again.';
+              },
               (close) {
                 closeResult = close;
                 return true;
@@ -368,9 +412,30 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     if (!mounted) return;
     if (verified == true && closeResult != null) {
       await _finishAfterClose(closeResult!);
-    } else if (_resumedDirectly) {
+      return;
+    }
+    final checklistFailure = _pendingChecklistFailure;
+    if (checklistFailure != null) {
+      _pendingChecklistFailure = null;
+      AppSnackBar.error(
+        context,
+        checklistFailure.missingItems.isEmpty
+            ? checklistFailure.message
+            : TripsStrings.checklistRequiredMissing(
+                checklistFailure.missingItems
+                    .map((e) => e.label)
+                    .toList(growable: false),
+              ),
+      );
+      Navigator.of(context).pop();
+      return;
+    }
+    if (_pendingConflict) {
+      _pendingConflict = false;
+      AppSnackBar.error(context, TripsStrings.checklistChangedReloadHint);
       Navigator.of(context).pop();
     }
+    // Otherwise stay on the saved-evidence screen; driver can retry or leave.
   }
 
   Future<void> _closeWithoutOtp({
@@ -394,10 +459,26 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     if (!mounted) return;
     await outcome.fold(
       (failure) async {
-        AppSnackBar.error(context, failure.message);
-        if (_resumedDirectly && mounted) {
-          Navigator.of(context).pop();
+        if (failure is ChecklistIncompleteFailure) {
+          AppSnackBar.error(
+            context,
+            failure.missingItems.isEmpty
+                ? failure.message
+                : TripsStrings.checklistRequiredMissing(
+                    failure.missingItems
+                        .map((e) => e.label)
+                        .toList(growable: false),
+                  ),
+          );
+          if (mounted) Navigator.of(context).pop();
+          return;
         }
+        if (failure is ConflictFailure) {
+          AppSnackBar.error(context, TripsStrings.checklistChangedReloadHint);
+          if (mounted) Navigator.of(context).pop();
+          return;
+        }
+        AppSnackBar.error(context, failure.message);
       },
       (close) => _finishAfterClose(close),
     );
@@ -500,9 +581,61 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
     }
   }
 
+  bool get _otpRequiredForClose => TripOtpResolution.isRequired(widget.trip);
+
+  Future<void> _onSavedBottomPressed() async {
+    if (_otpRequiredForClose) {
+      await _requestOtpAndOpenScreen(requestEmail: !_otpEmailRequested);
+    } else {
+      await _closeStagedWithoutOtp();
+    }
+  }
+
+  List<Widget> _savedBody() {
+    return [
+      const Icon(
+        Icons.check_circle_rounded,
+        size: 56,
+        color: AppColors.success,
+      ),
+      const SizedBox(height: AppDimensions.space16),
+      Text(
+        TripsStrings.closureEvidenceSavedTitle,
+        style: AppTextStyles.titleLarge(),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: AppDimensions.space8),
+      Text(
+        TripsStrings.closureEvidenceSavedBody,
+        style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+        textAlign: TextAlign.center,
+      ),
+      if (widget.trip.missingRequiredChecklistItems.isNotEmpty) ...[
+        const SizedBox(height: AppDimensions.space16),
+        Text(
+          TripsStrings.checklistRequiredMissing(
+            widget.trip.missingRequiredChecklistItems
+                .map((e) => e.label)
+                .toList(growable: false),
+          ),
+          style: AppTextStyles.bodyMedium(color: AppColors.warningText),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (!_handleBack()) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: ListenableBuilder(
       listenable: _flow,
       builder: (context, _) {
         final step = _flow.step;
@@ -511,14 +644,38 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           return Scaffold(
             backgroundColor: AppColors.bg,
             appBar: AppBar(
-              title: Text(TripsStrings.closeTrip, style: AppTextStyles.titleMedium()),
+              title: Text(
+                TripsStrings.closeTrip,
+                style: AppTextStyles.titleMedium(),
+              ),
             ),
-            body: const SizedBox.shrink(),
+            body: ListView(
+              padding: const EdgeInsets.all(AppDimensions.space16),
+              children: _savedBody(),
+            ),
+            bottomNavigationBar: PrimaryBottomBar(
+              label: _otpRequiredForClose
+                  ? TripsStrings.verifyOtpToClose
+                  : TripsStrings.completeClosure,
+              onPressed: () {
+                if (!_isAdvancing) _onSavedBottomPressed();
+              },
+              enabled: !_isAdvancing,
+              isLoading: _isAdvancing,
+            ),
           );
         }
         return Scaffold(
           backgroundColor: AppColors.bg,
           appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
+              onPressed: () {
+                if (!_handleBack()) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
             title: Text(_title, style: AppTextStyles.titleMedium()),
           ),
           body: ListView(
@@ -543,6 +700,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
           ),
         );
       },
+      ),
     );
   }
 

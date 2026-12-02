@@ -4,6 +4,9 @@ import 'package:driver_app/features/expenses/presentation/models/logged_expense.
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
+import 'package:driver_app/features/trips/presentation/controllers/trip_evidence_flow_controller.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -14,6 +17,7 @@ import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_useca
 import 'package:driver_app/features/trips/domain/usecases/close_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/confirm_zero_expenses_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/request_closure_otp_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/save_trip_checklist_item_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_closure_evidence_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
@@ -49,6 +53,7 @@ class TripActionsController {
     this.confirmZeroExpensesUseCase,
     this.submitClosureEvidenceUseCase,
     this.requestClosureOtpUseCase,
+    this.saveTripChecklistItemUseCase,
   });
 
   final StartTripUseCase startTripUseCase;
@@ -58,12 +63,25 @@ class TripActionsController {
   final VerifyCloseSelfieUseCase verifyCloseSelfieUseCase;
   final SubmitClosureEvidenceUseCase? submitClosureEvidenceUseCase;
   final RequestClosureOtpUseCase? requestClosureOtpUseCase;
+  final SaveTripChecklistItemUseCase? saveTripChecklistItemUseCase;
   final CloseTripUseCase closeTripUseCase;
   final SubmitDiscrepancyExplanationUseCase submitDiscrepancyExplanationUseCase;
 
   final Map<String, TripExpenseDraft> _expenseDrafts = {};
   final Set<String> _closeSelfiesVerified = {};
   final Set<String> _closureEvidenceSubmitted = {};
+  final Map<String, TripEvidenceDraft> _evidenceDrafts = {};
+
+  TripEvidenceDraft? evidenceDraftFor(String tripId) =>
+      _evidenceDrafts[tripId];
+
+  void saveEvidenceDraft(String tripId, TripEvidenceFlowController flow) {
+    _evidenceDrafts[tripId] = TripEvidenceDraft.fromFlow(flow);
+  }
+
+  void clearEvidenceDraft(String tripId) {
+    _evidenceDrafts.remove(tripId);
+  }
 
   TripExpenseDraft expenseDraftFor(String tripId) {
     return _expenseDrafts[tripId] ?? const TripExpenseDraft();
@@ -133,8 +151,25 @@ class TripActionsController {
   Future<Either<Failure, Trip>> startTrip({
     required Trip trip,
     required StartTripRequest request,
-  }) {
-    return startTripUseCase(trip: trip, request: request);
+  }) async {
+    final result = await startTripUseCase(trip: trip, request: request);
+    result.fold((_) {}, (_) => clearEvidenceDraft(trip.id));
+    return result;
+  }
+
+  Future<Either<Failure, List<CustomChecklistItemCompletion>>>
+      saveChecklistItem({
+    required Trip trip,
+    required CustomChecklistConfigItem item,
+    required SaveTripChecklistItemRequest request,
+  }) async {
+    final useCase = saveTripChecklistItemUseCase;
+    if (useCase == null) {
+      return const Left(
+        ValidationFailure('Checklist use case not configured'),
+      );
+    }
+    return useCase(trip: trip, item: item, request: request);
   }
 
   Future<Either<Failure, String>> uploadStartSelfie({
@@ -257,6 +292,7 @@ class TripActionsController {
       _closeSelfiesVerified.remove(trip.id);
       _closureEvidenceSubmitted.remove(trip.id);
       _expenseDrafts.remove(trip.id);
+      _evidenceDrafts.remove(trip.id);
     });
     return result;
   }

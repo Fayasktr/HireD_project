@@ -1,9 +1,11 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/closure_action_label.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
@@ -19,6 +21,8 @@ class TripCard extends StatelessWidget {
     required this.canCloseTrip,
     required this.onTap,
     this.hasCloseSelfie = false,
+    this.hasClosureEvidence = false,
+    this.closureProgress,
     this.onAddExpense,
     this.onCloseTrip,
   });
@@ -26,6 +30,8 @@ class TripCard extends StatelessWidget {
   final Trip trip;
   final bool canCloseTrip;
   final bool hasCloseSelfie;
+  final bool hasClosureEvidence;
+  final ClosureProgress? closureProgress;
   final VoidCallback onTap;
   final VoidCallback? onAddExpense;
   final VoidCallback? onCloseTrip;
@@ -160,9 +166,11 @@ class TripCard extends StatelessWidget {
               const SizedBox(width: AppDimensions.space8),
               Expanded(
                 child: AppButton(
-                  label: hasCloseSelfie
-                      ? TripsStrings.verifyOtp
-                      : TripsStrings.closeTrip,
+                  label: closureCloseButtonLabel(
+                    closureProgress: closureProgress ?? trip.closureProgress,
+                    hasClosureEvidence: hasClosureEvidence,
+                    hasCloseSelfie: hasCloseSelfie,
+                  ),
                   onPressed: onCloseTrip,
                   compact: true,
                 ),

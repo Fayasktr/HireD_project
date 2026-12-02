@@ -1,8 +1,11 @@
 /// Thrown when the remote API returns a non-success response.
 class ServerException implements Exception {
-  const ServerException([this.message = 'Something went wrong']);
+  const ServerException([this.message = 'Something went wrong', this.details]);
 
   final String message;
+
+  /// Optional `error.details` payload from the API envelope.
+  final Map<String, dynamic>? details;
 
   @override
   String toString() => message;
@@ -64,9 +67,13 @@ class UnauthorizedException implements Exception {
 class ConflictException implements Exception {
   const ConflictException([
     this.message = 'Documents are already under review',
+    this.details,
   ]);
 
   final String message;
+
+  /// Optional `error.details` payload from the API envelope.
+  final Map<String, dynamic>? details;
 
   @override
   String toString() => message;

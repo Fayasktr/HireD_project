@@ -59,23 +59,47 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     super.initState();
     _flow = TripEvidenceFlowController(trip: widget.trip);
     _actions = widget.actionsController ?? TripsInjector.tripActionsController();
-    _odometerController = TextEditingController();
+    final draft = _actions.evidenceDraftFor(widget.trip.id);
+    if (draft != null) {
+      draft.applyTo(_flow);
+    }
+    _flow.addListener(_persistDraft);
+    _odometerController = TextEditingController(
+      text: _flow.startOdometerReading?.toString() ?? '',
+    );
     for (final item in widget.trip.customChecklistConfig ?? const []) {
       if (item.type == CustomChecklistItemType.number ||
           item.type == CustomChecklistItemType.text) {
-        _checklistControllers.putIfAbsent(item.id, TextEditingController.new);
+        final saved = item.type == CustomChecklistItemType.number
+            ? _flow.checklistNumberInputs[item.id]
+            : _flow.checklistTextValues[item.id];
+        _checklistControllers.putIfAbsent(
+          item.id,
+          () => TextEditingController(text: saved ?? ''),
+        );
       }
     }
   }
 
+  void _persistDraft() {
+    _actions.saveEvidenceDraft(widget.trip.id, _flow);
+  }
+
   @override
   void dispose() {
+    _persistDraft();
+    _flow.removeListener(_persistDraft);
     for (final controller in _checklistControllers.values) {
       controller.dispose();
     }
     _flow.dispose();
     _odometerController.dispose();
     super.dispose();
+  }
+
+  bool _handleBack() {
+    if (_flow.retreatWithin(_wizardSteps)) return true;
+    return false;
   }
 
   TextEditingController _checklistControllerFor(String itemId) {
@@ -259,13 +283,29 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (!_handleBack()) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: ListenableBuilder(
       listenable: _flow,
       builder: (context, _) {
         final step = _flow.step;
         return Scaffold(
           backgroundColor: AppColors.bg,
           appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
+              onPressed: () {
+                if (!_handleBack()) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
             title: Text(_title, style: AppTextStyles.titleMedium()),
           ),
       body: ListView(
@@ -287,6 +327,7 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
           ),
         );
       },
+      ),
     );
   }
 

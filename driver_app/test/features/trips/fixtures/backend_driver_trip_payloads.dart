@@ -438,6 +438,7 @@ Map<String, dynamic> ongoingResumableClosurePayload({
   bool closureEvidenceSubmitted = false,
   bool otpRequired = true,
   String emailRequestStatus = 'NOT_REQUESTED',
+  String? emailLinkExpiresAt,
   String nextStep = 'EXPENSES',
   bool hasCloseSelfie = false,
   String category = 'DELIVERY',
@@ -451,12 +452,14 @@ Map<String, dynamic> ongoingResumableClosurePayload({
       hasCloseSelfie: hasCloseSelfie,
       startedAt: '2026-11-24T04:45:00.000Z',
       startOdometerReading: 12000,
+      // Live backend keys (TripClosureProgress), not legacy app-invented keys.
       closureProgress: {
-        'savedExpenseCount': savedExpenseCount,
+        'expenseCount': savedExpenseCount,
         'zeroExpensesConfirmed': zeroExpensesConfirmed,
-        'closureEvidenceSubmitted': closureEvidenceSubmitted,
+        'evidenceSubmitted': closureEvidenceSubmitted,
         'otpRequired': otpRequired,
-        'emailRequestStatus': emailRequestStatus,
+        'emailStatus': emailRequestStatus,
+        'emailLinkExpiresAt': emailLinkExpiresAt,
         'nextStep': nextStep,
       },
     );

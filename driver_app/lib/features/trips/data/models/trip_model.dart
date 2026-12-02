@@ -53,6 +53,7 @@ class TripModel {
     this.b2cType,
     this.otpRequired = true,
     this.customChecklistConfig,
+    this.customChecklistItems = const [],
     this.workType,
     this.startOdometerReading,
     this.endOdometerReading,
@@ -105,6 +106,7 @@ class TripModel {
   final TripB2cType? b2cType;
   final bool otpRequired;
   final List<CustomChecklistConfigItem>? customChecklistConfig;
+  final List<CustomChecklistItemCompletion> customChecklistItems;
   final String? workType;
   final double? startOdometerReading;
   final double? endOdometerReading;
@@ -162,6 +164,7 @@ class TripModel {
       b2cType: TripB2cType.fromApi(json['b2cType'] as String?),
       otpRequired: json['otpRequired'] as bool? ?? true,
       customChecklistConfig: _checklistConfig(json['customChecklistConfig']),
+      customChecklistItems: _checklistItems(json['customChecklistItems']),
       workType: json['workType'] as String?,
       startOdometerReading: _asDouble(json['startOdometerReading']),
       endOdometerReading: _asDouble(json['endOdometerReading']),
@@ -220,6 +223,16 @@ class TripModel {
         .toList(growable: false);
   }
 
+  static List<CustomChecklistItemCompletion> _checklistItems(Object? raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => CustomChecklistItemCompletion.fromJson(
+              Map<String, dynamic>.from(e),
+            ))
+        .toList(growable: false);
+  }
+
   static List<CustomChecklistConfigItem>? _checklistConfig(Object? raw) {
     if (raw == null) return null;
     if (raw is! List) return null;
@@ -270,6 +283,7 @@ class TripModel {
       b2cType: b2cType,
       otpRequired: otpRequired,
       customChecklistConfig: customChecklistConfig,
+      customChecklistItems: customChecklistItems,
       workType: workType,
       startOdometerReading: startOdometerReading,
       endOdometerReading: endOdometerReading,
@@ -335,6 +349,7 @@ class TripModel {
       b2cType: b2cType,
       otpRequired: otpRequired,
       customChecklistConfig: customChecklistConfig,
+      customChecklistItems: customChecklistItems,
       workType: workType,
       startOdometerReading: startOdometerReading ?? this.startOdometerReading,
       endOdometerReading: endOdometerReading ?? this.endOdometerReading,

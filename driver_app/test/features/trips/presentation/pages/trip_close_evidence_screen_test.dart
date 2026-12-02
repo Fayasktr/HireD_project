@@ -144,11 +144,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
     }
 
+    // Evidence saved -> saved screen (no auto OTP request / OTP screen).
     expect(repo.submitClosureEvidenceCallCount, 1);
     expect(repo.lastClosureEvidenceRequest?.endOdometerReading, 1042.5);
-    expect(repo.requestClosureOtpCallCount, 1);
+    expect(repo.requestClosureOtpCallCount, 0);
+    expect(find.text(TripsStrings.closureEvidenceSavedTitle), findsWidgets);
+    expect(find.byType(OtpInputRow), findsNothing);
 
-    // Step 4: Enter OTP -> staged close.
+    // Step 4: Tap Verify OTP -> request email -> OTP screen -> staged close.
+    await tester.tap(find.text(TripsStrings.verifyOtpToClose));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(repo.requestClosureOtpCallCount, 1);
     expect(find.byType(OtpInputRow), findsOneWidget);
     await tester.enterText(find.byType(OtpInputRow), '123456');
     await tester.pump();

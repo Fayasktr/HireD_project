@@ -49,6 +49,7 @@ class Trip {
     this.b2cType,
     this.otpRequired = true,
     this.customChecklistConfig,
+    this.customChecklistItems = const [],
     this.workType,
     this.startOdometerReading,
     this.endOdometerReading,
@@ -112,6 +113,9 @@ class Trip {
   final TripB2cType? b2cType;
   final bool otpRequired;
   final List<CustomChecklistConfigItem>? customChecklistConfig;
+
+  /// Saved OTHER_WORKS answers from the API (empty when none saved yet).
+  final List<CustomChecklistItemCompletion> customChecklistItems;
 
   /// OTHER_WORKS job label from the source order (null for other categories).
   final String? workType;
@@ -181,6 +185,30 @@ class Trip {
 
   bool get canStart => isAssigned && !startLocked;
 
+  /// Saved answer for a configured checklist step (by id, else label).
+  CustomChecklistItemCompletion? savedChecklistAnswer(
+    CustomChecklistConfigItem item,
+  ) {
+    for (final saved in customChecklistItems) {
+      if (item.id.isNotEmpty && saved.id == item.id) return saved;
+    }
+    for (final saved in customChecklistItems) {
+      if (saved.label == item.label) return saved;
+    }
+    return null;
+  }
+
+  /// Required OTHER_WORKS steps without a valid saved answer.
+  List<CustomChecklistConfigItem> get missingRequiredChecklistItems {
+    final config = customChecklistConfig ?? const [];
+    return [
+      for (final item in config)
+        if (item.required &&
+            !(savedChecklistAnswer(item)?.completed ?? false))
+          item,
+    ];
+  }
+
   String get contactInitials {
     final parts = contactName.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return '?';
@@ -218,6 +246,7 @@ class Trip {
     bool? otpRequired,
     List<CustomChecklistConfigItem>? customChecklistConfig,
     bool clearCustomChecklistConfig = false,
+    List<CustomChecklistItemCompletion>? customChecklistItems,
     String? workType,
     bool clearWorkType = false,
     double? startOdometerReading,
@@ -273,6 +302,7 @@ class Trip {
       customChecklistConfig: clearCustomChecklistConfig
           ? null
           : (customChecklistConfig ?? this.customChecklistConfig),
+      customChecklistItems: customChecklistItems ?? this.customChecklistItems,
       workType: clearWorkType ? null : (workType ?? this.workType),
       startOdometerReading: startOdometerReading ?? this.startOdometerReading,
       endOdometerReading: endOdometerReading ?? this.endOdometerReading,

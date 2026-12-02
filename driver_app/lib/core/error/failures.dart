@@ -1,3 +1,5 @@
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+
 /// Domain-layer failure used by use cases and the UI.
 sealed class Failure {
   const Failure(this.message);
@@ -47,4 +49,17 @@ class NotFoundFailure extends Failure {
   const NotFoundFailure([
     super.message = 'This trip is no longer available',
   ]);
+}
+
+/// Final close rejected because required OTHER_WORKS checklist steps are
+/// incomplete (`error.details.missingChecklistItems` from the API).
+class ChecklistIncompleteFailure extends Failure {
+  const ChecklistIncompleteFailure(
+    super.message, {
+    this.missingItems = const [],
+  });
+
+  final List<CustomChecklistConfigItem> missingItems;
+
+  String get missingLabels => missingItems.map((e) => e.label).join(', ');
 }

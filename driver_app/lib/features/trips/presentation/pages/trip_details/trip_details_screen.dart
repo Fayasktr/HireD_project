@@ -7,6 +7,7 @@ import 'package:driver_app/features/support/presentation/pages/help_and_support_
 import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/domain/services/trip_time_formatter.dart';
@@ -25,6 +26,7 @@ import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_header.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_map_header.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_info_section.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/ongoing_custom_checklist_section.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_progress_stepper.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_route_card.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
@@ -223,7 +225,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         builder: (_) => LogExpensesScreen(
           trip: target,
           initialExpenses: draft.expenses,
-          initialHadNoExpenses: draft.hadNoExpenses,
+          initialHadNoExpenses: draft.hadNoExpenses ||
+              (draft.expenses.isEmpty &&
+                  (_trip.closureProgress?.zeroExpensesConfirmed ?? false)),
         ),
       ),
     );
@@ -267,10 +271,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     );
     if (!mounted) return;
     if (close == null) {
-      if (_actions.hasCloseSelfie(target) && !target.hasCloseSelfie) {
-        setState(() {});
-      } else {
-        setState(() {});
+      setState(() {});
+      // Checklist/evidence state may have changed server-side during close.
+      if (_trip.category == TripCategory.otherWorks) {
+        await _onRefresh();
       }
       return;
     }
@@ -342,6 +346,29 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       ),
       const SizedBox(height: AppDimensions.space16),
       section(TripRouteCard(trip: _trip)),
+      if (_trip.isOngoing &&
+          _trip.category == TripCategory.otherWorks &&
+          (_trip.customChecklistConfig?.isNotEmpty ?? false)) ...[
+        const SizedBox(height: AppDimensions.space16),
+        section(
+          OngoingCustomChecklistSection(
+            trip: _trip,
+            onSave: (item, request) async {
+              final result = await _actions.saveChecklistItem(
+                trip: _trip,
+                item: item,
+                request: request,
+              );
+              result.fold((_) {}, (saved) {
+                if (mounted) {
+                  _emit(_trip.copyWith(customChecklistItems: saved));
+                }
+              });
+              return result;
+            },
+          ),
+        ),
+      ],
       const SizedBox(height: AppDimensions.space16),
       section(
         TripContactCard(

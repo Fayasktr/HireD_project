@@ -176,7 +176,17 @@ class TripsStrings {
   static const String secondaryVehiclePhotosTitle = 'Secondary vehicle photos';
   static const String customChecklistTitle = 'Checklist';
   static const String customChecklistSubtitle =
-      'Complete all required work steps before starting.';
+      'You can complete these now or during the trip. Required steps must be done before closing.';
+  static const String ongoingChecklistSubtitle =
+      'Complete each step when you have it. Progress is saved automatically.';
+  static const String checklistSaved = 'Checklist saved';
+  static const String checklistPhotoSaved = 'Photo saved';
+  static const String checklistReopen = 'Reopen';
+  static const String checklistCompleteStep = 'Mark complete';
+  static String checklistProgress(int done, int total) =>
+      '$done of $total steps completed';
+  static String checklistRequiredMissing(List<String> labels) =>
+      'Complete the required checklist steps before closing: ${labels.join(', ')}';
   static const String checklistNumberHint = 'Enter number';
   static const String checklistTextHint = 'Enter details';
   static const String keyHandoverConfirm = 'I confirm key handover is complete';
@@ -261,6 +271,14 @@ class TripsStrings {
   static const String otpEmailSent = 'OTP email requested';
   static const String otpEmailFallbackHint =
       'Could not send OTP email. Use the portal or contact OTP to close.';
+  static const String otpEmailUnavailableHint =
+      'OTP email is unavailable. Enter the OTP from the portal or contact.';
+  static const String closureEvidenceSavedTitle = 'Closure evidence saved';
+  static const String closureEvidenceSavedBody =
+      'Your closing photos and odometer are saved. You can leave and resume here — you will not need to upload them again.';
+  static const String verifyOtpToClose = 'Verify OTP to close';
+  static const String checklistChangedReloadHint =
+      'Checklist changed while closing. Review the latest steps and try again.';
 
   static String savedExpensesHint(int count) =>
       count == 1 ? '1 expense saved' : '$count expenses saved';

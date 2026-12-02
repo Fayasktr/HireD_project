@@ -32,7 +32,21 @@ export function normalizeTrip(raw: unknown): Trip {
   const route = (r.route || {}) as Record<string, unknown>
   const timing = (r.timing || {}) as Record<string, unknown>
   const contact = (r.contact || {}) as Record<string, unknown>
-  const b2cDetail = (r.b2cDetail || null) as Record<string, unknown> | null
+  const categoryView = (r.categoryView || null) as Trip['categoryView']
+  const b2cView = categoryView?.b2cDetails ?? null
+  const returnView = categoryView?.returnDetails ?? null
+  const rawB2cDetail = (r.b2cDetail || null) as Record<string, unknown> | null
+  const b2cDetail: Record<string, unknown> | null = rawB2cDetail
+    ? rawB2cDetail
+    : b2cView
+      ? {
+          customerName: b2cView.customerName ?? '',
+          customerPhone: b2cView.customerPhone ?? '',
+          customerEmail: b2cView.customerEmail ?? null,
+          extraContactPhone: b2cView.extraContactPhone ?? null,
+          trackingToken: b2cView.trackingToken ?? null,
+        }
+      : null
   const pickupCoords = (route.pickupCoordinates || {}) as Record<string, unknown>
   const destCoords = (route.destinationCoordinates || {}) as Record<string, unknown>
 
@@ -55,8 +69,30 @@ export function normalizeTrip(raw: unknown): Trip {
   const rawStatus = String(r.status || 'UNASSIGNED')
   const status: Trip['status'] = statusMap[rawStatus] || (driver.id ? 'ASSIGNED' : 'UNASSIGNED')
 
-  const entityType: Trip['entityType'] = (r.entityType as 'B2B' | 'B2C') || (b2cDetail ? 'B2C' : 'B2B')
-  const b2cType: Trip['b2cType'] = (r.b2cType as 'ONE_WAY' | 'ROUND_TRIP') || null
+  const entityType: Trip['entityType'] =
+    (r.entityType as 'B2B' | 'B2C') ||
+    (categoryView?.entityType as 'B2B' | 'B2C' | undefined) ||
+    (b2cDetail ? 'B2C' : 'B2B')
+  const b2cType: Trip['b2cType'] =
+    (r.b2cType as 'ONE_WAY' | 'ROUND_TRIP') ||
+    (categoryView?.b2cType as 'ONE_WAY' | 'ROUND_TRIP' | null | undefined) ||
+    b2cView?.b2cType ||
+    null
+  const resolvedCategory =
+    (r.category as TripCategory | undefined) ||
+    (categoryView?.category as TripCategory | undefined) ||
+    (entityType === 'B2C' ? undefined : 'DELIVERY')
+  const yardReceiverOtp =
+    (r.yardReceiverOtp as string | null | undefined) ?? returnView?.yardReceiverOtp ?? null
+  const b2cLinkOtp =
+    (r.b2cLinkOtp as string | null | undefined) ?? b2cView?.b2cLinkOtp ?? null
+  const resolvedOtpCode = String(
+    entityType === 'B2C'
+      ? (b2cLinkOtp || r.dropOtp || r.otpCode || '')
+      : resolvedCategory === 'RETURN'
+        ? (yardReceiverOtp || r.dropOtp || r.otpCode || '')
+        : (r.dropOtp || r.otpCode || ''),
+  )
 
   const resolvedClientName = String(
     company.name ||
@@ -120,7 +156,9 @@ export function normalizeTrip(raw: unknown): Trip {
           : undefined,
     status,
     isDashboardDelayed: r.isDashboardDelayed === true,
-    otpCode: String(r.dropOtp || r.otpCode || ''),
+    otpCode: resolvedOtpCode,
+    yardReceiverOtp,
+    b2cLinkOtp,
     driverId: (driver.id as string) || (r.driverId as string) || null,
     driverName: (driver.fullName as string) || (driver.name as string) || (r.driverName as string) || null,
     driverPhone: (driver.phone as string) || (r.driverPhone as string) || null,
@@ -141,8 +179,13 @@ export function normalizeTrip(raw: unknown): Trip {
     isEditable: typeof r.isEditable === 'boolean' ? r.isEditable : undefined,
     isAmountEditable: r.isAmountEditable !== undefined ? Boolean(r.isAmountEditable) : true,
     amountEditLockReason: (r.amountEditLockReason as string | null) ?? null,
-    category: (r.category as TripCategory) || (entityType === 'B2C' ? undefined : 'DELIVERY'),
-    otpRequired: r.otpRequired !== undefined ? Boolean(r.otpRequired) : true,
+    category: resolvedCategory,
+    otpRequired:
+      r.otpRequired !== undefined
+        ? Boolean(r.otpRequired)
+        : categoryView?.otpRequired !== undefined
+          ? Boolean(categoryView.otpRequired)
+          : true,
     customChecklistConfig: Array.isArray(r.customChecklistConfig)
       ? (r.customChecklistConfig as Trip['customChecklistConfig'])
       : undefined,

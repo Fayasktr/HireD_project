@@ -268,6 +268,24 @@ export interface LiveTripDto {
   startSelfieVerified: boolean;
   closeSelfieVerified: boolean;
   dropOtp: string | null;
+  yardReceiverOtp?: string | null;
+  b2cLinkOtp?: string | null;
+  entityType?: 'B2B' | 'B2C';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
+  b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
+  otpRequired?: boolean;
+  customChecklistConfig?: unknown;
+  b2cDetail?: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string | null;
+    extraContactPhone: string | null;
+    trackingToken: string;
+    customerRating: number | null;
+    customerFeedback: string | null;
+    isOnTime: boolean | null;
+    invoicedAt: string | null;
+  } | null;
   notes: string | null;
   pickupRegionId?: string | null;
   isEditable?: boolean;

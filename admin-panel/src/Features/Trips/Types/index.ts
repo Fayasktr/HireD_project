@@ -59,6 +59,8 @@ export interface Trip {
   companyShareAmount?: number
   status: 'UNASSIGNED' | 'ASSIGNED' | 'STARTED' | 'COMPLETED' | 'CANCELLED' | 'CLOSED' | 'FAILED' | 'INTERRUPTED'
   otpCode: string
+  yardReceiverOtp?: string | null
+  b2cLinkOtp?: string | null
   driverId?: string | null
   driverName?: string | null
   driverPhone?: string | null
@@ -120,6 +122,7 @@ export interface Trip {
       yardAddress?: string
       yardReceiverName?: string | null
       yardReceiverPhone?: string | null
+      yardReceiverOtp?: string | null
     }
     vehicleChangeDetails?: {
       handoverChecklist?: { keyHandoverConfirmed?: boolean; notes?: string | null } | null
@@ -129,6 +132,15 @@ export interface Trip {
       customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null
       customChecklistItems?: TripChecklistEvidenceItem[] | null
       otpRequired?: boolean
+    }
+    b2cDetails?: {
+      b2cType?: B2CTripType
+      customerName?: string | null
+      customerPhone?: string | null
+      customerEmail?: string | null
+      extraContactPhone?: string | null
+      trackingToken?: string | null
+      b2cLinkOtp?: string | null
     }
   } | null
   createdAt: string

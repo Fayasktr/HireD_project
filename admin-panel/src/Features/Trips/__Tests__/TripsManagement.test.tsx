@@ -108,7 +108,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
   })
 
-  it('redirects to dedicated TripDetailPage and inspects route, driver assignment, and commercials (OTP hidden from Admin)', async () => {
+  it('redirects to dedicated TripDetailPage and inspects route, driver assignment, commercials, and closure OTP for authorized Admin', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
 
@@ -119,10 +119,10 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const detailsBtn = within(card).getByRole('button', { name: /View details for trip/i })
     await user.click(detailsBtn)
 
-    // Dedicated TripDetailPage opens: OTP must NOT be visible to Admin
+    // Dedicated TripDetailPage opens with closure OTP visible to Admin
     expect(await screen.findByText('Route & Schedule')).toBeInTheDocument()
-    expect(screen.queryByText('Customer Delivery OTP')).not.toBeInTheDocument()
-    expect(screen.queryByText('492817')).not.toBeInTheDocument()
+    expect(screen.getByText('Delivery Closure OTP')).toBeInTheDocument()
+    expect(screen.getByText('492817')).toBeInTheDocument()
     expect(screen.getAllByText('Willingdon Island Wharf 4, Kochi Port, Kochi').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Sunil Kulkarni/i).length).toBeGreaterThan(0)
 

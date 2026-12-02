@@ -1,11 +1,12 @@
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/presentation/widgets/trip_card.dart';
-import 'package:driver_app/features/online_status/domain/entities/driver_online_status.dart';
-import 'package:driver_app/features/online_status/domain/repositories/online_status_repository.dart';
-import 'package:driver_app/features/online_status/domain/usecases/get_online_status_usecase.dart';
-import 'package:driver_app/features/online_status/domain/usecases/update_online_status_usecase.dart';
-import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
+import 'package:driver_app/features/notifications/domain/entities/driver_notification.dart';
+import 'package:driver_app/features/notifications/domain/repositories/notifications_repository.dart';
+import 'package:driver_app/features/notifications/domain/usecases/get_driver_notifications_usecase.dart';
+import 'package:driver_app/features/notifications/domain/usecases/mark_all_notifications_read_usecase.dart';
+import 'package:driver_app/features/notifications/domain/usecases/mark_notification_read_usecase.dart';
+import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
@@ -37,16 +38,36 @@ class _FakeMeRepository implements DriverMeRepository {
       const Left(ServerFailure());
 }
 
-class _FakeOnlineRepository implements OnlineStatusRepository {
+class _FakeNotificationsRepository implements NotificationsRepository {
   @override
-  Future<Either<Failure, DriverOnlineStatus>> getOnlineStatus() async =>
-      const Right(DriverOnlineStatus(isOnline: true));
+  Future<Either<Failure, DriverNotificationPage>> getNotifications({
+    int page = 1,
+    int limit = 20,
+  }) async =>
+      const Right(
+        DriverNotificationPage(
+          notifications: [],
+          totalCount: 0,
+          unreadCount: 0,
+          hasMore: false,
+        ),
+      );
 
   @override
-  Future<Either<Failure, DriverOnlineStatus>> updateOnlineStatus({
-    required bool isOnline,
-  }) async =>
-      Right(DriverOnlineStatus(isOnline: isOnline));
+  Future<Either<Failure, Unit>> markAsRead(String notificationId) async =>
+      const Right(unit);
+
+  @override
+  Future<Either<Failure, int>> markAllAsRead() async => const Right(0);
+}
+
+NotificationsController _notifications() {
+  final repo = _FakeNotificationsRepository();
+  return NotificationsController(
+    getNotifications: GetDriverNotificationsUseCase(repo),
+    markRead: MarkNotificationReadUseCase(repo),
+    markAllRead: MarkAllNotificationsReadUseCase(repo),
+  );
 }
 
 TripActionsController _createActions(FakeTripRepository repo) {
@@ -247,11 +268,6 @@ void main() {
         const TripExpenseDraft(hadNoExpenses: true),
       );
       final list = TripListController(GetDriverTripsUseCase(repo));
-      final onlineRepo = _FakeOnlineRepository();
-      final onlineController = OnlineStatusController(
-        GetOnlineStatusUseCase(onlineRepo),
-        UpdateOnlineStatusUseCase(onlineRepo),
-      );
 
       await tester.pumpWidget(
         BlocProvider<AuthUserBloc>(
@@ -261,7 +277,7 @@ void main() {
             home: TripsScreen(
               listController: list,
               actionsController: actions,
-              onlineStatusController: onlineController,
+              notificationsController: _notifications(),
             ),
           ),
         ),

@@ -20,6 +20,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
     this.accessToken,
     this.onboardingCompleted = false,
     this.bankDetailsSaved = false,
+    this.bankDetailsSkipped = false,
   });
 
   bool loggedIn;
@@ -27,6 +28,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
   String? accessToken;
   bool onboardingCompleted;
   bool bankDetailsSaved;
+  bool bankDetailsSkipped;
   bool profilePictureUploaded = true;
   bool vehicleSaved = false;
   bool locationSaved = false;
@@ -82,6 +84,13 @@ class _FakeLocal implements OnboardingLocalDataSource {
       bankDetailsSaved = value;
 
   @override
+  Future<bool> isBankDetailsSkipped() async => bankDetailsSkipped;
+
+  @override
+  Future<void> setBankDetailsSkipped({required bool value}) async =>
+      bankDetailsSkipped = value;
+
+  @override
   Future<bool> isProfilePictureUploaded() async => profilePictureUploaded;
 
   @override
@@ -133,6 +142,7 @@ class _FakeLocal implements OnboardingLocalDataSource {
   @override
   Future<void> clearOnboardingProgressFlags() async {
     bankDetailsSaved = false;
+    bankDetailsSkipped = false;
     profilePictureUploaded = false;
     vehicleSaved = false;
     locationSaved = false;
@@ -234,6 +244,29 @@ void main() {
     )();
 
     expect(destination, isA<GoToBankDetails>());
+  });
+
+  test('remote pending review with bank skipped routes to home', () async {
+    final local = _FakeLocal(
+      onboardingToken: 'onboard',
+      bankDetailsSaved: false,
+      bankDetailsSkipped: true,
+    );
+
+    final destination = await _useCase(
+      local: local,
+      statusResult: Right(
+        OnboardingStatus(
+          driverId: 'd1',
+          summaryStatus: OnboardingSummaryStatus.pending,
+          status: OnboardingDriverStatus.pendingReview,
+          nextStep: 'UNDER_REVIEW',
+          documents: const [],
+        ),
+      ),
+    )();
+
+    expect(destination, isA<GoToHome>());
   });
 
   test('remote approved clears onboarding token and routes to home', () async {

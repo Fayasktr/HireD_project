@@ -10,7 +10,10 @@ import 'package:driver_app/features/onboardings/domain/usecases/pick_document_im
 import 'package:driver_app/features/onboardings/domain/usecases/submit_onboarding_documents_usecase.dart';
 import 'package:flutter/foundation.dart';
 
-/// Holds picked images, consent, and Accept & Submit upload progress.
+/// Holds picked images, consent, and per-document upload progress.
+///
+/// Each document is uploaded from its own screen; consent is collected
+/// before the first upload screen.
 class DocumentOnboardingController extends ChangeNotifier {
   DocumentOnboardingController({
     required this._pickDocumentImage,
@@ -50,9 +53,14 @@ class DocumentOnboardingController extends ChangeNotifier {
   /// Whether every document has a local image for each required side.
   bool get allDocumentsComplete => DocumentType.values.every(isComplete);
 
-  /// Accept is enabled when images + consent are ready and nothing is uploading.
+  /// Whether every document is already persisted on the server.
+  bool get allDocumentsUploaded => DocumentType.values
+      .every((type) => _phases[type] == DocumentUploadPhase.uploaded);
+
+  /// Final submit is enabled once consent was given (pre-upload screen),
+  /// every document is uploaded, and nothing is in flight.
   bool get canSubmit =>
-      consentAccepted && allDocumentsComplete && !_isSubmitting;
+      consentAccepted && allDocumentsUploaded && !_isSubmitting;
 
   DocumentUploadPhase phaseFor(DocumentType type) =>
       _phases[type] ?? DocumentUploadPhase.idle;
@@ -106,7 +114,10 @@ class DocumentOnboardingController extends ChangeNotifier {
       (image) {
         if (image != null) {
           _images[slot] = image;
-          if (_phases[slot.type] == DocumentUploadPhase.failed) {
+          // Re-picking a side of an uploaded document means it must be
+          // uploaded again on Continue.
+          if (_phases[slot.type] == DocumentUploadPhase.failed ||
+              _phases[slot.type] == DocumentUploadPhase.uploaded) {
             _phases[slot.type] = DocumentUploadPhase.idle;
           }
         }
@@ -119,7 +130,12 @@ class DocumentOnboardingController extends ChangeNotifier {
 
   void removeImage(DocumentSlot slot) {
     if (_isSubmitting) return;
-    if (_images.remove(slot) != null) notifyListeners();
+    if (_images.remove(slot) != null) {
+      if (_phases[slot.type] == DocumentUploadPhase.uploaded) {
+        _phases[slot.type] = DocumentUploadPhase.idle;
+      }
+      notifyListeners();
+    }
   }
 
   void setConsentAccepted(bool value) {
@@ -165,46 +181,30 @@ class DocumentOnboardingController extends ChangeNotifier {
     return failure;
   }
 
-  /// Compresses and uploads outstanding documents, then submits for review.
-  Future<Failure?> submitDocuments() async {
-    if (!canSubmit) return null;
+  /// Uploads the picked sides of [type] now (document screen Continue).
+  ///
+  /// Already-uploaded documents are a no-op so resume never re-uploads.
+  Future<Failure?> uploadCurrentDocument(DocumentType type) {
+    if (_phases[type] == DocumentUploadPhase.uploaded) {
+      return Future.value(null);
+    }
+    return uploadSingleDocument(type: type, sides: type.sides);
+  }
+
+  /// Submits onboarding for review. Every document must already be uploaded.
+  Future<Failure?> submitForReview() async {
+    if (!allDocumentsUploaded) {
+      return const ValidationFailure(
+        'Please upload every document before submitting.',
+      );
+    }
+    if (_isSubmitting) return null;
 
     _isSubmitting = true;
     notifyListeners();
 
-    final documents = <DocumentType, List<DocumentSideUpload>>{};
-    for (final type in DocumentType.values) {
-      if (_phases[type] == DocumentUploadPhase.uploaded) continue;
-      documents[type] = [
-        for (final side in type.sides)
-          DocumentSideUpload(
-            side: type.sides.length > 1 ? side : null,
-            filePath: _images[DocumentSlot(type, side)]!.path,
-            originalFileName: _images[DocumentSlot(type, side)]!.name,
-          ),
-      ];
-    }
-
-    final outcome = await _submitOnboardingDocuments(
-      documents: documents,
-      onDocumentStarted: (type) {
-        _phases[type] = DocumentUploadPhase.uploading;
-        notifyListeners();
-      },
-      onDocumentSucceeded: (type) {
-        _phases[type] = DocumentUploadPhase.uploaded;
-        notifyListeners();
-      },
-    );
-
+    final outcome = await _submitOnboardingDocuments();
     final failure = outcome.fold<Failure?>((error) => error, (_) => null);
-    if (failure != null) {
-      for (final type in DocumentType.values) {
-        if (_phases[type] == DocumentUploadPhase.uploading) {
-          _phases[type] = DocumentUploadPhase.failed;
-        }
-      }
-    }
 
     _isSubmitting = false;
     notifyListeners();

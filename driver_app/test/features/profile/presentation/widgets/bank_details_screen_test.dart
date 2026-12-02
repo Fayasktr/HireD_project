@@ -182,14 +182,15 @@ void main() {
       expect(find.text(ProfileStrings.bankViewPassbookCta), findsNothing);
     });
 
-    testWidgets('should show bank-not-found copy on 404', (tester) async {
+    testWidgets('should open the add-bank form on 404', (tester) async {
       repository.bankResult = const Left(NotFoundFailure());
 
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(ProfileStrings.bankNotFoundTitle), findsOneWidget);
       expect(find.text(ProfileStrings.bankNotFoundBody), findsOneWidget);
+      expect(find.text(ProfileStrings.labelAccountHolder), findsOneWidget);
+      expect(find.text(ProfileStrings.bankSaveAccountLabel), findsOneWidget);
     });
   });
 }

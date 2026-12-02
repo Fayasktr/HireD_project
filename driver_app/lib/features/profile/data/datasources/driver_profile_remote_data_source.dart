@@ -67,6 +67,20 @@ abstract class DriverProfileRemoteDataSource {
     String? ifscCode,
   });
 
+  /// `POST /driver/me/bank/passbook/upload-url`
+  Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
+    required String accessToken,
+    required String contentType,
+  });
+
+  /// `POST /driver/me/bank/passbook/complete`
+  Future<void> completeBankPassbookUpload({
+    required String accessToken,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+  });
+
   Future<List<DriverDocumentModel>> getDocuments({
     required String accessToken,
   });
@@ -308,6 +322,45 @@ class DriverProfileRemoteDataSourceImpl
           'Could not update your bank details. Please check and try again.',
     );
     return DriverBankDetailsModel.fromJson(decoded);
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
+    required String accessToken,
+    required String contentType,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverBankPassbookUploadUrl,
+      accessToken: accessToken,
+      body: {'contentType': contentType},
+      fallbackMessage: 'Failed to create passbook upload URL',
+    );
+    final model = UploadUrlResultModel.fromJson(decoded);
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  @override
+  Future<void> completeBankPassbookUpload({
+    required String accessToken,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverBankPassbookComplete,
+      accessToken: accessToken,
+      body: {
+        'objectKey': objectKey,
+        'originalFileName': originalFileName,
+        'contentType': contentType,
+      },
+      fallbackMessage: 'Failed to confirm passbook upload',
+    );
   }
 
   @override

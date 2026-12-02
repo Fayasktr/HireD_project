@@ -122,6 +122,15 @@ class _FakeLocal implements OnboardingLocalDataSource {
   Future<void> setBankDetailsSaved({required bool value}) async =>
       bankSaved = value;
 
+  bool bankSkipped = false;
+
+  @override
+  Future<bool> isBankDetailsSkipped() async => bankSkipped;
+
+  @override
+  Future<void> setBankDetailsSkipped({required bool value}) async =>
+      bankSkipped = value;
+
   @override
   Future<void> clearOnboardingProgressFlags() async {
     vehicleSaved = false;

@@ -9,6 +9,7 @@ import 'package:driver_app/features/profile/domain/entities/bank_rejected_field.
 import 'package:driver_app/features/profile/domain/entities/driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_passbook.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:flutter/foundation.dart';
@@ -18,12 +19,14 @@ class BankDetailsController extends ChangeNotifier {
   BankDetailsController(
     this._getBankDetails,
     this._updateBankDetails,
-    this._pickDocumentImage,
-  );
+    this._pickDocumentImage, {
+    UploadDriverPassbook? uploadPassbook,
+  }) : _uploadPassbook = uploadPassbook; // ignore: prefer_initializing_formals - private field, public named param
 
   final GetDriverBankDetails _getBankDetails;
   final UpdateDriverBankDetails _updateBankDetails;
   final PickDocumentImageUseCase _pickDocumentImage;
+  final UploadDriverPassbook? _uploadPassbook;
 
   ProfileLoadPhase _phase = ProfileLoadPhase.initial;
   DriverBankDetails? _details;
@@ -61,6 +64,9 @@ class BankDetailsController extends ChangeNotifier {
 
   bool get isEditing => _isEditing;
 
+  /// True when no bank account exists yet and the add form is open.
+  bool get isAdding => _isEditing && _details == null;
+
   /// Only offer update CTA when bank details or passbook document is rejected.
   bool get showUpdateCta {
     final details = _details;
@@ -75,7 +81,7 @@ class BankDetailsController extends ChangeNotifier {
   bool isFieldEditable(BankRejectedField field) {
     if (!_isEditing) return false;
     final details = _details;
-    if (details == null) return false;
+    if (details == null) return true; // add mode: every field is new
     if (details.rejectedFields.isEmpty) return true;
     return details.isFieldRejected(field);
   }
@@ -83,7 +89,14 @@ class BankDetailsController extends ChangeNotifier {
   bool get canSaveAccount {
     if (_isSaving || !_isEditing) return false;
     final details = _details;
-    if (details == null) return false;
+    if (details == null) {
+      // Add mode requires every field plus a passbook photo.
+      return _holderName.trim().isNotEmpty &&
+          _accountNumber.trim().length >= 9 &&
+          accountsMatch &&
+          _isValidIfsc(_ifsc) &&
+          _pendingPassbook != null;
+    }
 
     final holderEditable =
         isFieldEditable(BankRejectedField.accountHolderName);
@@ -171,6 +184,14 @@ class BankDetailsController extends ChangeNotifier {
 
       result.fold(
         (failure) {
+          // No bank account saved yet — open the add form instead of a dead end.
+          if (failure is NotFoundFailure) {
+            _details = null;
+            _isEditing = true;
+            _phase = ProfileLoadPhase.loaded;
+            _errorMessage = null;
+            return;
+          }
           _phase = _mapFailure(failure);
           _errorMessage = failure.message;
           _details = null;
@@ -202,6 +223,8 @@ class BankDetailsController extends ChangeNotifier {
       }
       return const ValidationFailure(ProfileStrings.bankRequiredBeforeSave);
     }
+
+    if (isAdding) return _saveNewAccount();
 
     final holderEditable =
         isFieldEditable(BankRejectedField.accountHolderName);
@@ -238,6 +261,47 @@ class BankDetailsController extends ChangeNotifier {
         _pendingPassbook = null;
       },
     );
+
+    _isSaving = false;
+    notifyListeners();
+    return failure;
+  }
+
+  /// Add mode: upload passbook first, then create the account.
+  Future<Failure?> _saveNewAccount() async {
+    final uploadPassbook = _uploadPassbook;
+    final pending = _pendingPassbook;
+    if (uploadPassbook == null || pending == null) {
+      return const ValidationFailure(ProfileStrings.bankPassbookUpdateSoon);
+    }
+
+    _isSaving = true;
+    notifyListeners();
+
+    Failure? failure;
+    final uploadResult = await uploadPassbook(pending);
+    uploadResult.fold((error) => failure = error, (_) {});
+
+    if (failure == null) {
+      final result = await _updateBankDetails(
+        BankAccountUpdate(
+          accountHolderName: _holderName.trim(),
+          accountNumber: _accountNumber.trim(),
+          ifscCode: _ifsc.trim().toUpperCase(),
+        ),
+      );
+      result.fold(
+        (error) => failure = error,
+        (details) {
+          _details = details;
+          _seedForm(details);
+          _accountNumber = '';
+          _confirmAccountNumber = '';
+          _isEditing = false;
+          _pendingPassbook = null;
+        },
+      );
+    }
 
     _isSaving = false;
     notifyListeners();

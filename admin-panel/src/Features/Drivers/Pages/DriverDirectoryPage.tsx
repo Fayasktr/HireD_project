@@ -1,8 +1,10 @@
-import React, { useState, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import React, { useState, useMemo, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
 import { Search, Calendar, X, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
 import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
@@ -17,24 +19,56 @@ import type { DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const { isSuperAdmin } = usePermission()
-  const [search, setSearch] = useState<string>('')
+  const location = useLocation()
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const { role, isSuperAdmin } = usePermission()
+  const isHR = !isSuperAdmin && role === 'HR'
+  const showAvailabilityTab = !isHR
+
+  const [search, setSearch] = useState<string>(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const currentTab = searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
+  const currentTab = !isHR && searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
+
+  useEffect(() => {
+    const currentQ = searchParams.get('q') ?? ''
+    if (debouncedSearch === currentQ) return
+    updateParams((next) => {
+      if (debouncedSearch) next.set('q', debouncedSearch)
+      else next.delete('q')
+    })
+  }, [debouncedSearch, searchParams, updateParams])
   const setMainTab = (tab: 'FLEET' | 'AVAILABILITY') => {
-    const next = new URLSearchParams(searchParams)
-    if (tab === 'AVAILABILITY') next.set('tab', 'availability')
-    else next.delete('tab')
-    setSearchParams(next)
+    updateParams((next) => {
+      if (tab === 'AVAILABILITY') next.set('tab', 'availability')
+      else next.delete('tab')
+    })
   }
-  const [statusFilter, setStatusFilter] = useState<string>('ALL')
-  const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
-  const [availabilityDate, setAvailabilityDate] = useState<string>('')
+
+  const statusFilter = searchParams.get('status') || 'ALL'
+  const vehicleFilter = searchParams.get('vehicleType') || 'ALL'
+  const availabilityDate = searchParams.get('date') || ''
+  const setStatusFilter = (val: string) => {
+    updateParams((next) => {
+      if (!val || val === 'ALL') next.delete('status')
+      else next.set('status', val)
+    })
+  }
+  const setVehicleFilter = (val: string) => {
+    updateParams((next) => {
+      if (!val || val === 'ALL') next.delete('vehicleType')
+      else next.set('vehicleType', val)
+    })
+  }
+  const setAvailabilityDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('date', val)
+      else next.delete('date')
+    })
+  }
   const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
 
-  const { data, isLoading } = useDrivers({
+  const { data, isLoading, isError, refetch } = useDrivers({
     search: debouncedSearch || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
@@ -255,16 +289,28 @@ export const DriverDirectoryPage: React.FC = () => {
         )}
 
           {/* Fleet Cards Table */}
-          <DriversTable
-            drivers={drivers}
-            isLoading={isLoading}
-            selectedDate={availabilityDate}
-            onClearDate={() => setAvailabilityDate('')}
-          />
+          {isError ? (
+            <QueryErrorState
+              title="Failed to load drivers"
+              message="Could not fetch the driver fleet directory. Please try again."
+              onRetry={() => void refetch()}
+            />
+          ) : (
+            <DriversTable
+              drivers={drivers}
+              isLoading={isLoading}
+              selectedDate={availabilityDate}
+              onClearDate={() => setAvailabilityDate('')}
+            />
+          )}
         </div>
       ) : (
         <DailyAvailabilityTable
-          onSelectDriverId={(driverId) => navigate(`${DRIVERS}/${driverId}`)}
+          onSelectDriverId={(driverId) =>
+            navigate(`${DRIVERS}/${driverId}`, {
+              state: { from: `${location.pathname}${location.search}` },
+            })
+          }
         />
       )}
 

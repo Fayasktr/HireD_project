@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
 import { Download, Search, ChevronLeft, ChevronRight, History } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
@@ -46,14 +47,61 @@ const EVENT_TYPE_OPTIONS: { value: '' | TripActivityEventType; label: string }[]
 ]
 
 export const TripLogsPage: React.FC = () => {
-  const [search, setSearch] = useState('')
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [category, setCategory] = useState<CategoryTab>('ALL')
-  const [eventType, setEventType] = useState<'' | TripActivityEventType>('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-  const [page, setPage] = useState(1)
+  const category = (searchParams.get('category') as CategoryTab) || 'ALL'
+  const eventType = (searchParams.get('event') as '' | TripActivityEventType) || ''
+  const fromDate = searchParams.get('from') || ''
+  const toDate = searchParams.get('to') || ''
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const [isExporting, setIsExporting] = useState(false)
+
+  useEffect(() => {
+    const currentQ = searchParams.get('q') ?? ''
+    if (debouncedSearch === currentQ) return
+    updateParams((next) => {
+      if (debouncedSearch) next.set('q', debouncedSearch)
+      else next.delete('q')
+      next.delete('page')
+    })
+  }, [debouncedSearch, searchParams, updateParams])
+
+  const setCategory = (val: CategoryTab) => {
+    updateParams((next) => {
+      if (val === 'ALL') next.delete('category')
+      else next.set('category', val)
+      next.delete('page')
+    })
+  }
+  const setEventType = (val: '' | TripActivityEventType) => {
+    updateParams((next) => {
+      if (!val) next.delete('event')
+      else next.set('event', val)
+      next.delete('page')
+    })
+  }
+  const setFromDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('from', val)
+      else next.delete('from')
+      next.delete('page')
+    })
+  }
+  const setToDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('to', val)
+      else next.delete('to')
+      next.delete('page')
+    })
+  }
+  const setPage = (nextPage: number | ((p: number) => number)) => {
+    const resolved = typeof nextPage === 'function' ? nextPage(page) : nextPage
+    updateParams((next) => {
+      if (resolved <= 1) next.delete('page')
+      else next.set('page', String(resolved))
+    })
+  }
 
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
   const [assigningTrip, setAssigningTrip] = useState<Trip | null>(null)

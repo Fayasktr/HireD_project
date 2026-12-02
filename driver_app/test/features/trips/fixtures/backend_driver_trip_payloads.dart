@@ -52,6 +52,7 @@ Map<String, dynamic> backendDriverTripBase({
   String? parentTripId,
   int? legIndex,
   List<Map<String, dynamic>>? legs,
+  Map<String, dynamic>? closureProgress,
 }) {
   return {
     'id': id,
@@ -96,6 +97,7 @@ Map<String, dynamic> backendDriverTripBase({
     'parentTripId': parentTripId,
     'legIndex': legIndex,
     'legs': ?legs,
+    'closureProgress': ?closureProgress,
   };
 }
 
@@ -429,3 +431,32 @@ Map<String, dynamic> backendDriverTripsListPayload(
   List<Map<String, dynamic>> trips,
 ) =>
     {'trips': trips};
+
+Map<String, dynamic> ongoingResumableClosurePayload({
+  int savedExpenseCount = 0,
+  bool zeroExpensesConfirmed = false,
+  bool closureEvidenceSubmitted = false,
+  bool otpRequired = true,
+  String emailRequestStatus = 'NOT_REQUESTED',
+  String nextStep = 'EXPENSES',
+  bool hasCloseSelfie = false,
+  String category = 'DELIVERY',
+}) =>
+    backendDriverTripBase(
+      id: 'trip-resume-1',
+      code: 'HD-RES-6001',
+      category: category,
+      status: 'ongoing',
+      otpRequired: otpRequired,
+      hasCloseSelfie: hasCloseSelfie,
+      startedAt: '2026-11-24T04:45:00.000Z',
+      startOdometerReading: 12000,
+      closureProgress: {
+        'savedExpenseCount': savedExpenseCount,
+        'zeroExpensesConfirmed': zeroExpensesConfirmed,
+        'closureEvidenceSubmitted': closureEvidenceSubmitted,
+        'otpRequired': otpRequired,
+        'emailRequestStatus': emailRequestStatus,
+        'nextStep': nextStep,
+      },
+    );

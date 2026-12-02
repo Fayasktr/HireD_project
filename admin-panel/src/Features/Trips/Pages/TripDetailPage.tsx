@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Calendar,
@@ -64,6 +64,7 @@ function formatDriverTypeLabel(driverType: string | null | undefined): string {
 export const TripDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const currentAdmin = useAuthStore((s) => s.admin)
 
   const [activeTab, setActiveTab] = useState<'details' | 'logs'>('details')
@@ -77,6 +78,7 @@ export const TripDetailPage: React.FC = () => {
   const canEditAmount = canEditTripAmountRole(currentAdmin)
   const { can } = usePermission()
   const backRoute = can('trips:view') ? '/trips' : '/invoices'
+  const backTarget = (location.state as { from?: string } | null)?.from || backRoute
   const backLabel = can('trips:view') ? 'Back to Trips' : 'Back to Invoices'
 
   if (isLoading) {
@@ -95,7 +97,7 @@ export const TripDetailPage: React.FC = () => {
   if (isError || !trip) {
     return (
       <div className="p-6 bg-surface border border-border rounded-2xl space-y-4">
-        <Button type="button" variant="outline" size="sm" onClick={() => navigate(backRoute)}>
+        <Button type="button" variant="outline" size="sm" onClick={() => navigate(backTarget)}>
           <ArrowLeft className="w-4 h-4 mr-1.5" />
           {backLabel}
         </Button>
@@ -128,7 +130,7 @@ export const TripDetailPage: React.FC = () => {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => navigate(backRoute)}
+              onClick={() => navigate(backTarget)}
               className="text-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />

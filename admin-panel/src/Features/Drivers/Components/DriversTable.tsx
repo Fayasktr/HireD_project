@@ -1,5 +1,5 @@
 import React from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { DRIVERS } from '@/Lib/Constants'
 import { Users, MapPin, ShieldAlert, CheckCircle2, Calendar, Car, MoreHorizontal, Mail, Phone } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
@@ -21,6 +21,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
   selectedDate,
   onClearDate,
 }) => {
+  const location = useLocation()
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
   const availableRegions = regionsData?.items || []
 
@@ -78,6 +79,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
           <Link
             key={driver.id}
             to={`${DRIVERS}/${driver.id}`}
+            state={{ from: `${location.pathname}${location.search}` }}
             aria-label={`${driver.fullName || 'Driver'} (${driver.driverCode})`}
             aria-description={remainingRegionNames ? `More operating regions: ${remainingRegionNames}` : undefined}
             data-testid={`driver-card-${driver.id}`}

@@ -10,25 +10,25 @@ export function StatementMetricsCards({ summary, isLoading }: StatementMetricsCa
   const cards = [
     {
       label: 'TOTAL STATEMENTS',
-      value: summary ? (summary.totalStatements ?? 24) : 24,
+      value: summary?.totalStatements ?? 0,
       icon: FileText,
       iconBg: 'bg-purple-100 text-[#7E22CE]',
     },
     {
       label: 'VERIFIED & BILLED',
-      value: summary ? `₹${summary.totalBilledAmount.toLocaleString('en-IN')}` : '₹4,85,200',
+      value: `₹${(summary?.totalBilledAmount ?? 0).toLocaleString('en-IN')}`,
       icon: CheckCircle2,
       iconBg: 'bg-sky-100 text-sky-600',
     },
     {
       label: 'PENDING 2ND VERIFICATION',
-      value: summary ? (summary.pendingVerificationCount ?? 6) : 6,
+      value: summary?.pendingVerificationCount ?? 0,
       icon: Clock,
       iconBg: 'bg-amber-100 text-amber-600',
     },
     {
       label: 'REJECTED',
-      value: summary ? (summary.rejectedCount ?? 2) : 2,
+      value: summary?.rejectedCount ?? 0,
       icon: XCircle,
       iconBg: 'bg-rose-100 text-rose-600',
     },

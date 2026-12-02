@@ -1,3 +1,4 @@
+import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
@@ -59,6 +60,7 @@ class Trip {
     this.legIndex,
     this.legs = const [],
     this.startLockedFromApi,
+    this.closureProgress,
   });
 
   /// Fallback unlock window before [scheduledAt] when API omits [startLockedFromApi].
@@ -129,6 +131,9 @@ class Trip {
 
   /// Server [startLocked] when present. Prefer this over local schedule math.
   final bool? startLockedFromApi;
+
+  /// Persisted closure progress for resuming an ongoing trip after restart.
+  final ClosureProgress? closureProgress;
 
   /// Short pickup label for compact cards.
   String get cardPickupLabel {
@@ -228,6 +233,8 @@ class Trip {
     List<TripLeg>? legs,
     bool? startLockedFromApi,
     bool clearStartLockedFromApi = false,
+    ClosureProgress? closureProgress,
+    bool clearClosureProgress = false,
   }) {
     return Trip(
       id: id,
@@ -280,6 +287,9 @@ class Trip {
       startLockedFromApi: clearStartLockedFromApi
           ? null
           : (startLockedFromApi ?? this.startLockedFromApi),
+      closureProgress: clearClosureProgress
+          ? null
+          : (closureProgress ?? this.closureProgress),
     );
   }
 }

@@ -101,3 +101,4 @@ const parseEnv = () => {
 
 export type EnvConfig = z.infer<typeof envSchema>;
 export const env: EnvConfig = parseEnv();
+export const isBrevoEmailConfigured = Boolean(env.BREVO_API_KEY.trim()) && !env.BREVO_API_KEY.startsWith('mock_');

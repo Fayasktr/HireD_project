@@ -15,7 +15,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// Final onboarding step — passbook photo + payout bank account (DPDP).
 ///
-/// Static chrome (app bar / progress) is not rebuilt on controller ticks.
+/// Bank details are optional: the driver can skip and add them later
+/// from Profile. Static chrome is not rebuilt on controller ticks.
 class BankDetailsScreen extends StatefulWidget {
   const BankDetailsScreen({
     super.key,
@@ -23,6 +24,7 @@ class BankDetailsScreen extends StatefulWidget {
     this.currentStep = OnboardingSteps.bank,
     this.totalSteps = OnboardingSteps.total,
     this.onSaveSuccess,
+    this.onSkip,
   });
 
   /// Injectable for widget tests; production uses [OnboardingInjector].
@@ -33,6 +35,9 @@ class BankDetailsScreen extends StatefulWidget {
 
   /// When set (widget tests), called instead of navigating to [MainShellScreen].
   final VoidCallback? onSaveSuccess;
+
+  /// When set (widget tests), called instead of persisting skip + navigating.
+  final VoidCallback? onSkip;
 
   @override
   State<BankDetailsScreen> createState() => _BankDetailsScreenState();
@@ -112,6 +117,22 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       onSuccess();
       return;
     }
+    _goHome();
+  }
+
+  Future<void> _onSkip() async {
+    final onSkip = widget.onSkip;
+    if (onSkip != null) {
+      onSkip();
+      return;
+    }
+    await OnboardingInjector.createLocalDataSource()
+        .setBankDetailsSkipped(value: true);
+    if (!mounted) return;
+    _goHome();
+  }
+
+  void _goHome() {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute<void>(
@@ -155,6 +176,17 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                         ifscController: _ifscController,
                         onChanged: _syncFields,
                       ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        OnboardingStrings.bankSkipHint,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _controller.isSaving ? null : _onSkip,
+                      child: const Text(OnboardingStrings.bankSkipLabel),
                     ),
                     PrimaryBottomBar(
                       label: OnboardingStrings.bankContinueLabel,

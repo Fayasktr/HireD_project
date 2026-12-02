@@ -408,7 +408,7 @@ export function CompanyDetailPage() {
                 canRecordAdjustment={canRecordCreditAdjustment}
                 onOpenHistory={() => setIsCreditHistoryModalOpen(true)}
                 onOpenAdjustment={() => setIsCreditAdjustmentModalOpen(true)}
-                onOpenLimit={canEditCompany ? () => setIsCreditLimitModalOpen(true) : undefined}
+                onOpenLimit={canEditCompany || canRecordCreditAdjustment ? () => setIsCreditLimitModalOpen(true) : undefined}
               />
 
               <CompanyRateChartSection

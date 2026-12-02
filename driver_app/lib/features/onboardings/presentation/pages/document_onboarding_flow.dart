@@ -11,6 +11,10 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Owns the [DocumentOnboardingController] for the whole flow: later steps are
 /// pushed on top of this route, so the controller outlives all of them.
+///
+/// Entry shows the document info + consent screen first. When every
+/// document is already uploaded (crash after upload, before submit), it
+/// lands on the last document screen whose Continue submits for review.
 class DocumentOnboardingFlow extends StatefulWidget {
   const DocumentOnboardingFlow({
     super.key,
@@ -21,7 +25,8 @@ class DocumentOnboardingFlow extends StatefulWidget {
   /// First document screen to show (defaults to first incomplete / DL).
   final DocumentType? initialType;
 
-  /// When true, open consent after hydrating upload flags (all docs done).
+  /// Legacy splash flag — kept for compatibility; entry behaviour is now
+  /// derived from the hydrated upload phases.
   final bool openConsent;
 
   @override
@@ -32,14 +37,13 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
   late final DocumentOnboardingController _controller;
   bool _ready = false;
   late DocumentType _startType;
-  late bool _showConsent;
+  bool _allUploaded = false;
 
   @override
   void initState() {
     super.initState();
     _controller = OnboardingInjector.createController();
     _startType = widget.initialType ?? DocumentType.drivingLicence;
-    _showConsent = widget.openConsent;
     _prepare();
   }
 
@@ -60,7 +64,7 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
     if (!mounted) return;
     setState(() {
       _startType = start;
-      _showConsent = widget.openConsent || allUploaded;
+      _allUploaded = allUploaded;
       _ready = true;
     });
   }
@@ -80,13 +84,17 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
       );
     }
 
-    if (_showConsent) {
-      return ConsentScreen(controller: _controller);
+    if (_allUploaded) {
+      // Submit-retry state: Continue on this screen submits for review.
+      return DocumentUploadScreen(
+        type: DocumentType.values.last,
+        controller: _controller,
+      );
     }
 
-    return DocumentUploadScreen(
-      type: _startType,
+    return DocumentInfoConsentScreen(
       controller: _controller,
+      startType: _startType,
     );
   }
 }

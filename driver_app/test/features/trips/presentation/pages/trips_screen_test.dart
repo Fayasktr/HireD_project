@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/home/presentation/widgets/trip_card.dart';
-import 'package:driver_app/features/online_status/domain/entities/driver_online_status.dart';
-import 'package:driver_app/features/online_status/domain/repositories/online_status_repository.dart';
-import 'package:driver_app/features/online_status/domain/usecases/get_online_status_usecase.dart';
-import 'package:driver_app/features/online_status/domain/usecases/update_online_status_usecase.dart';
-import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
+import 'package:driver_app/features/notifications/domain/entities/driver_notification.dart';
+import 'package:driver_app/features/notifications/domain/repositories/notifications_repository.dart';
+import 'package:driver_app/features/notifications/domain/usecases/get_driver_notifications_usecase.dart';
+import 'package:driver_app/features/notifications/domain/usecases/mark_all_notifications_read_usecase.dart';
+import 'package:driver_app/features/notifications/domain/usecases/mark_notification_read_usecase.dart';
+import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
@@ -39,20 +40,40 @@ class _FakeMeRepository implements DriverMeRepository {
       const Left(ServerFailure());
 }
 
-class _FakeOnlineRepository implements OnlineStatusRepository {
-  _FakeOnlineRepository({required this.online});
+class _FakeNotificationsRepository implements NotificationsRepository {
+  _FakeNotificationsRepository({this.unreadCount = 0});
 
-  final bool online;
-
-  @override
-  Future<Either<Failure, DriverOnlineStatus>> getOnlineStatus() async =>
-      Right(DriverOnlineStatus(isOnline: online));
+  final int unreadCount;
 
   @override
-  Future<Either<Failure, DriverOnlineStatus>> updateOnlineStatus({
-    required bool isOnline,
+  Future<Either<Failure, DriverNotificationPage>> getNotifications({
+    int page = 1,
+    int limit = 20,
   }) async =>
-      Right(DriverOnlineStatus(isOnline: isOnline));
+      Right(
+        DriverNotificationPage(
+          notifications: const [],
+          totalCount: 0,
+          unreadCount: unreadCount,
+          hasMore: false,
+        ),
+      );
+
+  @override
+  Future<Either<Failure, Unit>> markAsRead(String notificationId) async =>
+      const Right(unit);
+
+  @override
+  Future<Either<Failure, int>> markAllAsRead() async => const Right(0);
+}
+
+NotificationsController _notifications({int unreadCount = 0}) {
+  final repo = _FakeNotificationsRepository(unreadCount: unreadCount);
+  return NotificationsController(
+    getNotifications: GetDriverNotificationsUseCase(repo),
+    markRead: MarkNotificationReadUseCase(repo),
+    markAllRead: MarkAllNotificationsReadUseCase(repo),
+  );
 }
 
 /// Trip repository whose first response can be held back by a completer.
@@ -91,18 +112,13 @@ Future<void> _settle(WidgetTester tester) async {
 Future<(_GatedTripRepository, TripListController)> _pumpScreen(
   WidgetTester tester, {
   required _GatedTripRepository repo,
-  bool online = true,
+  int unreadNotifications = 0,
 }) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 
   final list = TripListController(GetDriverTripsUseCase(repo));
-  final onlineRepo = _FakeOnlineRepository(online: online);
-  final onlineController = OnlineStatusController(
-    GetOnlineStatusUseCase(onlineRepo),
-    UpdateOnlineStatusUseCase(onlineRepo),
-  );
 
   await tester.pumpWidget(
     MaterialApp(
@@ -112,7 +128,8 @@ Future<(_GatedTripRepository, TripListController)> _pumpScreen(
         child: TripsScreen(
           listController: list,
           actionsController: _actions(repo),
-          onlineStatusController: onlineController,
+          notificationsController:
+              _notifications(unreadCount: unreadNotifications),
         ),
       ),
     ),
@@ -254,18 +271,37 @@ void main() {
       expect(find.byType(TripCard), findsOneWidget);
     });
 
-    testWidgets('should explain the offline duty status over the list',
+    testWidgets('should show the notification bell with the unread count',
         (tester) async {
       await _pumpScreen(
         tester,
-        repo: _GatedTripRepository(
-          tripsResult: Right([_trip('up', TripStatus.assigned)]),
-        ),
-        online: false,
+        repo: _GatedTripRepository(tripsResult: const Right([])),
+        unreadNotifications: 3,
       );
       await _settle(tester);
 
-      expect(find.text(TripsStrings.offlineOverlayTitle), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'Notifications, 3 unread')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should hide the bell badge when there are no unread',
+        (tester) async {
+      await _pumpScreen(
+        tester,
+        repo: _GatedTripRepository(tripsResult: const Right([])),
+      );
+      await _settle(tester);
+
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Notifications$')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'Notifications, 0 unread')),
+        findsNothing,
+      );
     });
   });
 }

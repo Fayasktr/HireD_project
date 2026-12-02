@@ -121,6 +121,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required BankDetailsController controller,
   VoidCallback? onSaveSuccess,
+  VoidCallback? onSkip,
 }) async {
   tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
   tester.view.devicePixelRatio = 3;
@@ -132,6 +133,7 @@ Future<void> _pump(
       home: BankDetailsScreen(
         controller: controller,
         onSaveSuccess: onSaveSuccess,
+        onSkip: onSkip,
       ),
     ),
   );
@@ -283,6 +285,27 @@ void main() {
 
     expect(completed, isTrue);
     expect(find.text(OnboardingStrings.bankSaveSuccessMessage), findsOneWidget);
+  });
+
+  testWidgets('Skip for now is always available and runs skip callback',
+      (tester) async {
+    final controller = _controllerWith();
+    addTearDown(controller.dispose);
+    var skipped = false;
+
+    await _pump(
+      tester,
+      controller: controller,
+      onSkip: () => skipped = true,
+    );
+
+    expect(find.text(OnboardingStrings.bankSkipLabel), findsOneWidget);
+    expect(find.text(OnboardingStrings.bankSkipHint), findsOneWidget);
+
+    await tester.tap(find.text(OnboardingStrings.bankSkipLabel));
+    await tester.pumpAndSettle();
+
+    expect(skipped, isTrue);
   });
 
   testWidgets('mismatched account numbers keep Continue disabled',

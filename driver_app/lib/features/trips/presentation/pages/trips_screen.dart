@@ -3,9 +3,16 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/core/widgets/app_refresh_view.dart';
 import 'package:driver_app/core/widgets/app_state_switcher.dart';
+import 'dart:async';
+
+import 'package:driver_app/core/navigation/open_profile_tab_notification.dart';
+import 'package:driver_app/core/navigation/open_shell_tab_notification.dart';
 import 'package:driver_app/features/home/presentation/widgets/trip_card.dart';
-import 'package:driver_app/features/online_status/di/online_status_injector.dart';
-import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
+import 'package:driver_app/features/notifications/di/notifications_injector.dart';
+import 'package:driver_app/features/notifications/domain/entities/driver_notification.dart';
+import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
+import 'package:driver_app/features/notifications/presentation/notifications_navigation.dart';
+import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_sheet.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
@@ -20,13 +27,12 @@ import 'package:driver_app/features/trips/presentation/widgets/trips_empty_state
 import 'package:driver_app/features/trips/presentation/widgets/trips_home_header.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_list/trips_error_view.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_list/trips_list_skeleton.dart';
-import 'package:driver_app/features/trips/presentation/widgets/trips_list/trips_offline_dimmed_content.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trips_list/trips_sectioned_list.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
-import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -40,12 +46,12 @@ class TripsScreen extends StatefulWidget {
     super.key,
     this.listController,
     this.actionsController,
-    this.onlineStatusController,
+    this.notificationsController,
   });
 
   final TripListController? listController;
   final TripActionsController? actionsController;
-  final OnlineStatusController? onlineStatusController;
+  final NotificationsController? notificationsController;
 
   @override
   State<TripsScreen> createState() => _TripsScreenState();
@@ -55,24 +61,24 @@ class _TripsScreenState extends State<TripsScreen> {
   TripFilter _filter = TripFilter.all;
   late final TripListController _list;
   late final TripActionsController _actions;
-  late final OnlineStatusController _onlineStatus;
+  late final NotificationsController _notifications;
   late final TripPushEventStore _pushEvents;
   late final TripCardFlows _flows;
   bool _bootstrapped = false;
   bool _ownsList = false;
-  bool _ownsOnlineStatus = false;
+  bool _ownsNotifications = false;
   int _lastPushRefreshRevision = 0;
 
   @override
   void initState() {
     super.initState();
     _ownsList = widget.listController == null;
-    _ownsOnlineStatus = widget.onlineStatusController == null;
+    _ownsNotifications = widget.notificationsController == null;
     _list = widget.listController ?? TripsInjector.tripListController();
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
-    _onlineStatus =
-        widget.onlineStatusController ?? OnlineStatusInjector.controller();
+    _notifications = widget.notificationsController ??
+        NotificationsInjector.createController();
     _pushEvents = TripsInjector.tripPushEventStore();
     _lastPushRefreshRevision = _pushEvents.listRefreshRevision;
     _flows = TripCardFlows(
@@ -82,22 +88,20 @@ class _TripsScreenState extends State<TripsScreen> {
       onReload: _loadTrips,
     );
     _list.addListener(_onListChanged);
-    _onlineStatus.addListener(_onOnlineStatusChanged);
     _pushEvents.addListener(_onPushEventsChanged);
     _loadTrips();
-    _onlineStatus.load();
+    _notifications.refresh();
   }
 
   @override
   void dispose() {
     _list.removeListener(_onListChanged);
-    _onlineStatus.removeListener(_onOnlineStatusChanged);
     _pushEvents.removeListener(_onPushEventsChanged);
     if (_ownsList) {
       _list.dispose();
     }
-    if (_ownsOnlineStatus) {
-      _onlineStatus.dispose();
+    if (_ownsNotifications) {
+      _notifications.dispose();
     }
     super.dispose();
   }
@@ -118,6 +122,7 @@ class _TripsScreenState extends State<TripsScreen> {
       );
     }
     _loadTrips();
+    _notifications.refreshForPush();
   }
 
   void _rebuild() {
@@ -129,19 +134,6 @@ class _TripsScreenState extends State<TripsScreen> {
     // List area rebuilds via ListenableBuilder.
     if (!mounted) return;
     setState(() {});
-  }
-
-  void _onOnlineStatusChanged() {
-    if (!mounted) return;
-    setState(() {});
-    final message = _onlineStatus.errorMessage;
-    if (message != null && message.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        AppSnackBar.error(context, message);
-        _onlineStatus.clearError();
-      });
-    }
   }
 
   Future<void> _loadTrips() async {
@@ -162,7 +154,6 @@ class _TripsScreenState extends State<TripsScreen> {
     await Future.wait([
       _list.load(),
       authSettled,
-      _onlineStatus.load(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -170,8 +161,40 @@ class _TripsScreenState extends State<TripsScreen> {
     });
   }
 
-  Future<void> _onOnlineChanged(bool value) async {
-    await _onlineStatus.setOnline(value);
+  // open notifications popover
+  Future<void> _openNotifications() async {
+    await showAppBottomSheet<void>(
+      context: context,
+      builder: (_) => NotificationsPopoverSheet(
+        controller: _notifications,
+        onNotificationTap: _onNotificationTap,
+      ),
+    );
+  }
+
+  Future<void> _onNotificationTap(DriverNotification notification) async {
+    Navigator.of(context).pop();
+    unawaited(_notifications.markAsRead(notification));
+
+    switch (NotificationNavigation.destinationFor(notification)) {
+      case NotificationDestination.trips:
+        await _loadTrips();
+        final tripId = notification.tripId;
+        if (tripId == null || !mounted) return;
+        final trip = _list.trips.where((t) => t.id == tripId).firstOrNull;
+        if (trip != null && mounted) _flows.openDetails(context, trip);
+      case NotificationDestination.profile:
+        if (!mounted) return;
+        const OpenProfileTabNotification().dispatch(context);
+      case NotificationDestination.availability:
+        if (!mounted) return;
+        const OpenShellTabNotification('availability').dispatch(context);
+      case NotificationDestination.earnings:
+        if (!mounted) return;
+        const OpenShellTabNotification('earnings').dispatch(context);
+      case NotificationDestination.none:
+        break;
+    }
   }
 
   Future<void> _onAuthRefresh() async {
@@ -208,13 +231,12 @@ class _TripsScreenState extends State<TripsScreen> {
             return Column(
               children: [
                 ListenableBuilder(
-                  listenable: _onlineStatus,
+                  listenable: _notifications,
                   builder: (context, _) => TripsHomeHeader(
                     driverProfileUrl: driver?.profileImageUrl,
                     driverName: state.displayName,
-                    isOnline: _onlineStatus.isOnline,
-                    onlineToggleEnabled: _onlineStatus.canToggle,
-                    onOnlineChanged: _onOnlineChanged,
+                    unreadNotificationCount: _notifications.unreadCount,
+                    onNotificationsPressed: _openNotifications,
                   ),
                 ),
                 if (state is AuthUserFailure && driver == null)
@@ -236,17 +258,7 @@ class _TripsScreenState extends State<TripsScreen> {
                     ),
                   )
                 else
-                  Expanded(
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([_list, _onlineStatus]),
-                      builder: (context, _) {
-                        return TripsOfflineDimmedContent(
-                          isOffline: !_onlineStatus.isOnline,
-                          child: _buildListArea(),
-                        );
-                      },
-                    ),
-                  ),
+                  Expanded(child: _buildListArea()),
               ],
             );
           },

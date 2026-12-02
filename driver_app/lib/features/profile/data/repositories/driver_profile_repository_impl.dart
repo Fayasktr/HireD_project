@@ -327,6 +327,62 @@ class DriverProfileRepositoryImpl implements DriverProfileRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> uploadPassbook(
+    PickedDocumentImage image,
+  ) async {
+    try {
+      final accessToken = await _requireAccessToken();
+      final compressed = await _compressor.compress(image.path);
+      final contentType = contentTypeForPath(compressed.path);
+      final sizeBytes = await compressed.length();
+
+      if (contentType != 'image/jpeg' && contentType != 'image/png') {
+        return const Left(
+          ValidationFailure('Only JPG or PNG images are supported'),
+        );
+      }
+      if (sizeBytes <= 0 || sizeBytes > 10 * 1024 * 1024) {
+        return const Left(
+          ValidationFailure('Document must be between 1 byte and 10 MB'),
+        );
+      }
+
+      final session = await remote.requestBankPassbookUploadUrl(
+        accessToken: accessToken,
+        contentType: contentType,
+      );
+
+      await remote.uploadFileToS3(
+        uploadUrl: session.uploadUrl,
+        file: compressed,
+        contentType: contentType,
+      );
+
+      await remote.completeBankPassbookUpload(
+        accessToken: accessToken,
+        objectKey: session.objectKey,
+        originalFileName: image.name,
+        contentType: contentType,
+      );
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } on ImagePickException catch (e) {
+      return Left(ImagePickFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
   Future<Either<Failure, List<DriverDocument>>> getDocuments() async {
     try {
       final accessToken = await _requireAccessToken();

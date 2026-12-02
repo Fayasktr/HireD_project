@@ -6,6 +6,5 @@ abstract final class DutyCacheKeys {
   static const String walletSnapshotJson = 'wallet_snapshot_json';
   static const String availabilityJson = 'availability_json';
   static const String profileHeaderJson = 'profile_header_json';
-  static const String onlineStatus = 'online_status';
   static const String supportContactJson = 'support_contact_json';
 }

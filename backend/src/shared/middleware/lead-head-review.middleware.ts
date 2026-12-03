@@ -1,10 +1,12 @@
 import type { RequestHandler } from 'express';
 import { env } from '@config/env.config';
-import { prisma } from '@shared/database/prisma';
+import {
+  defaultScopeLookupRepository,
+  type IScopeLookupRepository,
+  type ScopedTarget,
+} from '@shared/repositories/scope-lookup.repository';
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { ForbiddenError } from '@shared/errors/app.error';
-
-type ScopedTarget = 'trip' | 'order' | 'driver' | 'company';
 
 export function scopeLeadHeadTarget(target: ScopedTarget, param = 'id'): RequestHandler {
   return scopeStaffTarget(target, param, ['LEAD_HEAD']);
@@ -14,37 +16,19 @@ export function scopeStaffTarget(
   target: ScopedTarget,
   param = 'id',
   roles = ['OPERATIONS_EXECUTIVE', 'ADMIN', 'LEAD_HEAD'],
+  scopeLookup: Pick<IScopeLookupRepository, 'hasTargetRegionAccess'> = defaultScopeLookupRepository,
 ): RequestHandler {
   return async (req, res, next) => {
-    const actor = res.locals.user ?? (req as any).user;
-    if (!roles.includes(actor?.role) || (actor.role === 'ADMIN' && !Array.isArray(actor.regionIds))) return next();
+    const actor = res.locals.user ?? (req as { user?: { role?: string; regionIds?: unknown } }).user;
+    if (!roles.includes(actor?.role ?? '') || (actor?.role === 'ADMIN' && !Array.isArray(actor.regionIds))) return next();
 
     try {
       const id = req.params[param];
       if (!id || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
         throw new ForbiddenError('You do not have access to this record’s region.');
       }
-      const inScope = { in: resolveRegionScope(actor).regionIds ?? [] };
-      const select = { id: true };
-      const accessible = target === 'trip'
-        ? await prisma.trip.findFirst({
-            where: {
-              id,
-              pickupRegionId: inScope,
-              AND: [
-                { OR: [{ orderId: null }, { order: { pickupRegionId: inScope } }] },
-                { OR: [{ recoveryOrderId: null }, { recoveryOrder: { pickupRegionId: inScope } }] },
-              ],
-            },
-            select,
-          })
-        : target === 'order'
-          ? await prisma.order.findFirst({ where: { id, pickupRegionId: inScope }, select })
-          : target === 'driver'
-            ? await prisma.driver.findFirst({
-                where: { id, OR: [{ regionId: inScope }, { assignedRegions: { some: { regionId: inScope } } }] }, select,
-              })
-            : await prisma.company.findFirst({ where: { id, regions: { some: { regionId: inScope } } }, select });
+      const regionIds = resolveRegionScope(actor).regionIds ?? [];
+      const accessible = await scopeLookup.hasTargetRegionAccess(target, id, regionIds);
       if (!accessible) throw new ForbiddenError('You do not have access to this record’s region.');
       next();
     } catch (error) {

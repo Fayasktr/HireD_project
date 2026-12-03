@@ -1,5 +1,6 @@
 import { startPickupDelayJob } from './jobs/pickup-delay.job';
 import { startMonthlyStatementsJob } from './jobs/monthly-statements.job';
+import { createAdminStatementsModule } from './modules/admin-statements/index';
 import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job';
 import { startLeaveEscalationJob } from './jobs/leave-escalation.job';
 import { startApprovalEscalationJob } from './jobs/approval-escalation.job';
@@ -34,7 +35,8 @@ async function bootstrap(): Promise<void> {
     logger.warn({ error }, 'Database connection could not be established at boot. Server will start in degraded mode.');
   }
 
-  const stopStatementsJob = startMonthlyStatementsJob(prismaService.client);
+  const statementsModule = createAdminStatementsModule(prismaService.client);
+  const stopStatementsJob = startMonthlyStatementsJob(prismaService.client, statementsModule.service);
   const stopAvailabilityPromptJob = startDriverAvailabilityPromptJob(prismaService.client);
   const stopLeaveEscalationJob = startLeaveEscalationJob(prismaService.client);
   const stopPickupDelayJob = startPickupDelayJob(prismaService.client);

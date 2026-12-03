@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { hasPriceVisibility } from '@shared/constants/staff-roles';
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { sendSuccess } from '@shared/utils/response.util';
+import { getRequestActor, getRequestActorId } from '@shared/utils/request-actor.util';
 import { IAdminOrdersController, IAdminOrdersService, OrderActorContext } from '../types/admin-orders.types';
 import { HTTP_STATUS } from '@shared/constants/http-status';
 import { ADMIN_ORDERS_ERRORS, ADMIN_ORDERS_MESSAGES } from '../constants/admin-orders.constants';
@@ -11,17 +12,11 @@ export class AdminOrdersController implements IAdminOrdersController {
   constructor(private readonly service: IAdminOrdersService) {}
 
   private getAdminId(req: Request, res: Response): string {
-    return (
-      (req as any).user?.id ||
-      (req as any).user?.sub ||
-      (res.locals as any)?.user?.id ||
-      (res.locals as any)?.user?.sub ||
-      'ADMIN-SYSTEM'
-    );
+    return getRequestActorId(req, res) ?? 'ADMIN-SYSTEM';
   }
 
   private getActor(req: Request, res: Response): OrderActorContext | undefined {
-    const raw = (req as any).admin ?? (req as any).user ?? (res.locals as any)?.user;
+    const raw = getRequestActor(req, res);
     if (!raw || (!raw.role && !raw.id && !raw.sub)) return undefined;
     return {
       id: raw.id ?? raw.sub,

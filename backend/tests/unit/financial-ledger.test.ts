@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ledgerAmount } from '../../src/modules/financial-ledger/services/ledger-money';
+import { ledgerAmount } from '../../src/modules/financial-ledger/utils/ledger-money';
 import { FinancialLedgerService } from '../../src/modules/financial-ledger/services/financial-ledger.service';
 import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../../src/modules/financial-ledger/validations/financial-ledger.validation';
 import { postLedgerEntry, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository';

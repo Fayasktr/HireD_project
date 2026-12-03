@@ -43,7 +43,13 @@ describe('NotificationService Unit Tests', () => {
       deactivateDevice: vi.fn(),
       deactivateByTokens: vi.fn(),
     };
-    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging, companyDevices);
+    const adminDevices: IAdminDeviceRepository = {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByUserId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    };
+    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging, companyDevices, adminDevices);
   });
 
   describe('sendToDriver', () => {

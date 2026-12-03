@@ -11,7 +11,7 @@ import {
 import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
 import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service';
 import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service';
-import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service';
+import { TripPayoutSnapshotService } from '@modules/driver-trips/utils/trip-payout-snapshot.calculator';
 import { parseStartTripRequest } from '@modules/driver-trips/validations/driver-trips.validation';
 
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';

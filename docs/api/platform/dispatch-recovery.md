@@ -375,10 +375,13 @@ Provides active trip rosters, driver reassignment, trip failure state machines, 
 
 #### Request Body
 
-Content-Type: `application/json`
+Send `newVehicleId` (UUID) and `reason` (10–500 characters). `strandedLatitude` and `strandedLongitude` are optional.
 
 ```json
-{}
+{
+  "newVehicleId": "a9f86520-7b35-4dc7-b485-f24d86c8e4c1",
+  "reason": "Vehicle breakdown reported by the driver"
+}
 ```
 
 #### Responses

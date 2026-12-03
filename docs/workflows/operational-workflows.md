@@ -98,6 +98,8 @@ The system orchestrates corporate clients, commercial drivers, and central opera
 
 ### 2.5 Workflow 5: Monthly Billing & Two-Person Verification (Rule INV-4)
 
+See the [two-person invoice approval rule](../business-rules/business-rules-and-use-cases.md#situation-13-dual-admin-month-end-invoicing-creator-sign-off---verifier-co-sign---publish) for policy and exceptions.
+
 1. **Billing Cycle Aggregation**:
    - At calendar month-end, operations administrators access the Billing & Invoicing Workbench (`/invoices`).
    - Admin selects the corporate partner and clicks **"Generate Monthly Statement"**.

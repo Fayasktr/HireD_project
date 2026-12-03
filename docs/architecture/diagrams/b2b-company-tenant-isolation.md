@@ -8,7 +8,7 @@
 | **System Classification** | B2B Corporate Portal Authentication, WebAuthn Passkeys & Row-Level Tenant Sandboxing |
 | **Target Audience** | Enterprise Security Auditors, Backend Engineers, Solutions Architects, Compliance Officers |
 | **Primary Code Models** | [`Company`](../../../backend/prisma/schema.prisma#L418), [`CompanyPasskey`](../../../backend/prisma/schema.prisma#L463), [`CompanyRefreshToken`](../../../backend/prisma/schema.prisma#L481), [`Order`](../../../backend/prisma/schema.prisma#L297) |
-| **Primary Module** | [`company-auth`](../../../backend/src/modules/company-auth), [`company-orders`](../../../backend/src/modules/company-orders) |
+| **Primary Module** | [`company-auth`](../../../backend/src/modules/company-auth), [`company-orders`](../../../backend/src/modules/company-trip-requests) |
 | **Security Standards** | OWASP ASVS v4.0 (Section V4: Access Control), FIDO2 / WebAuthn Level 3 |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |

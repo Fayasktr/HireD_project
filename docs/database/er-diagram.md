@@ -1,5 +1,7 @@
 # HireD — Complete 38-Model Entity-Relationship (ER) Diagram Specification
 
+> October 2026 relationship snapshot. See the [current Prisma schema](../../backend/prisma/schema.prisma) for later models and relationships.
+
 | Metadata Attribute | Specification Value |
 | :--- | :--- |
 | **Document Title** | HireD Complete 38-Model Entity-Relationship (ER) Diagram Specification |

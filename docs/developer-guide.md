@@ -397,12 +397,12 @@ normal structured Pino stream. Configure severity with `LOG_LEVEL`.
 
 | Document | Audience |
 | --- | --- |
-| [Driver App Integration Guide](./api/driver-frontend-integration.md) | Frontend/mobile developers |
-| [Driver Auth API](./api/driver-auth.md) | Endpoint-level auth reference |
-| [Driver Onboarding API](./api/driver-onboarding.md) | Endpoint-level onboarding reference |
-| [Database documentation](./db/database_documentation.md) | Backend/data developers |
-| [Database schema](./db/schema.md) | Database reference |
-| [ER diagram](./db/er_diagram.md) | Relationship overview |
+| [Driver App Integration Guide](./api/driver/README.md) | Frontend/mobile developers |
+| [Driver Auth API](./api/driver/auth.md) | Endpoint-level auth reference |
+| [Driver Onboarding API](./api/driver/kyc-onboarding.md) | Endpoint-level onboarding reference |
+| [Database documentation](./database/README.md) | Backend/data developers |
+| [Database schema](./database/schema.md) | Database reference |
+| [ER diagram](./database/er-diagram.md) | Relationship overview |
 
 ---
 

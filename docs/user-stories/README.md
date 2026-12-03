@@ -22,6 +22,12 @@
 
 ---
 
+## Find a story
+
+- [Epic portfolio](#7-master-19-epic-portfolio--summary-statistics) lists story ranges by feature.
+- [Story traceability matrix](#8-the-exhaustive-master-agile-user-stories-traceability-matrix-us-001-to-us-105) lists individual story IDs.
+- [Story specifications](#9-the-complete-105-canonical-user-stories-technical-specifications-us-001-to-us-105) contain acceptance criteria and implementation notes.
+
 ## 1. Executive Overview & Stakeholder Personas
 
 The **HireD Unified Canonical User Stories Suite** bridges commercial logistics requirements and enterprise software architecture. The platform orchestrates high-velocity on-demand freight transport across the Bangalore metropolitan area, connecting enterprise factories, FMCG distributors, and warehouses in Peenya, Whitefield, Bommasandra, and Electronic City with vetted commercial truck and lorry drivers.

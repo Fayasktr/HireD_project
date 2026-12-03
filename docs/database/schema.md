@@ -1,5 +1,7 @@
 # HireD — Production PostgreSQL 18 DDL & Relational Schema Specification
 
+> October 2026 SQL snapshot. Use the [current migrations](../../backend/prisma/migrations/) for schema changes after this baseline.
+
 | Metadata Attribute | Specification Value |
 | :--- | :--- |
 | **Document Title** | HireD Production PostgreSQL 18 DDL & Relational Schema Specification |

@@ -356,28 +356,21 @@ Content-Type: `application/json`
 
 ### POST `/api/v1/driver/trips/{tripId}/close`
 
-**Operation ID:** `N/A`  
-**Summary:** Submit Delivery OTP & Close Trip  
-
-> **Description:** Validates OTP handshake, closes trip, completes parent order, and credits wallet.
+Closes an ongoing trip after validating closure evidence. The closure progress indicates whether a six-digit OTP is required. If the trip does not require one, omit `otp` or send `null`.
 
 **Authentication:** DriverBearerAuth
 
-#### Parameters
+`tripId` is a required UUID path parameter.
 
-| Name | In | Type | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `tripId` | `path` | `string` | **Yes** |  |
+#### Request body
 
-#### Request Body
-
-Content-Type: `application/json`
+For staged closure, first submit evidence to `PUT /api/v1/driver/trips/{tripId}/closure-evidence`. When required, request an OTP with `POST /api/v1/driver/trips/{tripId}/closure-otp` and send the six-digit code as a string.
 
 ```json
-{
-  "otp": "8492"
-}
+{ "otp": "012345" }
 ```
+
+For legacy closure, submit `endOdometerReading` and `endOdometerPhotoPath` in the close request along with any required vehicle photos, closure OTP, and expense confirmation. The [OpenAPI request](../openapi.json) describes both payload shapes.
 
 #### Responses
 
@@ -643,7 +636,7 @@ Content-Type: `application/json`
 - `POST /api/v1/driver/trips/{tripId}/evidence/upload-url` — Request pre-signed S3 upload URL for trip evidence
 - `PATCH /api/v1/driver/trips/{tripId}/checklist` — Update dynamic work-type checklist items
 - `PUT /api/v1/driver/trips/{tripId}/closure-evidence` — Submit closure evidence before OTP verification
-- `POST /api/v1/driver/trips/{tripId}/closure-otp` — Verify 6-digit closure OTP
+- `POST /api/v1/driver/trips/{tripId}/closure-otp` — Request the closure OTP and return closure progress
 - `POST /api/v1/driver/trips/{tripId}/discrepancy-explanation` — Submit discrepancy explanation
 - `PUT /api/v1/driver/trips/{tripId}/expenses/zero` — Explicitly declare zero in-transit expenses for the trip
 

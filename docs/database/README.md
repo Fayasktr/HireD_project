@@ -5,14 +5,14 @@
 | **Engine** | PostgreSQL 18 (Relational SQL Engine with JSONB and Row-Level Locking) |
 | **ORM & Migrations** | Prisma ORM 5.22.0 ([`schema.prisma`](../../backend/prisma/schema.prisma)) |
 | **Architecture Standard** | Normalized Third Normal Form (3NF) & Selective BCNF |
-| **Model Scope** | All 38 Relational Models across 7 Domain Clusters |
-| **Enum Scope** | All 27 PostgreSQL Native Enums |
-| **Temporal Standard** | ISO 8601 UTC Storage (`TIMESTAMPTZ(6)`) | Local IST Presentation (UTC+05:30) |
+| **Design Snapshot** | October 2026, covering 38 models across 7 domain clusters |
+| **Current Schema** | [Prisma schema](../../backend/prisma/schema.prisma) and [migrations](../../backend/prisma/migrations/) |
+| **Temporal Standard** | UTC storage (`TIMESTAMPTZ(6)`) and IST presentation (UTC+05:30) |
 | **Currency Precision** | Fixed-Point `DECIMAL(12, 2)` (Zero Floating-Point Money) |
 | **Last Updated** | October 2026 |
 | **Version** | 2.5.0 (Production-Grade Baseline) |
 
-Welcome to the **HireD Database Engineering & Architecture** hub. This directory contains all technical specifications, DDL schemas, ER diagrams, normalization reviews, and concurrency control documentation for the PostgreSQL database.
+The Prisma schema and migrations describe the current database. The data dictionary, SQL, and ER diagrams below describe the October 2026 design snapshot. Use the current schema to verify models and enums introduced after that snapshot.
 
 ---
 
@@ -23,13 +23,13 @@ Welcome to the **HireD Database Engineering & Architecture** hub. This directory
 | **Master Database Design & Data Dictionary** | Exhaustive data dictionary specifying all 38 Prisma models, 27 enums, column definitions, constraints, indexes, and B2B tenant isolation. | [database-design-and-schema.md](./database-design-and-schema.md) |
 | **Entity-Relationship (ER) Diagram** | Complete 38-model Mermaid ER diagram, visual relationships, cluster breakdowns, and 45+ relationship cardinality matrix. | [er-diagram.md](./er-diagram.md) |
 | **Database Normalization Review & Verification** | Forensic 3NF and BCNF audit documenting the completed normalization migrations, order/trip decompositions, and polymorphic identity. | [normalization-review.md](./normalization-review.md) |
-| **Production PostgreSQL DDL Schema** | Complete ANSI SQL / PostgreSQL 18 DDL script for all 38 tables, 27 enums, check constraints, and performance indexes. | [schema.md](./schema.md) |
+| **PostgreSQL DDL Snapshot** | Complete ANSI SQL / PostgreSQL 18 DDL script for all 38 tables, 27 enums, check constraints, and performance indexes. | [schema.md](./schema.md) |
 | **Edge Cases & Concurrency Manual** | Deep-dive guide on race condition mitigation, row-level pessimistic locking (`SELECT ... FOR UPDATE`), and idempotent wallet crediting. | [edge-cases-and-concurrency.md](./edge-cases-and-concurrency.md) |
 | **Architecture Subsystem ER Perspective** | System architectural perspective of the 38-model schema organized across the 7 logical subsystem clusters. | [database-entity-relationship-architecture.md](../architecture/diagrams/database-entity-relationship-architecture.md) |
 
 ---
 
-## 2. The 7 Logical Domain Clusters (38 Models)
+## 2. October 2026 Domain Clusters
 
 1. **Cluster 1: Identity & Platform Administration (6 Models):** Central polymorphic `User`, `Admin`, `AdminZone`, `AdminStatusAudit`, `RefreshToken`, `AdminPasswordResetToken`.
 2. **Cluster 2: Commercial Driver Workforce & Compliance (6 Models):** `Driver`, `DriverBankAccount`, `DriverReview`, `DriverAvailability`, `DriverRefreshToken`, `DriverDocument`.

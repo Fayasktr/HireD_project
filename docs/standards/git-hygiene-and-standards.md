@@ -15,7 +15,7 @@
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
 | **Last Updated** | 02 December 2026 |
 | **Source Implementations** | [`package.json`](../../backend/package.json), [`schema.prisma`](../../backend/prisma/schema.prisma), [`env.config.ts`](../../backend/src/config/env.config.ts), [`app.error.ts`](../../backend/src/shared/errors/app.error.ts), [`password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts), [`honeypot.middleware.ts`](../../backend/src/shared/middleware/honeypot.middleware.ts), [`company-tenant.middleware.ts`](../../backend/src/modules/company-trip-requests/middlewares/company-tenant.middleware.ts) |
-| **Cross-References** | [`validation-report.md`](./validation-report.md), [`architecture.md`](../architecture/architecture.md), [`edge-cases-and-concurrency.md`](../database/edge-cases-and-concurrency.md) |
+| **Cross-References** | [`validation-report.md`](./validation-report.md), [`architecture.md`](../architecture/system-architecture.md), [`edge-cases-and-concurrency.md`](../database/edge-cases-and-concurrency.md) |
 
 ---
 
@@ -868,5 +868,5 @@ The following table indexes all canonical files, schemas, and configurations ref
 | [`statement-billing-calculator.ts`](../../backend/src/modules/admin-statements/services/statement-billing-calculator.ts) | `CodeCrew/backend/src/modules/admin-statements/services/statement-billing-calculator.ts` | Single-responsibility billing split calculation and exact penny preservation |
 | [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts) | `CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts` | Dynamic wallet earnings aggregator and immutable credit ledger service |
 | [`validation-report.md`](./validation-report.md) | `docs/standards/validation-report.md` | Master baseline validation report and gap analysis |
-| [`architecture.md`](../architecture/architecture.md) | `docs/architecture/architecture.md` | Master architecture blueprint, modular monolith design, and engineering guidelines |
+| [`architecture.md`](../architecture/system-architecture.md) | `docs/architecture/architecture.md` | Master architecture blueprint, modular monolith design, and engineering guidelines |
 | [`edge-cases-and-concurrency.md`](../database/edge-cases-and-concurrency.md) | `docs/database/edge-cases-and-concurrency.md` | Financial safety, double-credit prevention, and transaction isolation manual |

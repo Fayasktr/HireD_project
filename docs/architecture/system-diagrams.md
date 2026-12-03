@@ -34,7 +34,7 @@
    - 4.2 [Operational Sequence Diagram: Registration, KYC & 4-Step Stepper](#42-operational-sequence-diagram-registration-kyc--4-step-stepper)
    - 4.3 [State Machine Diagram: Driver Lifecycle & Duty States](#43-state-machine-diagram-driver-lifecycle--duty-states)
    - 4.4 [The 4-Step Execution Stepper & Mandatory Dispatch Flow](#44-the-4-step-execution-stepper--mandatory-dispatch-flow)
-   - 4.5 [Concrete REST Payloads for Driver Lifecycle](#45-concrete-rest-payloads-for-driver-lifecycle)
+   - [Driver trip API reference](../api/driver/trips-execution.md)
 5. [Situation 4: Atomic Destination OTP Trip Closure & Driver Wallet Crediting](#5-situation-4-atomic-destination-otp-trip-closure--driver-wallet-crediting)
    - 5.1 [Plain-English Architectural Purpose](#51-plain-english-architectural-purpose)
    - 5.2 [Operational Sequence Diagram: Secret 6-Digit OTP Handshake](#52-operational-sequence-diagram-secret-6-digit-otp-handshake)

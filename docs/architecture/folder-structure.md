@@ -26,13 +26,7 @@
    - 2.3 [Surface Context Token Glossary](#23-surface-context-token-glossary)
    - 2.4 [Prohibited Code Smells & Architectural Anti-Patterns](#24-prohibited-code-smells--architectural-anti-patterns)
 3. [Master File-by-File Directory Tree](#3-master-file-by-file-directory-tree)
-   - 3.1 [Root & Build Configuration](#31-root--build-configuration)
-   - 3.2 [Prisma Database Schema & Migrations (`prisma/`)](#32-prisma-database-schema--migrations-prisma)
-   - 3.3 [Centralized Runtime Configuration (`src/config/`)](#33-centralized-runtime-configuration-srcconfig)
-   - 3.4 [Shared Cross-Cutting Infrastructure (`src/shared/`)](#34-shared-cross-cutting-infrastructure-srcshared)
-   - 3.5 [The 21 Domain Modules (`src/modules/`)](#35-the-21-domain-modules-srcmodules)
-   - 3.6 [Automated Testing Infrastructure (`tests/`)](#36-automated-testing-infrastructure-tests)
-4. [Module Responsibility Matrix for All 21 Production Domains](#4-module-responsibility-matrix-for-all-21-production-domains)
+4. [Module Responsibility Matrix for All 35 Production Domains](#4-module-responsibility-matrix-for-all-35-production-domains)
 5. [Step-by-Step Developer Guide: Adding a New Feature End-to-End](#5-step-by-step-developer-guide-adding-a-new-feature-end-to-end)
    - 5.1 [Phase 1: Database Migration & Schema Invariants](#51-phase-1-database-migration--schema-invariants)
    - 5.2 [Phase 2: Types & Interface Contracts](#52-phase-2-types--interface-contracts)
@@ -723,11 +717,11 @@ Verify feature completeness before submitting:
 | **Express App & Route Ingress** | [`CodeCrew/backend/src/app.ts`](../../backend/src/app.ts) |
 | **HTTP Server & Signal Handling** | [`CodeCrew/backend/src/server.ts`](../../backend/src/server.ts) |
 | **Shared Error Hierarchy** | [`CodeCrew/backend/src/shared/errors/app.error.ts`](../../backend/src/shared/errors/app.error.ts) |
-| **JWT Authentication Guard** | [`CodeCrew/backend/src/shared/middleware/authenticate.middleware.ts`](../../backend/src/shared/middleware/authenticate.middleware.ts) |
-| **RBAC Role Authorization Guard**| [`CodeCrew/backend/src/shared/middleware/require-role.middleware.ts`](../../backend/src/shared/middleware/require-role.middleware.ts) |
+| **Staff JWT Authentication and Role Guard** | [Staff authentication middleware](../../backend/src/shared/middleware/authenticate-admin.middleware.ts) |
+| **Super Admin Profile Authorization** | [Staff profile router](../../backend/src/modules/admin-profile/index.ts) |
 | **Honeypot Anti-Bot Defense** | [`CodeCrew/backend/src/shared/middleware/honeypot.middleware.ts`](../../backend/src/shared/middleware/honeypot.middleware.ts) |
 | **Generic Zod Boundary Validator**| [`CodeCrew/backend/src/shared/middleware/validate-request.middleware.ts`](../../backend/src/shared/middleware/validate-request.middleware.ts) |
-| **Structured Pino Logger** | [`CodeCrew/backend/src/shared/logging/pino.logger.ts`](../../backend/src/shared/logging/pino.logger.ts) |
+| **Structured Pino Logger** | [`CodeCrew/backend/src/shared/utils/logger.util.ts`](../../backend/src/shared/utils/logger.util.ts) |
 
 ---
 

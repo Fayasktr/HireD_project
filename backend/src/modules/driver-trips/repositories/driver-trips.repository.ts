@@ -11,9 +11,9 @@ import {
   TripClosureEmailDelivery, TripEntityType, TripExpenseItem, TripHistoryQuery, TripPayoutHoldStatus, TripVehicleDetails, VehicleAnglePhotosDto,
   VehicleChangeProgressState,
 } from '../types/driver-trips.types';
-import { applyChartPayout } from '../services/trip-chart-payout.service';
+import { applyChartPayout } from './trip-chart-payout.repository';
 import { enqueueTripOtpEmail } from './trip-otp-email.repository';
-import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../services/trip-payout-snapshot.service';
+import { TripPayoutSnapshotService, tripPayoutSnapshotService } from '../utils/trip-payout-snapshot.calculator';
 import {
   ACTIVE_TRIP_INCLUDE, buildCloseExecutionUpdateData, buildCloseExecutionWhere,
   buildHistoryWhere, buildStartExecutionData, closureEvidenceJson,

@@ -46,16 +46,22 @@ export class TripCategoryPolicyService {
       return evidenceKeys;
     }
 
-    switch (trip.category) {
-      case 'DELIVERY':
-      case 'RETURN':
+    const startValidators: Record<TripCategory, () => string[]> = {
+      DELIVERY: () => {
         if (!dto.vehiclePhotos) {
           throw new BadRequestError(`4 vehicle angle photos are required to start a ${trip.category} trip`);
         }
         evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
         return evidenceKeys;
-
-      case 'VEHICLE_CHANGE':
+      },
+      RETURN: () => {
+        if (!dto.vehiclePhotos) {
+          throw new BadRequestError(`4 vehicle angle photos are required to start a ${trip.category} trip`);
+        }
+        evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
+        return evidenceKeys;
+      },
+      VEHICLE_CHANGE: () => {
         // Per-leg start: only this leg's vehicle photos (handover is the
         // leg 1 close OTP). Legacy start without legIndex keeps dual photos.
         if (dto.legIndex) {
@@ -79,8 +85,8 @@ export class TripCategoryPolicyService {
           ...collectVehiclePhotoKeys(dto.secondaryVehiclePhotos),
         );
         return evidenceKeys;
-
-      case 'OTHER_WORKS': {
+      },
+      OTHER_WORKS: () => {
         for (const item of dto.customChecklistItems ?? []) {
           if (item.photoPath?.trim()) evidenceKeys.push(item.photoPath.trim());
         }
@@ -88,8 +94,10 @@ export class TripCategoryPolicyService {
           evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
         }
         return evidenceKeys;
-      }
-    }
+      },
+    };
+
+    return startValidators[trip.category]();
   }
 
   normalizeChecklistUpdate(trip: CategoryPolicyTripContext, dto: UpdateTripChecklistItemDto): CustomChecklistItemDto {
@@ -149,22 +157,20 @@ export class TripCategoryPolicyService {
       return evidenceKeys;
     }
 
-    switch (trip.category) {
-      case 'DELIVERY':
-      case 'RETURN':
-      case 'VEHICLE_CHANGE':
-        if (!dto.vehiclePhotos) {
-          throw new BadRequestError(`4 vehicle angle photos are required to close a ${trip.category} trip`);
-        }
-        evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
-        return evidenceKeys;
+    const closeRequireVehiclePhotos: Record<TripCategory, boolean> = {
+      DELIVERY: true,
+      RETURN: true,
+      VEHICLE_CHANGE: true,
+      OTHER_WORKS: false,
+    };
 
-      case 'OTHER_WORKS':
-        if (dto.vehiclePhotos) {
-          evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
-        }
-        return evidenceKeys;
+    if (closeRequireVehiclePhotos[trip.category] && !dto.vehiclePhotos) {
+      throw new BadRequestError(`4 vehicle angle photos are required to close a ${trip.category} trip`);
     }
+    if (dto.vehiclePhotos) {
+      evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
+    }
+    return evidenceKeys;
   }
 
   // resolve and verify category-specific closure OTP
@@ -187,13 +193,21 @@ export class TripCategoryPolicyService {
   }
 }
 
-function hasChecklistEvidence(type: NonNullable<CustomChecklistItemDto['type']>, answer: CustomChecklistItemDto): boolean {
-  switch (type) {
-    case 'photo': return Boolean(answer.photoPath?.trim());
-    case 'number': return typeof answer.value === 'number' && Number.isFinite(answer.value);
-    case 'text': return typeof answer.value === 'string' && Boolean(answer.value.trim());
-    case 'checkbox': return true;
-  }
+const CHECKLIST_EVIDENCE_VALIDATORS: Record<
+  NonNullable<CustomChecklistItemDto['type']>,
+  (answer: CustomChecklistItemDto) => boolean
+> = {
+  photo: (answer) => Boolean(answer.photoPath?.trim()),
+  number: (answer) => typeof answer.value === 'number' && Number.isFinite(answer.value),
+  text: (answer) => typeof answer.value === 'string' && Boolean(answer.value.trim()),
+  checkbox: () => true,
+};
+
+function hasChecklistEvidence(
+  type: NonNullable<CustomChecklistItemDto['type']>,
+  answer: CustomChecklistItemDto,
+): boolean {
+  return CHECKLIST_EVIDENCE_VALIDATORS[type](answer);
 }
 
 export const tripCategoryPolicyService = new TripCategoryPolicyService();

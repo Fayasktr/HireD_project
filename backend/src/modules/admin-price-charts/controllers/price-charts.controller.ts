@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../../shared/errors/app.error';
 import { sendError, sendSuccess } from '../../../shared/utils/response.util';
+import { getRequestActor, getRequestCompanyId } from '../../../shared/utils/request-actor.util';
 import { PriceChartsService } from '../services/price-charts.service';
 import { EstimateClientFareQuery } from '../types/price-charts.types';
 import { HTTP_STATUS } from '@shared/constants/http-status';
@@ -10,6 +11,17 @@ function parseOptionalQueryNumber(val: unknown): number | undefined {
   if (val === undefined || val === null || val === '') return undefined;
   const num = Number(val);
   return Number.isFinite(num) ? num : undefined;
+}
+
+function getPriceChartActor(req: Request, res: Response) {
+  const raw = getRequestActor(req, res);
+  return {
+    sub: raw?.sub ?? raw?.id ?? '',
+    role: raw?.role ?? '',
+    ...(raw?.id ? { id: raw.id } : {}),
+    ...(raw?.regionIds ? { regionIds: raw.regionIds } : {}),
+    ...(raw?.canViewPrices !== undefined ? { canViewPrices: raw.canViewPrices } : {}),
+  };
 }
 
 export class PriceChartsController {
@@ -42,7 +54,7 @@ export class PriceChartsController {
     );
 
   upsertClientPriceChart = (req: Request, res: Response, next: NextFunction) => {
-    const user = (req as any).user;
+    const user = getPriceChartActor(req, res);
     const companyId = (req.params.id || req.body.companyId || null) as string | null;
     return this.execute(
       res,
@@ -61,7 +73,7 @@ export class PriceChartsController {
     );
 
   upsertDriverPayoutChart = (req: Request, res: Response, next: NextFunction) => {
-    const user = (req as any).user;
+    const user = getPriceChartActor(req, res);
     return this.execute(
       res,
       next,
@@ -79,7 +91,7 @@ export class PriceChartsController {
     );
 
   updateCompanyCreditLimit = (req: Request, res: Response, next: NextFunction) => {
-    const user = (req as any).user;
+    const user = getPriceChartActor(req, res);
     return this.execute(
       res,
       next,
@@ -90,11 +102,7 @@ export class PriceChartsController {
 
   // B2B Partner Portal Endpoints
   getCompanyOwnPriceChart = (req: Request, res: Response, next: NextFunction) => {
-    const companyId =
-      (req as any).company?.companyId ??
-      (req as any).company?.sub ??
-      res.locals.companyId ??
-      (req as any).user?.companyId;
+    const companyId = res.locals.companyId ?? getRequestCompanyId(req, res);
     return this.execute(
       res,
       next,
@@ -104,11 +112,7 @@ export class PriceChartsController {
   };
 
   estimateCompanyTripFare = (req: Request, res: Response, next: NextFunction) => {
-    const companyId =
-      res.locals.companyId ??
-      (req as any).company?.companyId ??
-      (req as any).company?.sub ??
-      (req as any).user?.companyId;
+    const companyId = res.locals.companyId ?? getRequestCompanyId(req, res);
     const query: EstimateClientFareQuery = {
       distanceKm: parseOptionalQueryNumber(req.query.distanceKm),
       pickupLat: parseOptionalQueryNumber(req.query.pickupLat),
@@ -125,11 +129,7 @@ export class PriceChartsController {
   };
 
   getCompanyOwnCreditStatus = (req: Request, res: Response, next: NextFunction) => {
-    const companyId =
-      (req as any).company?.companyId ??
-      (req as any).company?.sub ??
-      res.locals.companyId ??
-      (req as any).user?.companyId;
+    const companyId = res.locals.companyId ?? getRequestCompanyId(req, res);
     return this.execute(
       res,
       next,
@@ -139,7 +139,7 @@ export class PriceChartsController {
   };
 
   updateOutsourcedShare = (req: Request, res: Response, next: NextFunction) => {
-    const user = (req as any).user;
+    const user = getPriceChartActor(req, res);
     return this.execute(
       res,
       next,
@@ -149,7 +149,7 @@ export class PriceChartsController {
   };
 
   recordStaffEvidence = (req: Request, res: Response, next: NextFunction) => {
-    const user = (req as any).user;
+    const user = getPriceChartActor(req, res);
     return this.execute(
       res,
       next,

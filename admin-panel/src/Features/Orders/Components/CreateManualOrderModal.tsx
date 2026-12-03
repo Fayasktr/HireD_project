@@ -694,7 +694,7 @@ export const CreateManualOrderModal: React.FC<CreateManualOrderModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { data: companiesData } = useCompanies({ limit: 10 })
+  const { data: companiesData } = useCompanies({ limit: 100 })
   const companies = useMemo(() => companiesData?.items || [], [companiesData?.items])
 
   return (

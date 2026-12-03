@@ -12,7 +12,7 @@ import {
   noopTripActivityLogger,
 } from '@shared/ports/trip-activity-logger.port';
 import { IApprovalsService } from '../../admin-approvals/types/approvals.types';
-import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository';
+import type { IPriceChartsRepository } from '../repositories/price-charts.repository';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
 import {
@@ -39,7 +39,7 @@ export const IST_OFFSET_HOURS = 5.5;
 
 export class PriceChartsService {
   constructor(
-    private readonly repository: PrismaPriceChartsRepository,
+    private readonly repository: IPriceChartsRepository,
     private readonly approvalsService?: IApprovalsService,
     private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
     private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()

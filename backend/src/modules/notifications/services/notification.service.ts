@@ -1,9 +1,6 @@
 import type { Messaging } from 'firebase-admin/messaging';
 import { logger } from '@shared/utils/logger.util';
-import {
-  type IAdminDeviceRepository,
-  PrismaAdminDeviceRepository,
-} from '../repositories/admin-device.repository';
+import type { IAdminDeviceRepository } from '../repositories/admin-device.repository';
 import type { ICompanyDeviceRepository } from '../repositories/company-device.repository';
 import type { IDriverDeviceRepository } from '../repositories/driver-device.repository';
 import {
@@ -35,7 +32,7 @@ export class NotificationService implements INotificationService {
     private readonly notificationRepo: INotificationRepository,
     private readonly messaging: Pick<Messaging, 'sendEachForMulticast'> | null,
     private readonly companyDeviceRepo: ICompanyDeviceRepository,
-    private readonly adminDeviceRepo: IAdminDeviceRepository = new PrismaAdminDeviceRepository(),
+    private readonly adminDeviceRepo: IAdminDeviceRepository,
   ) {}
 
   // persist in-app notification and dispatch FCM push alert to driver devices

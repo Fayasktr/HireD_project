@@ -13,7 +13,23 @@ import {
   UpsertDriverPayoutChartDto,
 } from '../types/price-charts.types';
 
-export class PrismaPriceChartsRepository {
+export type IPriceChartsRepository = {
+  findClientPriceChart(companyId?: string): ReturnType<PrismaPriceChartsRepository['findClientPriceChart']>;
+  upsertClientPriceChart(companyId: string | null, dto: UpsertClientPriceChartDto): ReturnType<PrismaPriceChartsRepository['upsertClientPriceChart']>;
+  findActiveDriverPayoutChart(): ReturnType<PrismaPriceChartsRepository['findActiveDriverPayoutChart']>;
+  upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto): ReturnType<PrismaPriceChartsRepository['upsertDriverPayoutChart']>;
+  findCompanyCreditLimit(companyId: string): ReturnType<PrismaPriceChartsRepository['findCompanyCreditLimit']>;
+  upsertCompanyCreditLimit(companyId: string, creditLimit: number, adminId?: string): ReturnType<PrismaPriceChartsRepository['upsertCompanyCreditLimit']>;
+  adjustReservedCredit(companyId: string, delta: number): ReturnType<PrismaPriceChartsRepository['adjustReservedCredit']>;
+  saveTripPayoutSnapshot(data: PayoutCalculationResult): ReturnType<PrismaPriceChartsRepository['saveTripPayoutSnapshot']>;
+  findTripPayoutSnapshot(tripId: string): ReturnType<PrismaPriceChartsRepository['findTripPayoutSnapshot']>;
+  findDriverDetails(driverId: string): ReturnType<PrismaPriceChartsRepository['findDriverDetails']>;
+  findTripWithDriver(tripId: string): ReturnType<PrismaPriceChartsRepository['findTripWithDriver']>;
+  saveOutsourcedShareUpdate(params: Parameters<PrismaPriceChartsRepository['saveOutsourcedShareUpdate']>[0]): ReturnType<PrismaPriceChartsRepository['saveOutsourcedShareUpdate']>;
+  saveStaffTripEvidence(params: Parameters<PrismaPriceChartsRepository['saveStaffTripEvidence']>[0]): ReturnType<PrismaPriceChartsRepository['saveStaffTripEvidence']>;
+};
+
+export class PrismaPriceChartsRepository implements IPriceChartsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findClientPriceChart(companyId?: string) {

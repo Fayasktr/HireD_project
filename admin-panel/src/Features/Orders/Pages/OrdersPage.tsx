@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
+  Plus,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
@@ -15,7 +16,9 @@ import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
 import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import { DispatchDriverModal } from '@/Features/Orders/Components/DispatchDriverModal'
 import { ReassignDriverModal } from '@/Features/Orders/Components/ReassignDriverModal'
+import { CreateManualOrderModal } from '@/Features/Orders/Components/CreateManualOrderModal'
 import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrderModal'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -42,6 +45,8 @@ function formatStatusBadge(status?: string): string {
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate()
+  const { can } = usePermission()
+  const canManageOrders = can('orders:manage')
   const [searchParams, setSearchParams] = useSearchParams()
   const linkedOrderId = searchParams.get('orderId')
   const [page, setPage] = useState<number>(1)
@@ -51,6 +56,7 @@ export const OrdersPage: React.FC = () => {
 
   // Modal & Drawer states
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [isCreateOrderOpen, setIsCreateOrderOpen] = useState<boolean>(false)
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
   const [acceptingOrder, setAcceptingOrder] = useState<Order | null>(null)
   const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null)
@@ -183,8 +189,21 @@ export const OrdersPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Filter Drawer Toggle Button on the RIGHT */}
+        {/* Action & Filter Buttons on the RIGHT */}
         <div className="flex items-center gap-2 self-end sm:self-auto">
+          {canManageOrders && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setIsCreateOrderOpen(true)}
+              className="flex items-center gap-2 text-xs font-semibold shrink-0 cursor-pointer h-10 px-4 rounded-xl shadow-xs"
+              data-testid="create-order-button"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create Order</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant={hasActiveFilters ? 'primary' : 'secondary'}
@@ -461,6 +480,15 @@ export const OrdersPage: React.FC = () => {
         onClose={() => setReassigningOrder(null)}
         onSuccess={handleDriverAssigned}
       />
+
+      {/* Create Manual Order Modal */}
+      {canManageOrders && (
+        <CreateManualOrderModal
+          isOpen={isCreateOrderOpen}
+          onClose={() => setIsCreateOrderOpen(false)}
+          onSuccess={() => refetch()}
+        />
+      )}
 
       {/* Edit Phone/WhatsApp Booking Modal (Only for admin manual orders) */}
       <EditManualOrderModal

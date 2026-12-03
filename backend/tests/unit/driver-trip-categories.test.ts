@@ -11,7 +11,7 @@ import {
 import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
 import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service';
 import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service';
-import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service';
+import { TripPayoutSnapshotService } from '@modules/driver-trips/utils/trip-payout-snapshot.calculator';
 import {
   parseCloseTripRequest,
   parseStartTripRequest,

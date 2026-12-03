@@ -1,9 +1,12 @@
 import 'package:driver_app/features/trips/data/models/trip_model.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_dual_route_timeline.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_details_bottom_bar.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_info_section.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_progress_stepper.dart';
+import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_route_card.dart';
 import 'package:driver_app/features/trips/presentation/widgets/trip_details/trip_type_chips.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +40,103 @@ void main() {
     expect(find.text('Maruti Eeco'), findsOneWidget);
     expect(find.text('Mahindra Bolero'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('flat VC payload is details-only, not a parent exchange', () {
+    final trip =
+        TripModel.fromJson(vehicleChangeFlatAssignedPayload()).toEntity();
+
+    expect(trip.hasVehicleChangeDetails, isTrue);
+    expect(trip.isVehicleChangeExchange, isFalse);
+    expect(trip.sortedVehicleChangeLegs, hasLength(2));
+    expect(
+      trip.sortedVehicleChangeLegs.first.vehicle?.label,
+      'Innova · KL-43-FCG-5676',
+    );
+    expect(
+      trip.sortedVehicleChangeLegs.last.vehicle?.label,
+      'Bhhujar · KL-65-BHD-9090',
+    );
+  });
+
+  testWidgets('dual route timeline shows both legs of flat VC payload',
+      (tester) async {
+    final trip =
+        TripModel.fromJson(vehicleChangeFlatAssignedPayload()).toEntity();
+
+    await tester.pumpWidget(_wrap(TripDualRouteTimeline(trip: trip)));
+    await tester.pump();
+
+    expect(find.text(TripsStrings.vehicleChangeLegLabel(1)), findsOneWidget);
+    expect(find.text(TripsStrings.vehicleChangeLegLabel(2)), findsOneWidget);
+    expect(
+      find.textContaining('PRWA-51, Palathuruth'),
+      findsWidgets,
+    );
+    expect(find.textContaining('SNRA/53, Padamughal'), findsWidgets);
+    expect(find.text('Innova · KL-43-FCG-5676'), findsOneWidget);
+    expect(find.text('Bhhujar · KL-65-BHD-9090'), findsOneWidget);
+    expect(find.text('5.8 km · 12 min'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('route card totals both legs of flat VC payload',
+      (tester) async {
+    final trip =
+        TripModel.fromJson(vehicleChangeFlatAssignedPayload()).toEntity();
+
+    await tester.pumpWidget(_wrap(TripRouteCard(trip: trip)));
+    await tester.pump();
+
+    expect(find.text(TripsStrings.vehicleChangeLegLabel(1)), findsOneWidget);
+    expect(find.text(TripsStrings.vehicleChangeLegLabel(2)), findsOneWidget);
+    // 5.84 + 5.84 km across both legs, 12 + 12 min.
+    expect(find.text('12 km'), findsOneWidget);
+    expect(find.text('24 min'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('info section lists each flat VC leg with its vehicle',
+      (tester) async {
+    final trip =
+        TripModel.fromJson(vehicleChangeFlatAssignedPayload()).toEntity();
+
+    await tester.pumpWidget(_wrap(TripInfoSection(trip: trip)));
+    await tester.pump();
+
+    expect(find.text('PRWA-51 -> SNRA/53'), findsOneWidget);
+    expect(find.text('SNRA/53 -> PRWA-51'), findsOneWidget);
+    expect(
+      find.text('Innova · KL-43-FCG-5676 · 5.8 km · 12 min'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Bhhujar · KL-65-BHD-9090 · 5.8 km · 12 min'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('flat VC bottom bar keeps single Start trip CTA',
+      (tester) async {
+    final trip =
+        TripModel.fromJson(vehicleChangeFlatAssignedPayload()).toEntity();
+
+    await tester.pumpWidget(
+      _wrap(
+        TripDetailsBottomBar(
+          trip: trip,
+          canCloseTrip: false,
+          expensesReady: false,
+          expensesTotal: 0,
+          onStartTrip: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(TripsStrings.startTrip), findsOneWidget);
+    expect(find.text(TripsStrings.startVehicleLeg(1)), findsNothing);
   });
 
   testWidgets('type chips show Vehicle change for VC parent', (tester) async {

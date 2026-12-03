@@ -2,6 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,14 +59,16 @@ class TripInfoSection extends StatelessWidget {
               value: trip.secondaryVehicle!.label,
             ),
           ],
-          for (final leg in trip.vehicleChangeLegs) ...[
+          for (final leg in trip.sortedVehicleChangeLegs) ...[
             const Divider(height: 1, color: AppColors.divider),
             _InfoRow(
               icon: Icons.route_outlined,
               label: TripsStrings.vehicleChangeLegLabel(leg.legIndex),
-              value: leg.vehicle == null
-                  ? leg.routeLabel
-                  : '${leg.routeLabel} · ${leg.vehicle!.label}',
+              value: leg.routeLabel,
+              subtitle: [
+                if (leg.vehicle != null) leg.vehicle!.label,
+                TripsStrings.legDistanceEta(leg.distanceKm, leg.etaMinutes),
+              ].join(' · '),
             ),
           ],
           const Divider(height: 1, color: AppColors.divider),
@@ -89,11 +92,13 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.subtitle,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +133,15 @@ class _InfoRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: AppTextStyles.caption(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

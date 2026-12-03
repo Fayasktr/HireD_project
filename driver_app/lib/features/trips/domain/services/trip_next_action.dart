@@ -1,6 +1,7 @@
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_vehicle.dart';
 
 /// Next driver action for resume after app kill / reopen.
 enum TripNextActionKind {
@@ -129,6 +130,17 @@ extension TripVehicleChangeX on Trip {
       category == TripCategory.vehicleChange &&
       parentTripId == null &&
       legs.isNotEmpty;
+
+  /// Flat Vehicle Change payload: routes live in `vehicleChangeDetails.legs`
+  /// (no nested child legs), e.g. TRP-20261203-2020.
+  bool get hasVehicleChangeDetails =>
+      category == TripCategory.vehicleChange && vehicleChangeLegs.isNotEmpty;
+
+  List<TripVehicleChangeLeg> get sortedVehicleChangeLegs {
+    final copy = List<TripVehicleChangeLeg>.from(vehicleChangeLegs);
+    copy.sort((a, b) => a.legIndex.compareTo(b.legIndex));
+    return copy;
+  }
 
   List<TripLeg> get sortedLegs {
     final copy = List<TripLeg>.from(legs);

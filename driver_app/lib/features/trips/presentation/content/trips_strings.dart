@@ -152,6 +152,12 @@ class TripsStrings {
   static const String stepLeg2Expenses = 'V2 spend';
   static const String stepExchangeCompleted = 'Done';
   static String vehicleChangeLegLabel(int legIndex) => 'Vehicle $legIndex leg';
+  static String legDistanceEta(double distanceKm, int etaMinutes) {
+    final km = distanceKm % 1 == 0
+        ? distanceKm.toStringAsFixed(0)
+        : distanceKm.toStringAsFixed(1);
+    return '$km km · $etaMinutes min';
+  }
   static String startVehicleLeg(int legIndex) => 'Start vehicle $legIndex';
   static String closeVehicleLeg(int legIndex) => 'Close vehicle $legIndex';
   static String expensesForVehicleLeg(int legIndex) =>

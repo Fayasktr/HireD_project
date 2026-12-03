@@ -17,12 +17,23 @@ class TripRouteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isVc = trip.isVehicleChangeExchange;
-    final distance = isVc
+    // Parent exchange legs win; flat payloads sum vehicleChangeDetails legs.
+    final isVc = trip.isVehicleChangeExchange || trip.hasVehicleChangeDetails;
+    final distance = trip.isVehicleChangeExchange
         ? trip.sortedLegs.fold<double>(0, (sum, l) => sum + l.distanceKm)
+        : trip.hasVehicleChangeDetails
+        ? trip.sortedVehicleChangeLegs.fold<double>(
+            0,
+            (sum, l) => sum + l.distanceKm,
+          )
         : trip.distanceKm;
-    final eta = isVc
+    final eta = trip.isVehicleChangeExchange
         ? trip.sortedLegs.fold<int>(0, (sum, l) => sum + l.etaMinutes)
+        : trip.hasVehicleChangeDetails
+        ? trip.sortedVehicleChangeLegs.fold<int>(
+            0,
+            (sum, l) => sum + l.etaMinutes,
+          )
         : trip.etaMinutes;
 
     return TripSurfaceCard(

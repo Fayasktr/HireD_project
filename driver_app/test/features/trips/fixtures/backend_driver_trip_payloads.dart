@@ -516,6 +516,95 @@ Map<String, dynamic> vehicleChangeWithVehiclesPayload() {
   };
 }
 
+/// Real flat Vehicle Change response (TRP-20261203-2020, Dec 2026):
+/// single assigned trip, both routes only in `vehicleChangeDetails.legs`.
+Map<String, dynamic> vehicleChangeFlatAssignedPayload() {
+  Map<String, dynamic> vehicle(String id, String model, String reg) => {
+        'id': id,
+        'makeAndModel': model,
+        'registrationNumber': reg,
+        'transmission': 'MANUAL',
+        'fuelType': 'PETROL',
+        'vehicleType': 'CAR',
+        'automatic': false,
+        'isElectric': false,
+      };
+
+  final primary = vehicle(
+    '3c71dbe4-cd9d-4974-85cd-5ea3597393ee',
+    'Innova',
+    'KL-43-FCG-5676',
+  );
+  final secondary = vehicle(
+    '20a5812b-4371-47d4-a74e-8f5bb21e45fe',
+    'Bhhujar',
+    'KL-65-BHD-9090',
+  );
+  const pickupAddress =
+      'PRWA-51, Palathuruth, Ponnurunni, Vyttila, Kochi, Keralam 682017, India';
+  const dropAddress =
+      'SNRA/53, Padamughal, Kochi, Kakkanad, Keralam 682030, India';
+
+  return {
+    ...backendDriverTripBase(
+      id: 'fc89c09a-ab5a-4449-bb6d-c20fd2caa8b3',
+      code: 'TRP-20261203-2020',
+      category: 'VEHICLE_CHANGE',
+      status: 'assigned',
+      company: 'John Honay',
+      contactName: 'Sanjana',
+      contactPhone: '+919900990099',
+      contactCompanyLabel: 'John Honay',
+      pickupAddress: pickupAddress,
+      dropAddress: dropAddress,
+      distanceKm: 5.84,
+      etaMinutes: 12,
+      notes: 'Priority dispatch',
+    ),
+    'pickup': _coord(9.980063, 76.299428),
+    'destination': _coord(10.00307, 76.335154),
+    'pickupShortName': 'PRWA-51',
+    'dropShortName': 'SNRA/53',
+    'routeShortLabel': 'PRWA-51 -> SNRA/53',
+    'vehicle': primary,
+    'secondaryVehicle': secondary,
+    'vehicleChangeDetails': {
+      'primaryVehicle': primary,
+      'secondaryVehicle': secondary,
+      'legs': [
+        {
+          'leg': 1,
+          'role': 'PRIMARY',
+          'vehicle': primary,
+          'pickup': _coord(9.980063, 76.299428),
+          'destination': _coord(10.00307, 76.335154),
+          'pickupAddress': pickupAddress,
+          'dropAddress': dropAddress,
+          'pickupShortName': 'PRWA-51',
+          'dropShortName': 'SNRA/53',
+          'routeShortLabel': 'PRWA-51 -> SNRA/53',
+          'distanceKm': 5.84,
+          'etaMinutes': 12,
+        },
+        {
+          'leg': 2,
+          'role': 'SECONDARY',
+          'vehicle': secondary,
+          'pickup': _coord(10.00307, 76.335154),
+          'destination': _coord(9.980063, 76.299428),
+          'pickupAddress': dropAddress,
+          'dropAddress': pickupAddress,
+          'pickupShortName': 'SNRA/53',
+          'dropShortName': 'PRWA-51',
+          'routeShortLabel': 'SNRA/53 -> PRWA-51',
+          'distanceKm': 5.84,
+          'etaMinutes': 12,
+        },
+      ],
+    },
+  };
+}
+
 Map<String, dynamic> ongoingResumableClosurePayload({
   int savedExpenseCount = 0,
   bool zeroExpensesConfirmed = false,

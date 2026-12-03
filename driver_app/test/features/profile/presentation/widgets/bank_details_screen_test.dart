@@ -192,5 +192,42 @@ void main() {
       expect(find.text(ProfileStrings.labelAccountHolder), findsOneWidget);
       expect(find.text(ProfileStrings.bankSaveAccountLabel), findsOneWidget);
     });
+
+    testWidgets('back from the add-bank form returns to the previous screen',
+        (tester) async {
+      repository.bankResult = const Left(NotFoundFailure());
+
+      tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BankDetailsScreen(controller: controller),
+                  ),
+                ),
+                child: const Text('open bank'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open bank'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BankDetailsScreen), findsOneWidget);
+      expect(controller.isAdding, isTrue);
+
+      // Add mode must not trap the driver — back leaves without saving.
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BankDetailsScreen), findsNothing);
+      expect(find.text('open bank'), findsOneWidget);
+    });
   });
 }

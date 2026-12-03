@@ -150,7 +150,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
         final controller = widget.controller;
 
         return PopScope(
-          canPop: !controller.isEditing,
+          // Add mode (no account yet) must be leavable without saving;
+          // only editing an existing account intercepts back.
+          canPop: !controller.isEditing || controller.isAdding,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) _handleBack();
           },

@@ -151,14 +151,14 @@ export const TripFilterDrawer: React.FC<TripFilterDrawerProps> = ({
           </div>
         </div>
 
-        {/* Entity Type */}
+        {/* Client Type */}
         <div className="space-y-2 pt-2 border-t border-border">
           <label
             htmlFor="filter-entity-type"
             className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted"
           >
             <Layers className="w-3.5 h-3.5 text-primary" />
-            <span>Entity Type</span>
+            <span>Client Type</span>
           </label>
           <Select
             id="filter-entity-type"
@@ -173,21 +173,21 @@ export const TripFilterDrawer: React.FC<TripFilterDrawerProps> = ({
               }))
             }}
             options={[
-              { value: 'ALL', label: 'All Entities' },
-              { value: 'B2B', label: 'B2B Corporate' },
-              { value: 'B2C', label: 'B2C Retail' },
+              { value: 'ALL', label: 'All Clients' },
+              { value: 'B2B', label: 'Company' },
+              { value: 'B2C', label: 'Individual (Retail)' },
             ]}
           />
         </div>
 
-        {/* B2B Category */}
+        {/* Company Trip Category */}
         {draft.entityType !== 'B2C' && (
           <div className="space-y-2">
             <label
               htmlFor="filter-category"
               className="block text-xs font-semibold uppercase tracking-wider text-text-muted"
             >
-              B2B Trip Category
+              Company Trip Category
             </label>
             <Select
               id="filter-category"
@@ -206,14 +206,14 @@ export const TripFilterDrawer: React.FC<TripFilterDrawerProps> = ({
           </div>
         )}
 
-        {/* B2C Trip Type */}
+        {/* Retail Trip Type */}
         {draft.entityType !== 'B2B' && (
           <div className="space-y-2">
             <label
               htmlFor="filter-b2c-type"
               className="block text-xs font-semibold uppercase tracking-wider text-text-muted"
             >
-              B2C Trip Type
+              Retail Trip Type
             </label>
             <Select
               id="filter-b2c-type"
@@ -225,7 +225,7 @@ export const TripFilterDrawer: React.FC<TripFilterDrawerProps> = ({
                 }))
               }
               options={[
-                { value: 'ALL', label: 'All B2C Types' },
+                { value: 'ALL', label: 'All Retail Types' },
                 { value: 'ONE_WAY', label: 'One Way' },
                 { value: 'ROUND_TRIP', label: 'Round Trip' },
               ]}

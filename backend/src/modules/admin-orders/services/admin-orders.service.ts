@@ -53,6 +53,7 @@ import {
   SplitPayoutDto,
   SplitPayoutResponseDto,
   TriageOrdersResponseDto,
+  UpdateAdminOrderDto,
 } from '../types/admin-orders.types';
 import { OrderAnalyticsService } from './order-analytics.service';
 import { OrderAttemptTreeService } from './order-attempt-tree.service';
@@ -119,12 +120,27 @@ export class AdminOrdersService implements IAdminOrdersService {
     orderId: string,
     actor?: OrderActorContext,
     driverId?: string,
+    routeOverride?: {
+      distanceKm?: number;
+      pickupLatitude?: number;
+      pickupLongitude?: number;
+      dropLatitude?: number;
+      dropLongitude?: number;
+    },
   ): Promise<OrderEstimateResponseDto> {
-    return this.fareEstimate.getOrderEstimate(orderId, actor, driverId);
+    return this.fareEstimate.getOrderEstimate(orderId, actor, driverId, routeOverride);
   }
 
   public listCandidateDrivers(query: ListCandidateDriversQueryDto): Promise<CandidateDriverItemDto[]> {
     return this.dispatch.listCandidateDrivers(query);
+  }
+
+  public updateOrder(
+    orderId: string,
+    dto: UpdateAdminOrderDto,
+    actor?: OrderActorContext,
+  ): Promise<AdminOrderResponseDto> {
+    return this.intakeTriage.updateOrder(orderId, dto, actor);
   }
 
   public acceptOrder(

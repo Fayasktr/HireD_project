@@ -138,6 +138,7 @@ function toPrismaTrip(trip: TripRecord, concerns: any[] = []) {
 function makeRepository(overrides: Partial<IDriverTripsRepository> = {}): IDriverTripsRepository {
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
+    hasOngoingTrip: vi.fn().mockResolvedValue(false),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
     findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
@@ -604,9 +605,10 @@ describe('Start trip', () => {
   });
 
   it('uses a conditional update and stores null coordinates when GPS is unavailable', async () => {
+    const findFirst = vi.fn().mockResolvedValue(null);
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const update = vi.fn().mockResolvedValue(toPrismaTrip({ ...assignedTrip, status: 'ONGOING', startedAt: serverTime }));
-    const transaction = vi.fn(async (operation) => operation({ trip: { updateMany, update } }));
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, updateMany, update } }));
     const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
 
     await repository.startAssignedTrip({
@@ -745,6 +747,108 @@ describe('Start trip', () => {
     expect(result).toMatchObject({ uploadUrl: 'https://s3.example.test/upload', expiresAt: '2026-10-12T05:15:00.000Z' });
     expect(result.objectKey).toMatch(new RegExp(`^trip-start-selfies/${assignedTrip.driverId}/${assignedTrip.id}/`));
     expect(storage.createUploadUrl).toHaveBeenCalledWith(result.objectKey, 'image/jpeg');
+  });
+
+  it('rejects start selfie upload when driver already has an ongoing trip', async () => {
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      hasOngoingTrip: vi.fn().mockResolvedValue(true),
+    });
+    const storage = makeStorage();
+
+    await expect(new DriverTripsService(repository, storage).requestStartSelfieUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/jpeg' },
+    )).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Complete your ongoing trip before starting another trip',
+    });
+    expect(repository.hasOngoingTrip).toHaveBeenCalledWith(assignedTrip.driverId, assignedTrip.id);
+    expect(storage.createUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it('rejects start selfie upload when trip is not found or not assigned', async () => {
+    const storage = makeStorage();
+
+    await expect(new DriverTripsService(makeRepository(), storage).requestStartSelfieUpload(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      { contentType: 'image/jpeg' },
+    )).rejects.toMatchObject({ statusCode: 404 });
+
+    const ongoingRecord = { ...assignedTrip, status: 'ONGOING' };
+    const ongoingRepo = makeRepository({ findByIdForDriver: vi.fn().mockResolvedValue(ongoingRecord) });
+    await expect(new DriverTripsService(ongoingRepo, storage).requestStartSelfieUpload(
+      ongoingRecord.driverId,
+      ongoingRecord.id,
+      { contentType: 'image/jpeg' },
+    )).rejects.toMatchObject({ statusCode: 409, message: 'Only an assigned trip can be started' });
+    expect(storage.createUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it('rejects starting a trip when driver already has an ongoing trip', async () => {
+    const repository = makeRepository({
+      findByIdForDriver: vi.fn().mockResolvedValue(assignedTrip),
+      hasOngoingTrip: vi.fn().mockResolvedValue(true),
+    });
+    const storage = makeStorage();
+
+    await expect(new DriverTripsService(repository, storage, () => serverTime).startTrip(
+      assignedTrip.driverId,
+      assignedTrip.id,
+      dto,
+    )).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Complete your ongoing trip before starting another trip',
+    });
+    expect(repository.startAssignedTrip).not.toHaveBeenCalled();
+  });
+
+  it('rejects starting an assigned trip inside repository transaction when an ongoing trip exists', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: 'ongoing-trip-id' });
+    const updateMany = vi.fn();
+    const transaction = vi.fn(async (operation) => operation({ trip: { findFirst, updateMany } }));
+    const repository = new PrismaDriverTripsRepository({ $transaction: transaction } as any);
+
+    await expect(repository.startAssignedTrip({
+      tripId: assignedTrip.id,
+      driverId: assignedTrip.driverId,
+      selfiePath: dto.selfiePath,
+      startOdometerReading: dto.startOdometerReading,
+      startOdometerPhotoPath: dto.startOdometerPhotoPath,
+      vehiclePhotos: dto.vehiclePhotos,
+      secondaryVehiclePhotos: null,
+      handoverChecklist: null,
+      customChecklistItems: null,
+      startedAt: serverTime,
+      location: null,
+    })).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Complete your ongoing trip before starting another trip',
+    });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { driverId: assignedTrip.driverId, status: 'ONGOING', id: { not: assignedTrip.id } },
+      select: { id: true },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('checks whether driver has another ongoing trip via PrismaDriverTripsRepository.hasOngoingTrip', async () => {
+    const findFirst = vi.fn().mockResolvedValueOnce({ id: 'ongoing-trip-id' }).mockResolvedValueOnce(null);
+    const repository = new PrismaDriverTripsRepository({ trip: { findFirst } } as any);
+
+    await expect(repository.hasOngoingTrip(assignedTrip.driverId, assignedTrip.id)).resolves.toBe(true);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { driverId: assignedTrip.driverId, status: 'ONGOING', id: { not: assignedTrip.id } },
+      select: { id: true },
+    });
+
+    await expect(repository.hasOngoingTrip(assignedTrip.driverId)).resolves.toBe(false);
+    expect(findFirst).toHaveBeenLastCalledWith({
+      where: { driverId: assignedTrip.driverId, status: 'ONGOING' },
+      select: { id: true },
+    });
   });
 
   it('rejects a selfie key that was not issued for this trip', async () => {

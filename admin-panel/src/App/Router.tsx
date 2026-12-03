@@ -6,7 +6,6 @@ import {
   DASHBOARD,
   ORDERS,
   TRIPS,
-  TRIP_LOGS,
   LIVE_MONITOR,
   COMPANIES,
   COMPANY_DETAIL,
@@ -53,9 +52,6 @@ const TripsPage = lazy(() =>
 )
 const TripDetailPage = lazy(() =>
   import('@/Features/Trips/Pages/TripDetailPage').then((m) => ({ default: m.TripDetailPage }))
-)
-const TripLogsPage = lazy(() =>
-  import('@/Features/TripLogs/Pages/TripLogsPage').then((m) => ({ default: m.TripLogsPage }))
 )
 const LiveMonitorPage = lazy(() =>
   import('@/Features/Telemetry/Pages/LiveMonitorPage').then((m) => ({ default: m.LiveMonitorPage }))
@@ -191,19 +187,6 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <TripDetailPage />
-                  </Suspense>
-                ),
-              },
-            ],
-          },
-          {
-            element: <RequirePermission permission="trip_logs:view" />,
-            children: [
-              {
-                path: TRIP_LOGS,
-                element: (
-                  <Suspense fallback={<PageLoader />}>
-                    <TripLogsPage />
                   </Suspense>
                 ),
               },

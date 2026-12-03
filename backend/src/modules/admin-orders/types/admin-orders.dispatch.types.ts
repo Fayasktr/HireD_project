@@ -365,6 +365,13 @@ export interface EditPreStartTripDto {
   notes?: string | null;
   company?: string;
   otpRequired?: boolean;
+  tripAmount?: number;
+  customChecklistConfig?: Array<{
+    id: string;
+    label: string;
+    type?: 'checkbox' | 'photo' | 'number' | 'text';
+    required?: boolean;
+  }> | null;
   driverMessage?: string | null;
   reason?: string;
   opsOverrideConfirm?: boolean;

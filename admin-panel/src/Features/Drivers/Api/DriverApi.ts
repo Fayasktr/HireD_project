@@ -423,12 +423,14 @@ export const driverApi = {
     }
   },
 
-  getDriverBankDetails: async (driverId: string): Promise<DriverBankDetails> => {
+  getDriverBankDetails: async (driverId: string): Promise<DriverBankDetails | null> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BANK(driverId))
       return res.data?.data || res.data
     } catch (err) {
-      throw toApiError(err)
+      const apiErr = toApiError(err)
+      if (apiErr.status === 404) return null
+      throw apiErr
     }
   },
 

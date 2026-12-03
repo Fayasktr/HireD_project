@@ -254,35 +254,39 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         </div>
 
-        {/* Single Operating Region badge (when company operates in 1 region) */}
-        {companyRegions.length === 1 && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-            <MapPin size={14} className="text-[#6F2794] shrink-0" />
-            <span>
-              Operating Region:{' '}
-              <strong className="text-slate-900">{formatRegionLabel(companyRegions[0])}</strong>
-            </span>
-          </div>
-        )}
+        {/* Single Operating Region & Estimated Route Travel Time (2-column row) */}
+        {(companyRegions.length === 1 ||
+          (typeof estimatedEtaMinutes === 'number' && estimatedEtaMinutes > 0)) && (
+          <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {companyRegions.length === 1 && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 min-w-0">
+                <MapPin size={14} className="text-[#6F2794] shrink-0" />
+                <span className="truncate">
+                  Operating Region:{' '}
+                  <strong className="text-slate-900">{formatRegionLabel(companyRegions[0])}</strong>
+                </span>
+              </div>
+            )}
 
-        {/* Estimated Route Travel Time (shown once From & To are selected) */}
-        {typeof estimatedEtaMinutes === 'number' && estimatedEtaMinutes > 0 && (
-          <div
-            data-testid="booking-route-eta-banner"
-            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-50/70 border border-purple-200/80 text-xs text-slate-700"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Clock size={14} className="text-[#6F2794] shrink-0" />
-              <span className="truncate">
-                Est. Travel Time:{' '}
-                <strong className="text-[#6F2794]">~{formatEtaDuration(estimatedEtaMinutes)}</strong>
-                {typeof estimatedDistanceKm === 'number' && estimatedDistanceKm > 0
-                  ? ` (${estimatedDistanceKm} km)`
-                  : ''}
-              </span>
-            </div>
-            {isEstimatingRoute && (
-              <span className="text-[11px] text-slate-500 shrink-0">Updating...</span>
+            {typeof estimatedEtaMinutes === 'number' && estimatedEtaMinutes > 0 && (
+              <div
+                data-testid="booking-route-eta-banner"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-50/70 border border-purple-200/80 text-xs text-slate-700 min-w-0"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock size={14} className="text-[#6F2794] shrink-0" />
+                  <span className="truncate">
+                    Est. Travel Time:{' '}
+                    <strong className="text-[#6F2794]">~{formatEtaDuration(estimatedEtaMinutes)}</strong>
+                    {typeof estimatedDistanceKm === 'number' && estimatedDistanceKm > 0
+                      ? ` (${estimatedDistanceKm} km)`
+                      : ''}
+                  </span>
+                </div>
+                {isEstimatingRoute && (
+                  <span className="text-[11px] text-slate-500 shrink-0">Updating...</span>
+                )}
+              </div>
             )}
           </div>
         )}

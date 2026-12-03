@@ -95,7 +95,7 @@ describe('Commercial Payroll & Driver Settlement Desk (Phase 2)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: /Commercial Payroll & Driver Settlement Desk/i })
+        screen.getByRole('heading', { name: /Driver Payroll & Settlements/i })
       ).toBeInTheDocument()
     })
 

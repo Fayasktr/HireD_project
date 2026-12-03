@@ -1,4 +1,5 @@
 import { ConflictError } from '@shared/errors/app.error';
+import { estimateTransit } from '@shared/utils/distance.util';
 import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
 import { assertDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -125,7 +126,15 @@ export async function applyPreStartTripEdit(
         scheduledAt: true,
         scheduledStartAt: true,
         scheduledEndAt: true,
-        route: { select: { etaMinutes: true } },
+        route: {
+          select: {
+            etaMinutes: true,
+            pickupLatitude: true,
+            pickupLongitude: true,
+            destinationLatitude: true,
+            destinationLongitude: true,
+          },
+        },
         updatedAt: true,
         contact: { select: { contactName: true, contactPhone: true } },
         b2cDetail: { select: { id: true } },
@@ -160,6 +169,20 @@ export async function applyPreStartTripEdit(
     if (dto.notes !== undefined) tripData.notes = dto.notes;
     if (dto.company !== undefined) tripData.company = dto.company;
     if (dto.otpRequired !== undefined) tripData.otpRequired = dto.otpRequired;
+    if (dto.tripAmount !== undefined) {
+      tripData.commercial = {
+        upsert: {
+          create: { tripAmount: dto.tripAmount },
+          update: { tripAmount: dto.tripAmount },
+        },
+      };
+    }
+    if (dto.customChecklistConfig !== undefined) {
+      tripData.customChecklistConfig =
+        dto.customChecklistConfig === null
+          ? Prisma.DbNull
+          : (dto.customChecklistConfig as Prisma.InputJsonValue);
+    }
     if (dto.pickupRegionId !== undefined) {
       tripData.pickupRegion =
         dto.pickupRegionId === null ? { disconnect: true } : { connect: { id: dto.pickupRegionId } };
@@ -173,6 +196,45 @@ export async function applyPreStartTripEdit(
     if (dto.dropAddress !== undefined) routeData.dropAddress = dto.dropAddress;
     if (dto.dropLatitude !== undefined) routeData.destinationLatitude = new Prisma.Decimal(dto.dropLatitude);
     if (dto.dropLongitude !== undefined) routeData.destinationLongitude = new Prisma.Decimal(dto.dropLongitude);
+
+    const coordsChanged =
+      dto.pickupLatitude !== undefined ||
+      dto.pickupLongitude !== undefined ||
+      dto.dropLatitude !== undefined ||
+      dto.dropLongitude !== undefined;
+
+    let recalculatedTransit: { distanceKm: number; etaMinutes: number } | null = null;
+    if (coordsChanged && existing?.route) {
+      const pLat =
+        dto.pickupLatitude ??
+        (existing.route.pickupLatitude != null ? Number(existing.route.pickupLatitude) : NaN);
+      const pLng =
+        dto.pickupLongitude ??
+        (existing.route.pickupLongitude != null ? Number(existing.route.pickupLongitude) : NaN);
+      const dLat =
+        dto.dropLatitude ??
+        (existing.route.destinationLatitude != null
+          ? Number(existing.route.destinationLatitude)
+          : NaN);
+      const dLng =
+        dto.dropLongitude ??
+        (existing.route.destinationLongitude != null
+          ? Number(existing.route.destinationLongitude)
+          : NaN);
+      if (
+        Number.isFinite(pLat) &&
+        Number.isFinite(pLng) &&
+        Number.isFinite(dLat) &&
+        Number.isFinite(dLng)
+      ) {
+        recalculatedTransit = estimateTransit(
+          { latitude: pLat, longitude: pLng },
+          { latitude: dLat, longitude: dLng },
+        );
+        routeData.distanceKm = new Prisma.Decimal(recalculatedTransit.distanceKm);
+        routeData.etaMinutes = recalculatedTransit.etaMinutes;
+      }
+    }
 
     const hasContactChange = dto.contactName !== undefined || dto.contactPhone !== undefined;
     const nextContactName = dto.contactName ?? existing?.contact?.contactName ?? '';
@@ -235,15 +297,40 @@ export async function applyPreStartTripEdit(
       if (dto.dropAddress !== undefined) orderRoute.dropAddress = dto.dropAddress;
       if (dto.dropLatitude !== undefined) orderRoute.dropLatitude = dto.dropLatitude;
       if (dto.dropLongitude !== undefined) orderRoute.dropLongitude = dto.dropLongitude;
+      if (recalculatedTransit) {
+        orderRoute.distanceKm = recalculatedTransit.distanceKm;
+        orderRoute.etaMinutes = recalculatedTransit.etaMinutes;
+      }
 
       const orderContact: Prisma.OrderContactCreateWithoutOrderInput = {};
       if (dto.contactName !== undefined) orderContact.contactName = dto.contactName;
       if (dto.contactPhone !== undefined) orderContact.contactPhone = dto.contactPhone;
-      if (existing?.b2cDetail && dto.customerEmail !== undefined) orderContact.contactEmail = dto.customerEmail;
+      if (dto.customerEmail !== undefined) orderContact.contactEmail = dto.customerEmail;
+      if (dto.extraContactPhone !== undefined) {
+        orderContact.additionalPhones = dto.extraContactPhone ? [dto.extraContactPhone] : [];
+      }
 
       const orderData: Prisma.OrderUpdateInput = {
           ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
           ...(dto.otpRequired !== undefined ? { otpRequired: dto.otpRequired } : {}),
+          ...(dto.tripAmount !== undefined
+            ? {
+                fare: {
+                  upsert: {
+                    create: { amount: dto.tripAmount, fareConfirmedAt: new Date() },
+                    update: { amount: dto.tripAmount, fareConfirmedAt: new Date() },
+                  },
+                },
+              }
+            : {}),
+          ...(dto.customChecklistConfig !== undefined
+            ? {
+                customChecklistConfig:
+                  dto.customChecklistConfig === null
+                    ? Prisma.DbNull
+                    : (dto.customChecklistConfig as Prisma.InputJsonValue),
+              }
+            : {}),
           ...(dto.pickupRegionId !== undefined
             ? { pickupRegion: dto.pickupRegionId === null ? { disconnect: true } : { connect: { id: dto.pickupRegionId } } }
             : {}),

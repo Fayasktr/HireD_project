@@ -155,7 +155,6 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-page border border-border text-[10px] font-semibold text-text-muted">
                     <MapPin className="w-3 h-3 text-primary shrink-0" />
                     {tripRegion.name}
-                    {tripRegion.code ? ` (${tripRegion.code})` : ''}
                   </span>
                 )}
               </div>

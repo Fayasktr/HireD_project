@@ -220,7 +220,7 @@ describe('Admin Authentication System - Automated Test Suite', () => {
     await user.click(getSubmitButton())
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Orders Inbox' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Company Orders' })).toBeInTheDocument()
     })
   })
 

@@ -217,7 +217,8 @@ describe('Order Category DTO Mapping & Admin UI Display', () => {
       workType: 'Periodic Service',
       otpRequired: false,
       customChecklistConfig: [
-        { id: 'c1', label: 'Collect service invoice', type: 'BOOLEAN', required: true },
+        { id: 'c1', label: 'Collect service invoice', type: 'photo', required: true },
+        { id: 'c2', label: 'Advisor remarks', type: 'text', required: false },
       ],
     }
     mockDetailOrder(otherWorksOrder)
@@ -239,6 +240,9 @@ describe('Order Category DTO Mapping & Admin UI Display', () => {
     expect(screen.getByText('Periodic Service')).toBeInTheDocument()
     expect(screen.getByText('OTP Not Required')).toBeInTheDocument()
     expect(screen.getByText('Collect service invoice')).toBeInTheDocument()
+    expect(screen.getByText('Photo')).toBeInTheDocument()
+    expect(screen.getByText('Advisor remarks')).toBeInTheDocument()
+    expect(screen.getByText('Text')).toBeInTheDocument()
 
     // 2. RETURN with Yard Receiver OTP & Credit Hold
     const returnOrder: Order = {

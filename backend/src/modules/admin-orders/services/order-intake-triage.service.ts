@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
-import { NotFoundError, BadRequestError, ForbiddenError } from '@shared/errors/app.error';
+import { NotFoundError, BadRequestError, ForbiddenError, ConflictError } from '@shared/errors/app.error';
 import { estimateTransit } from '@shared/utils/distance.util';
 import { IEmailService } from '@shared/utils/email.util';
 import { logger } from '@shared/utils/logger.util';
@@ -26,6 +26,7 @@ import {
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   TriageOrdersResponseDto,
+  UpdateAdminOrderDto,
 } from '../types/admin-orders.types';
 import { OrderDispatchService } from './order-dispatch.service';
 
@@ -225,6 +226,127 @@ export class OrderIntakeTriageService {
     });
 
     return { order: order.toDetailJSON(), suggestedDrivers };
+  }
+
+  // edit unstarted order details before trip start (FR-1101)
+  public async updateOrder(
+    orderId: string,
+    dto: UpdateAdminOrderDto,
+    actor?: OrderActorContext,
+  ): Promise<AdminOrderResponseDto> {
+    if (dto.amount !== undefined && dto.amount !== null && actor?.role === 'OPERATIONS_EXECUTIVE') {
+      throw new ForbiddenError('Only Accounts and Admin can edit order amounts.');
+    }
+
+    const existing = await this.repo.findOrderDetailsById(orderId);
+    if (!existing) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (actor?.regionIds) {
+      resolveRegionScope(actor, existing.pickupRegionId ?? undefined);
+      if (dto.pickupRegionId) {
+        resolveRegionScope(actor, dto.pickupRegionId);
+      }
+    }
+
+    if (existing.status === OrderStatus.REJECTED || existing.status === OrderStatus.CANCELLED) {
+      throw new ConflictError(`Cannot edit order in ${existing.status} status.`);
+    }
+
+    if (existing.trip && existing.trip.status !== 'ASSIGNED') {
+      throw new ConflictError('Order cannot be edited once the trip has started or closed.');
+    }
+
+    const pickupLatitude = dto.pickupLatitude ?? existing.pickupLatitude;
+    const pickupLongitude = dto.pickupLongitude ?? existing.pickupLongitude;
+    const dropLatitude = dto.dropLatitude ?? existing.dropLatitude;
+    const dropLongitude = dto.dropLongitude ?? existing.dropLongitude;
+
+    const coordsChanged =
+      dto.pickupLatitude !== undefined ||
+      dto.pickupLongitude !== undefined ||
+      dto.dropLatitude !== undefined ||
+      dto.dropLongitude !== undefined;
+
+    let distanceKm: number | undefined;
+    let etaMinutes: number | undefined;
+    if (
+      coordsChanged &&
+      pickupLatitude != null &&
+      pickupLongitude != null &&
+      dropLatitude != null &&
+      dropLongitude != null
+    ) {
+      const estimate = estimateTransit(
+        { latitude: pickupLatitude, longitude: pickupLongitude },
+        { latitude: dropLatitude, longitude: dropLongitude },
+      );
+      distanceKm = estimate.distanceKm;
+      etaMinutes = estimate.etaMinutes;
+    }
+
+    const scheduledAt =
+      dto.scheduledAt !== undefined
+        ? dto.scheduledAt instanceof Date
+          ? dto.scheduledAt
+          : new Date(dto.scheduledAt)
+        : undefined;
+
+    const updated = await this.repo.updateOrder(orderId, {
+      ...(dto.pickupRegionId !== undefined ? { pickupRegionId: dto.pickupRegionId } : {}),
+      ...(dto.pickupAddress !== undefined ? { pickupAddress: dto.pickupAddress } : {}),
+      ...(dto.pickupLatitude !== undefined ? { pickupLatitude: dto.pickupLatitude } : {}),
+      ...(dto.pickupLongitude !== undefined ? { pickupLongitude: dto.pickupLongitude } : {}),
+      ...(dto.dropAddress !== undefined ? { dropAddress: dto.dropAddress } : {}),
+      ...(dto.dropLatitude !== undefined ? { dropLatitude: dto.dropLatitude } : {}),
+      ...(dto.dropLongitude !== undefined ? { dropLongitude: dto.dropLongitude } : {}),
+      ...(scheduledAt !== undefined ? { scheduledAt } : {}),
+      ...(dto.vehicleNeeded !== undefined ? { vehicleNeeded: dto.vehicleNeeded } : {}),
+      ...(dto.automatic !== undefined ? { automatic: dto.automatic } : {}),
+      ...(dto.isElectric !== undefined ? { isElectric: dto.isElectric } : {}),
+      ...(dto.contactName !== undefined ? { contactName: dto.contactName } : {}),
+      ...(dto.contactPhone !== undefined ? { contactPhone: dto.contactPhone } : {}),
+      ...(dto.contactEmail !== undefined ? { contactEmail: dto.contactEmail } : {}),
+      ...(dto.additionalPhones !== undefined ? { additionalPhones: dto.additionalPhones } : {}),
+      ...(dto.workType !== undefined ? { workType: dto.workType } : {}),
+      ...(dto.otpRequired !== undefined ? { otpRequired: dto.otpRequired } : {}),
+      ...(dto.yardRuleRequired !== undefined ? { yardRuleRequired: dto.yardRuleRequired } : {}),
+      ...(dto.customChecklistConfig !== undefined ? { customChecklistConfig: dto.customChecklistConfig } : {}),
+      ...(dto.amount !== undefined ? { amount: dto.amount } : {}),
+      ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+      ...(distanceKm !== undefined ? { distanceKm } : {}),
+      ...(etaMinutes !== undefined ? { etaMinutes } : {}),
+    });
+
+    const notifyTasks: Promise<unknown>[] = [];
+    if (existing.companyId) {
+      notifyTasks.push(
+        this.notificationService.sendToCompany({
+          companyId: existing.companyId,
+          title: 'Order Details Updated',
+          body: `Order ${existing.code} details were updated before trip start.`,
+          type: 'ORDER_UPDATED_PRESTART',
+          data: { orderId: existing.id, orderCode: existing.code },
+        }),
+      );
+    }
+    if (existing.trip?.driverId) {
+      notifyTasks.push(
+        this.notificationService.sendToDriver({
+          driverId: existing.trip.driverId,
+          title: 'Trip Updated Before Start',
+          body: `Order ${existing.code} details were updated before trip start.`,
+          type: 'TRIP_UPDATED_PRESTART',
+          data: { orderId: existing.id, orderCode: existing.code, tripId: existing.trip.id },
+        }),
+      );
+    }
+    if (notifyTasks.length > 0) {
+      await Promise.allSettled(notifyTasks);
+    }
+
+    return updated.toJSON();
   }
 
   // accept order with chart estimate or permitted fare override and optional dispatch

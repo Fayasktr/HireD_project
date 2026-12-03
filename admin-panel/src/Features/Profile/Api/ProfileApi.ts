@@ -45,7 +45,7 @@ function mapContactToConfig(contact: AdminProfile['contact']): PointOfContactCon
     primaryPhone: contact?.supportPhone || '',
     whatsappNumber: contact?.whatsappOperationsNumber || '',
     emergencyHotline: contact?.emergencyNumber || '',
-    secondaryPhone: '',
+    secondaryPhone: contact?.secondaryPhone || '',
     supportHours: '24/7 Dedicated Ops Desk',
     updatedAt: new Date().toISOString(),
     updatedBy: 'Super Admin',
@@ -158,6 +158,9 @@ export const profileApi = {
     const body: Record<string, string | null> = {}
     if (payload.supportEmail !== undefined) body.supportEmail = payload.supportEmail?.trim() || null
     if (payload.supportPhone !== undefined) body.supportPhone = payload.supportPhone?.trim() || null
+    if (payload.secondaryPhone !== undefined) {
+      body.secondaryPhone = payload.secondaryPhone?.trim() || null
+    }
     if (payload.whatsappOperationsNumber !== undefined) {
       body.whatsappOperationsNumber = payload.whatsappOperationsNumber?.trim() || null
     }
@@ -182,6 +185,7 @@ export const profileApi = {
     localProfile.contact = {
       supportEmail: body.supportEmail ?? localProfile.contact?.supportEmail ?? null,
       supportPhone: body.supportPhone ?? localProfile.contact?.supportPhone ?? null,
+      secondaryPhone: body.secondaryPhone ?? localProfile.contact?.secondaryPhone ?? null,
       whatsappOperationsNumber:
         body.whatsappOperationsNumber ?? localProfile.contact?.whatsappOperationsNumber ?? null,
       emergencyNumber: body.emergencyNumber ?? localProfile.contact?.emergencyNumber ?? null,
@@ -280,6 +284,7 @@ export const profileApi = {
     await this.updateContact({
       supportEmail: payload.email,
       supportPhone: payload.primaryPhone,
+      secondaryPhone: payload.secondaryPhone || null,
       whatsappOperationsNumber: payload.whatsappNumber,
       emergencyNumber: payload.emergencyHotline || null,
     })

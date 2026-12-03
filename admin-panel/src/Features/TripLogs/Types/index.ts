@@ -42,34 +42,6 @@ export interface TripActivityLogItem {
   createdAt: string
 }
 
-export interface TripLogsPagination {
-  page: number
-  limit: number
-  total: number
-  totalPages: number
-  hasNextPage: boolean
-  hasPreviousPage: boolean
-}
-
-export interface TripLogsQueryParams {
-  page?: number
-  limit?: number
-  search?: string
-  tripId?: string
-  eventType?: TripActivityEventType
-  category?: TripActivityCategory
-  actorType?: TripActivityActorType
-  driverId?: string
-  fromDate?: string
-  toDate?: string
-  regionId?: string
-}
-
-export interface TripLogsListResponse {
-  logs: TripActivityLogItem[]
-  pagination: TripLogsPagination
-}
-
 export interface TripTimelineResponse {
   trip: {
     id: string

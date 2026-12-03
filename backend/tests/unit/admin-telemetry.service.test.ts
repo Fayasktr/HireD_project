@@ -462,6 +462,10 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
           category: 'RETURN',
           dropOtp: '112233',
           yardReceiverOtp: '998877',
+          contactName: 'Yard Supervisor',
+          contactPhone: '+919847000333',
+          contactEmail: 'yard@acmefleet.com',
+          additionalPhones: ['+919847000334'],
         }),
       );
 
@@ -476,6 +480,12 @@ describe('AdminTelemetryService Unit Tests (ADM-020 / US-047)', () => {
       expect(opsReturn.category).toBe('RETURN');
       expect(opsReturn.yardReceiverOtp).toBe('998877');
       expect(opsReturn.categoryView?.returnDetails?.yardReceiverOtp).toBe('998877');
+      expect(opsReturn.contact).toEqual({
+        name: 'Yard Supervisor',
+        phone: '+919847000333',
+        email: 'yard@acmefleet.com',
+        additionalPhones: ['+919847000334'],
+      });
 
       const accountsB2c = await service.getLiveTripById(b2cTripId, 'ACCOUNTS');
       expect(accountsB2c.dropOtp).toBeNull();

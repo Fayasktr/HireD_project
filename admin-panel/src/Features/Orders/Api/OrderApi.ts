@@ -512,7 +512,46 @@ export const orderApi = {
 
   updateManualOrder: async (id: string, payload: UpdateManualOrderInput): Promise<Order> => {
     try {
-      const res = await httpClient.put(ORDER_ENDPOINTS.ORDER_BY_ID(id), payload)
+      const scheduledAt =
+        payload.scheduledDate && payload.scheduledTime
+          ? new Date(`${payload.scheduledDate}T${payload.scheduledTime}:00+05:30`).toISOString()
+          : undefined
+
+      const backendPayload: Record<string, unknown> = {
+        ...(payload.pickupAddress !== undefined ? { pickupAddress: payload.pickupAddress } : {}),
+        ...(payload.pickupLatitude !== undefined ? { pickupLatitude: Number(payload.pickupLatitude) } : {}),
+        ...(payload.pickupLongitude !== undefined ? { pickupLongitude: Number(payload.pickupLongitude) } : {}),
+        ...(payload.dropAddress !== undefined ? { dropAddress: payload.dropAddress } : {}),
+        ...(payload.dropLatitude !== undefined ? { dropLatitude: Number(payload.dropLatitude) } : {}),
+        ...(payload.dropLongitude !== undefined ? { dropLongitude: Number(payload.dropLongitude) } : {}),
+        ...(scheduledAt !== undefined ? { scheduledAt } : {}),
+        ...(payload.vehicleNeeded !== undefined ? { vehicleNeeded: payload.vehicleNeeded } : {}),
+        ...(payload.automatic !== undefined ? { automatic: Boolean(payload.automatic) } : {}),
+        ...(payload.isElectric !== undefined ? { isElectric: Boolean(payload.isElectric) } : {}),
+        ...(payload.contactName !== undefined ? { contactName: payload.contactName } : {}),
+        ...(payload.contactPhone !== undefined ? { contactPhone: payload.contactPhone } : {}),
+        ...(payload.contactEmail !== undefined ? { contactEmail: payload.contactEmail } : {}),
+        ...(payload.additionalPhones !== undefined ? { additionalPhones: payload.additionalPhones } : {}),
+        ...(payload.workType !== undefined ? { workType: payload.workType } : {}),
+        ...(payload.otpRequired !== undefined ? { otpRequired: payload.otpRequired } : {}),
+        ...(payload.yardRuleRequired !== undefined ? { yardRuleRequired: payload.yardRuleRequired } : {}),
+        ...(payload.customChecklistConfig !== undefined
+          ? {
+              customChecklistConfig: payload.customChecklistConfig
+                ? payload.customChecklistConfig.map((item) => ({
+                    id: item.id,
+                    label: item.label,
+                    type: item.type ?? 'checkbox',
+                    required: Boolean(item.required),
+                  }))
+                : null,
+            }
+          : {}),
+        ...(payload.amount !== undefined && payload.amount !== null ? { amount: Number(payload.amount) } : {}),
+        ...(payload.notes !== undefined ? { notes: payload.notes } : {}),
+      }
+
+      const res = await httpClient.patch(ORDER_ENDPOINTS.ORDER_BY_ID(id), backendPayload)
       const data = res.data?.data || res.data
       const raw = data?.order || data
       return mapRawOrder(raw)
@@ -525,10 +564,22 @@ export const orderApi = {
     return orderApi.updateManualOrder(id, payload)
   },
 
-  getOrderEstimate: async (id: string, driverId?: string): Promise<OrderEstimateResponse> => {
+  getOrderEstimate: async (
+    id: string,
+    driverId?: string,
+    routeOverride?: {
+      pickupLatitude: number
+      pickupLongitude: number
+      dropLatitude: number
+      dropLongitude: number
+    }
+  ): Promise<OrderEstimateResponse> => {
     try {
       const res = await httpClient.get(ORDER_ENDPOINTS.ESTIMATE(id), {
-        params: driverId ? { driverId } : undefined,
+        params: {
+          ...(driverId ? { driverId } : {}),
+          ...(routeOverride ?? {}),
+        },
       })
       const data = res.data?.data || res.data
       return data as OrderEstimateResponse

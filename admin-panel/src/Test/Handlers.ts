@@ -1180,6 +1180,24 @@ export const handlers = [
     })
   }),
 
+  http.patch('/api/v1/staff/orders/:id', async ({ params, request }) => {
+    const idx = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (idx === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const body = (await request.json()) as Partial<Order>
+    const updated: Order = {
+      ...inMemoryOrders[idx],
+      ...body,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryOrders[idx] = updated
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
+    })
+  }),
+
   http.post('/api/v1/staff/orders', async ({ request }) => {
     const body = (await request.json()) as Partial<Order> & {
       fare?: number
@@ -2092,23 +2110,6 @@ export const handlers = [
           createdAt: trip?.createdAt ?? new Date().toISOString(),
         },
         logs,
-      },
-    })
-  }),
-
-  http.get('/api/v1/staff/trip-logs', () => {
-    return HttpResponse.json({
-      status: 'success',
-      data: {
-        logs: inMemoryTripActivityLogs,
-        pagination: {
-          page: 1,
-          limit: 25,
-          total: inMemoryTripActivityLogs.length,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        },
       },
     })
   }),
@@ -4407,6 +4408,10 @@ export const handlers = [
         body.supportPhone !== undefined
           ? body.supportPhone
           : (inMemoryAdminProfile.contact?.supportPhone ?? null),
+      secondaryPhone:
+        body.secondaryPhone !== undefined
+          ? body.secondaryPhone
+          : (inMemoryAdminProfile.contact?.secondaryPhone ?? null),
       whatsappOperationsNumber:
         body.whatsappOperationsNumber !== undefined
           ? body.whatsappOperationsNumber
@@ -4422,6 +4427,7 @@ export const handlers = [
       ...inMemoryPointOfContact,
       email: inMemoryAdminProfile.contact.supportEmail || inMemoryPointOfContact.email,
       primaryPhone: inMemoryAdminProfile.contact.supportPhone || inMemoryPointOfContact.primaryPhone,
+      secondaryPhone: inMemoryAdminProfile.contact.secondaryPhone || inMemoryPointOfContact.secondaryPhone,
       whatsappNumber:
         inMemoryAdminProfile.contact.whatsappOperationsNumber || inMemoryPointOfContact.whatsappNumber,
       emergencyHotline: inMemoryAdminProfile.contact.emergencyNumber || inMemoryPointOfContact.emergencyHotline,

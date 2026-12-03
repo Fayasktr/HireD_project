@@ -22,12 +22,14 @@ import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { Modal } from '@/Components/Ui/Modal'
 import { formatPhoneNumber } from '@/Components/Ui'
 import { useOrderDetail } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion } from '@/Features/Orders/Types'
 import {
   formatDuration,
   formatOrderCategory,
   formatHumanReadableTimestamps,
+  formatIstDate,
   formatIstTimestamp,
 } from '../Utils/OrderFormatters'
 import { OrderCategorySections, VehicleSpecGrid } from './OrderCategorySections'
@@ -65,6 +67,10 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   )
   const activeOrder = detailData?.order ?? (isLinkedOrder ? null : order)
   const suggestedDrivers = detailData?.suggestedDrivers || []
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const orderRegion = activeOrder?.pickupRegionId
+    ? regionsData?.items?.find((r) => r.id === activeOrder.pickupRegionId)
+    : undefined
 
   if (!isOpen) return null
 
@@ -93,6 +99,13 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   const isAccepted = activeOrder.status === 'ACCEPTED'
   const isAssigned = activeOrder.status === 'ASSIGNED'
   const isRejected = activeOrder.status === 'REJECTED'
+  const isCancelled = activeOrder.status === 'CANCELLED'
+  const canEditOrder =
+    can('orders:manage') &&
+    Boolean(onEditOrder) &&
+    !isRejected &&
+    !isCancelled &&
+    (!activeOrder.trip || activeOrder.trip.status === 'ASSIGNED')
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)
@@ -144,18 +157,24 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                     Declined
                   </span>
                 )}
+                {orderRegion && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface border border-border text-[11px] font-semibold text-text-muted">
+                    <MapPin className="w-3 h-3 text-primary shrink-0" />
+                    {orderRegion.name}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-text-muted mt-1">
                 Booked via {activeOrder.source === 'PHONE_WHATSAPP' ? 'Phone / WhatsApp' : 'Corporate Portal'}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {can('orders:manage') && activeOrder.source === 'PHONE_WHATSAPP' && onEditOrder && (
+              {canEditOrder && onEditOrder && (
                 <button
                   type="button"
                   onClick={() => onEditOrder(activeOrder)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"
-                  title="Edit Phone / WhatsApp Order"
+                  title="Edit Order Details"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   Edit Order
@@ -343,7 +362,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                   <span className="text-xs text-text-muted font-medium">Scheduled Pickup</span>
                   <p className="text-sm font-bold text-text mt-0.5">
                     {activeOrder.scheduledDate
-                      ? `${activeOrder.scheduledDate}${activeOrder.scheduledTime ? ` at ${formatTime12h(activeOrder.scheduledTime)}` : ''}`
+                      ? `${formatIstDate(activeOrder.scheduledDate)}${activeOrder.scheduledTime ? ` at ${formatTime12h(activeOrder.scheduledTime)}` : ''}`
                       : 'Flexible / Unscheduled'}
                   </p>
                   {activeOrder.reportingAt && (

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Building2, ChevronRight } from 'lucide-react'
+import { Building2, ChevronRight, MapPin } from 'lucide-react'
 import type { Order } from '../Types'
 import { OrderStatusBadge } from './OrderStatusBadge'
 import { formatOrderCategory } from '../Utils/OrderFormatters'
@@ -12,6 +12,7 @@ import { OrderCardActions } from './OrderCardActions'
 
 interface OrderCardProps {
   order: Order
+  regionLabel?: string
   onSelectOrder: (order: Order) => void
   onAcceptOrder: (order: Order) => void
   onRejectOrder: (order: Order) => void
@@ -33,6 +34,7 @@ function isTodayOrPast(dateStr?: string | null): boolean {
 
 export const OrderCard: React.FC<OrderCardProps> = ({
   order,
+  regionLabel,
   onSelectOrder,
   onAcceptOrder,
   onRejectOrder,
@@ -98,6 +100,12 @@ export const OrderCard: React.FC<OrderCardProps> = ({
         {(order.category === 'B2C' || order.entityType === 'B2C') && order.b2cType && (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
             {order.b2cType === 'ROUND_TRIP' ? 'Round Trip' : 'One Way'}
+          </span>
+        )}
+        {regionLabel && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-page border border-border text-[10px] font-semibold text-text-muted">
+            <MapPin className="w-3 h-3 text-primary shrink-0" />
+            {regionLabel}
           </span>
         )}
       </div>

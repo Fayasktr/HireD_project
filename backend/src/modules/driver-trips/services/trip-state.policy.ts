@@ -7,6 +7,13 @@ export class TripStatePolicy {
     if (status !== 'ASSIGNED') throw new ConflictError(message);
   }
 
+  requireNoOngoingTrip(
+    hasOngoing: boolean,
+    message = 'Complete your ongoing trip before starting another trip',
+  ): void {
+    if (hasOngoing) throw new ConflictError(message);
+  }
+
   requireOngoing(status: string, message = 'Only an ongoing trip can be closed'): void {
     if (status !== 'ONGOING') throw new ConflictError(message);
   }

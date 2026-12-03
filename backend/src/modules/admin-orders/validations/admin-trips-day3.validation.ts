@@ -24,6 +24,19 @@ export const editPreStartTripSchema = z
     notes: z.string().trim().max(2000).nullable().optional(),
     company: z.string().trim().min(2).max(200).optional(),
     otpRequired: z.boolean().optional(),
+    tripAmount: z.number().min(100).max(1000000).optional(),
+    customChecklistConfig: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(60),
+          label: z.string().trim().min(1).max(200),
+          type: z.enum(['checkbox', 'photo', 'number', 'text']).optional(),
+          required: z.boolean().optional(),
+        }),
+      )
+      .max(15)
+      .nullable()
+      .optional(),
     driverMessage: z.string().trim().max(1000).nullable().optional(),
     reason: z.string().trim().min(5, 'reason must be at least 5 characters').max(1000).optional(),
     opsOverrideConfirm: z.boolean().optional(),
@@ -48,6 +61,8 @@ export const editPreStartTripSchema = z
       data.notes !== undefined ||
       data.company !== undefined ||
       data.otpRequired !== undefined ||
+      data.tripAmount !== undefined ||
+      data.customChecklistConfig !== undefined ||
       data.driverMessage !== undefined,
     { message: 'At least one editable trip field must be provided' },
   );

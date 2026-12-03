@@ -543,18 +543,35 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                 {/* Banking & Settlement */}
                 {canReadKyc && (
                   <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs flex flex-col space-y-4">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
-                        <Landmark className="w-4 h-4" />
+                    <div className="flex items-center justify-between gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                          <Landmark className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-text tracking-tight">
+                            Direct Settlement Details
+                          </h3>
+                          <p className="text-[11px] text-text-muted">
+                            Driver&apos;s bank account for payouts and settlements.
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-text tracking-tight">
-                          Direct Settlement Details
-                        </h3>
-                        <p className="text-[11px] text-text-muted">
-                          Driver&apos;s bank account for payouts and settlements.
-                        </p>
-                      </div>
+                      {passbookDoc && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setViewingDoc(passbookDoc)
+                            setIsDocModalOpen(true)
+                          }}
+                          className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer shrink-0"
+                        >
+                          <Eye className="w-3.5 h-3.5 mr-1 text-primary" />
+                          View Passbook
+                        </Button>
+                      )}
                     </div>
                     {bank.isLoading && <Spinner ariaLabel="Loading bank details" />}
                     {bank.isError && (
@@ -562,7 +579,31 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                         <Button variant="outline" size="sm" className="mt-2" onClick={() => void bank.refetch()}>Retry</Button>
                       </Alert>
                     )}
-                    <div className="divide-y divide-border/70 text-xs flex-1">
+                    {(() => {
+                      const hasBankDetails = Boolean(
+                        bankDetails?.accountHolderName ||
+                          bankDetails?.accountNumber ||
+                          bankDetails?.ifscCode ||
+                          driver.bankAccountName ||
+                          driver.bankAccountNumber ||
+                          driver.bankIfscCode
+                      )
+                      if (!bank.isLoading && !bank.isError && !hasBankDetails) {
+                        return (
+                          <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-page/60 px-4 py-7 text-center">
+                            <div className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-text-muted mb-2.5">
+                              <Landmark className="w-4 h-4" />
+                            </div>
+                            <p className="text-xs font-semibold text-text">Bank details not submitted</p>
+                            <p className="text-[11px] text-text-muted mt-1 max-w-xs">
+                              This driver has not submitted their bank account details yet.
+                            </p>
+                          </div>
+                        )
+                      }
+                      if (!hasBankDetails) return null
+                      return (
+                        <div className="divide-y divide-border/70 text-xs flex-1">
                       <div className="py-3 flex items-center justify-between gap-4">
                         <span className="inline-flex items-center gap-2 text-text-muted">
                           <User className="w-3.5 h-3.5 opacity-75 shrink-0" />
@@ -635,27 +676,28 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                         </span>
                       </div>
                       {canManageDriver && bankVerificationStatus &&
-                        bankVerificationStatus !== 'APPROVED' &&
-                        bankVerificationStatus !== 'UNDER_REVIEW' && (
+                        bankVerificationStatus !== 'APPROVED' && (
                           <div className="pt-3 flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={reviewBankMutation.isPending}
-                              onClick={async () => {
-                                try {
-                                  await reviewBankMutation.mutateAsync({
-                                    driverId: driver.id,
-                                    payload: { status: 'UNDER_REVIEW' },
-                                  })
-                                  toast.success('Bank review started')
-                                } catch (err) {
-                                  toast.error(getApiErrorMessage(err, 'Could not start bank review'))
-                                }
-                              }}
-                            >
-                              Start review
-                            </Button>
+                            {bankVerificationStatus !== 'UNDER_REVIEW' && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={reviewBankMutation.isPending}
+                                onClick={async () => {
+                                  try {
+                                    await reviewBankMutation.mutateAsync({
+                                      driverId: driver.id,
+                                      payload: { status: 'UNDER_REVIEW' },
+                                    })
+                                    toast.success('Bank review started')
+                                  } catch (err) {
+                                    toast.error(getApiErrorMessage(err, 'Could not start bank review'))
+                                  }
+                                }}
+                              >
+                                Start review
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               className="bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -676,7 +718,9 @@ export function DriverProfile({ driver, children }: DriverProfileProps) {
                             </Button>
                           </div>
                         )}
-                    </div>
+                        </div>
+                      )
+                    })()}
                   </div>
                 )}
 

@@ -45,35 +45,6 @@ export interface TripActivityLogItemDto {
   createdAt: string;
 }
 
-export interface TripLogsQueryDto {
-  page?: number;
-  limit?: number;
-  search?: string;
-  tripId?: string;
-  eventType?: TripActivityEventType;
-  category?: TripActivityCategory;
-  actorType?: TripActivityActorType;
-  driverId?: string;
-  fromDate?: string;
-  toDate?: string;
-  regionId?: string;
-  regionIds?: string[];
-}
-
-export interface TripLogsPaginationDto {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPreviousPage: boolean;
-}
-
-export interface TripLogsListResultDto {
-  logs: TripActivityLogItemDto[];
-  pagination: TripLogsPaginationDto;
-}
-
 export interface TripTimelineResultDto {
   trip: {
     id: string;
@@ -158,13 +129,6 @@ export interface TripActivityLogRow {
 
 export interface ITripLogsRepository {
   insertLog(input: RecordTripActivityInput): Promise<void>;
-  findGlobalLogs(
-    query: TripLogsQueryDto & { eventTypes?: TripActivityEventType[] },
-  ): Promise<{ rows: TripActivityLogRow[]; total: number }>;
-  findLogsForExport(
-    query: TripLogsQueryDto & { eventTypes?: TripActivityEventType[] },
-    maxRows?: number,
-  ): Promise<TripActivityLogRow[]>;
   findTripWithLogs(tripId: string): Promise<{
     trip: TripLegacyAuditSource | null;
     rows: TripActivityLogRow[];
@@ -172,7 +136,5 @@ export interface ITripLogsRepository {
 }
 
 export interface ITripLogsService {
-  listLogs(query: TripLogsQueryDto, actor: TripLogsActorContext): Promise<TripLogsListResultDto>;
   getTripTimeline(tripId: string, actor: TripLogsActorContext): Promise<TripTimelineResultDto>;
-  exportLogsCsv(query: TripLogsQueryDto, actor: TripLogsActorContext): Promise<string>;
 }

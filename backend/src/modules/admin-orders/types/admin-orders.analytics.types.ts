@@ -608,6 +608,66 @@ export interface AcceptOrderRepoInput {
   creditHeldReason?: string | null;
 }
 
+export interface UpdateAdminOrderDto {
+  pickupRegionId?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  scheduledAt?: Date | string;
+  vehicleNeeded?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
+  contactEmail?: string | null;
+  additionalPhones?: string[];
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: Array<{
+    id: string;
+    label: string;
+    type?: 'checkbox' | 'photo' | 'number' | 'text';
+    required?: boolean;
+  }> | null;
+  amount?: number | null;
+  notes?: string | null;
+}
+
+export interface UpdateOrderRepoInput {
+  pickupRegionId?: string;
+  pickupAddress?: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  scheduledAt?: Date;
+  vehicleNeeded?: string;
+  automatic?: boolean;
+  isElectric?: boolean;
+  contactName?: string;
+  contactPhone?: string;
+  contactEmail?: string | null;
+  additionalPhones?: string[];
+  workType?: string | null;
+  otpRequired?: boolean;
+  yardRuleRequired?: boolean;
+  customChecklistConfig?: Array<{
+    id: string;
+    label: string;
+    type?: 'checkbox' | 'photo' | 'number' | 'text';
+    required?: boolean;
+  }> | null;
+  amount?: number | null;
+  notes?: string | null;
+  distanceKm?: number;
+  etaMinutes?: number;
+}
+
 export interface CreditDecisionDto {
   action: 'APPROVE' | 'REJECT';
   reason: string;

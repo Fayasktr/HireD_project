@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wrench, ShieldCheck, Clock, ListChecks, Plus, Trash2 } from 'lucide-react';
+import { Wrench, ShieldCheck, Clock, ListChecks, Plus, Trash2, ChevronDown } from 'lucide-react';
 import {
   OTHER_WORKS_WORK_TYPE_PRESETS,
   TRIP_CATEGORY_LIMITS,
@@ -188,30 +188,36 @@ export const OtherWorksConfigSection: React.FC<OtherWorksConfigSectionProps> = (
               {checklistItems.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60"
+                  className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 w-full min-w-0"
                 >
-                  <select
-                    aria-label={`Step ${idx + 1} type`}
-                    value={item.type ?? 'checkbox'}
-                    onChange={(e) =>
-                      handleUpdateStep(item.id, { type: e.target.value as ChecklistStepType })
-                    }
-                    className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 shrink-0"
-                  >
-                    <option value="checkbox">Checkbox</option>
-                    <option value="photo">Photo (driver captures at trip start)</option>
-                    <option value="number">Number</option>
-                    <option value="text">Text</option>
-                  </select>
+                  <div className="relative w-full sm:w-32 shrink-0">
+                    <select
+                      aria-label={`Step ${idx + 1} type`}
+                      value={item.type ?? 'checkbox'}
+                      onChange={(e) =>
+                        handleUpdateStep(item.id, { type: e.target.value as ChecklistStepType })
+                      }
+                      className="w-full h-9 pl-3 pr-8 appearance-none rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 truncate cursor-pointer"
+                    >
+                      <option value="checkbox">Checkbox</option>
+                      <option value="photo">Photo (driver captures at trip start)</option>
+                      <option value="number">Number</option>
+                      <option value="text">Text</option>
+                    </select>
+                    <ChevronDown
+                      size={14}
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+                    />
+                  </div>
                   <input
                     type="text"
                     value={item.label}
                     maxLength={TRIP_CATEGORY_LIMITS.MAX_CHECKLIST_LABEL_LENGTH}
                     onChange={(e) => handleUpdateStep(item.id, { label: e.target.value })}
                     placeholder={`Step ${idx + 1} instruction (e.g., Upload fuel bill)`}
-                    className="flex-1 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900"
+                    className="w-full min-w-0 flex-1 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900"
                   />
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
                     <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
                       <input
                         type="checkbox"

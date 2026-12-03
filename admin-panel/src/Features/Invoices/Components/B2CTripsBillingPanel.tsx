@@ -45,7 +45,7 @@ export const B2CTripsBillingPanel: React.FC = () => {
 
   if (isError) {
     return (
-      <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 flex items-center justify-between gap-4 text-xs text-rose-800">
+      <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4 text-xs text-rose-800">
         <span>{error instanceof Error ? error.message : 'Failed to load B2C trips.'}</span>
         <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>
           <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
@@ -57,7 +57,7 @@ export const B2CTripsBillingPanel: React.FC = () => {
 
   return (
     <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-2xs">
-      <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+      <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-slate-900">B2C Individual Trip Billing</h2>
           <p className="text-xs text-slate-500">Retail trips can be invoiced individually after completion.</p>

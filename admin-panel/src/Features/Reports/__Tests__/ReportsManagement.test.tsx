@@ -53,7 +53,7 @@ describe('HireD Revenue & Financial Intelligence Center (/reports)', () => {
   it('1. renders Revenue & Financial header, time horizon toolbar, and all 4 revenue tabs', async () => {
     renderApp('/reports')
 
-    expect(await screen.findByText('Operational Reports & Analytics')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Revenue & Reports' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /All Time/i })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: /Filter by region/i })).toBeInTheDocument()
 

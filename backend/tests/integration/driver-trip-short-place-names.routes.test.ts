@@ -89,6 +89,7 @@ describe('Driver trip short place names API', () => {
       findActiveByDriverId: vi.fn().mockImplementation(async (id: string) =>
         trips.filter((t) => t.driverId === id),
       ),
+      hasOngoingTrip: vi.fn().mockResolvedValue(false),
       findByIdForDriver: vi.fn().mockImplementation(async (tripId: string, id: string) =>
         trips.find((t) => t.id === tripId && t.driverId === id) ?? null,
       ),

@@ -94,6 +94,7 @@ function makeStorage(): PrivateObjectStorage {
 function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTripsRepository {
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
+    hasOngoingTrip: vi.fn().mockResolvedValue(false),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
     findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),

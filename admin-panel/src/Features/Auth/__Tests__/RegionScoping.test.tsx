@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
-import { useRegionStore, SYSTEM_REGIONS } from '@/Store/UseRegionStore'
+import { useRegionStore } from '@/Store/UseRegionStore'
 import { RegionSelector } from '@/Components/Layout/RegionSelector'
 
 function renderWithClient(ui: React.ReactElement) {
@@ -24,7 +24,7 @@ describe('Region Scoping & Multi-Region Selector (PRD FR-201 to FR-205)', () => 
     })
   })
 
-  it('allows Super Admin to view all system hubs', () => {
+  it('allows Super Admin to view all system hubs', async () => {
     useAuthStore.setState({
       admin: {
         id: 'sa-1',
@@ -38,16 +38,15 @@ describe('Region Scoping & Multi-Region Selector (PRD FR-201 to FR-205)', () => 
 
     renderWithClient(<RegionSelector />)
 
-    // Trigger pill shows all regions count by default
-    expect(screen.getByText(`All Regions (${SYSTEM_REGIONS.length})`)).toBeInTheDocument()
+    // Trigger pill shows all active backend regions count once loaded
+    expect(await screen.findByText(/All Regions \(\d+\)/)).toBeInTheDocument()
 
     // Click trigger pill to open menu
     fireEvent.click(screen.getByTitle('Filter operations by region'))
 
-    // All system regions should be listed
-    SYSTEM_REGIONS.forEach((reg) => {
-      expect(screen.getByText(reg)).toBeInTheDocument()
-    })
+    // Backend regions should be listed
+    expect(await screen.findByText('Mumbai')).toBeInTheDocument()
+    expect(screen.getByText('Bengaluru')).toBeInTheDocument()
   })
 
   it('scopes standard staff to their assigned regions only', () => {
@@ -78,7 +77,7 @@ describe('Region Scoping & Multi-Region Selector (PRD FR-201 to FR-205)', () => 
     expect(screen.queryByText('Kolkata')).not.toBeInTheDocument()
   })
 
-  it('toggles region selection and updates state', () => {
+  it('toggles region selection and updates state', async () => {
     useAuthStore.setState({
       admin: {
         id: 'sa-1',
@@ -92,11 +91,13 @@ describe('Region Scoping & Multi-Region Selector (PRD FR-201 to FR-205)', () => 
 
     renderWithClient(<RegionSelector />)
 
+    expect(await screen.findByText(/All Regions \(\d+\)/)).toBeInTheDocument()
+
     // Open dropdown
     fireEvent.click(screen.getByTitle('Filter operations by region'))
 
     // Click on "Mumbai" to toggle
-    fireEvent.click(screen.getByText('Mumbai'))
+    fireEvent.click(await screen.findByText('Mumbai'))
 
     // Active state should now reflect Mumbai
     expect(useRegionStore.getState().selectedRegions).toContain('Mumbai')

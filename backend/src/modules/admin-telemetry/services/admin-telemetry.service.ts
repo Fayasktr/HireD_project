@@ -122,6 +122,12 @@ export class AdminTelemetryService implements IAdminTelemetryService {
         contactPerson: record.contactName || record.order?.company?.contactPerson || null,
         contactPhone: record.contactPhone || record.order?.company?.contactPhone || null,
       },
+      contact: {
+        name: record.contactName || record.order?.company?.contactPerson || null,
+        phone: record.contactPhone || record.order?.company?.contactPhone || null,
+        email: record.contactEmail ?? null,
+        additionalPhones: record.additionalPhones ?? [],
+      },
       driver: {
         id: record.driver.id,
         driverCode: record.driver.driverCode,

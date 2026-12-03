@@ -64,16 +64,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       return 'Live Monitor'
     }
     if (p.startsWith('/orders')) {
-      return 'Orders Inbox'
-    }
-    if (p.startsWith('/trip-logs')) {
-      return 'Trip Activity Logs'
+      return 'Company Orders'
     }
     if (p.startsWith('/trips')) {
       return 'Trips Management'
-    }
-    if (p.startsWith('/trip-logs')) {
-      return 'Trip Logs'
     }
     if (p.startsWith('/driver-onboarding')) {
       return 'Driver Onboarding Desk'
@@ -88,7 +82,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       return 'Companies'
     }
     if (p.startsWith('/user-management')) {
-      return 'User Management'
+      return 'Staff & Roles'
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
       return 'Admin Management'
@@ -97,19 +91,19 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       return 'Driver Monthly Payout'
     }
     if (p.startsWith('/payroll')) {
-      return 'Commercial Payroll & Driver Settlement Desk'
+      return 'Driver Payroll & Settlements'
     }
     if (p.startsWith('/invoices')) {
-      return 'Invoices & Statements Desk'
+      return 'Company Invoices'
     }
     if (p.startsWith('/profile')) {
       return 'Super Admin Profile'
     }
     if (p.startsWith('/approvals')) {
-      return 'Approvals Queue'
+      return 'Action Center'
     }
     if (p.startsWith('/reports')) {
-      return 'Operational Reports & Analytics'
+      return 'Revenue & Reports'
     }
     return 'Dashboard'
   }

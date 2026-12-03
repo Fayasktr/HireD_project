@@ -6,18 +6,13 @@ import { env } from '@config/env.config';
 import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware';
 import type { RecordTripActivityInput } from '@shared/ports/trip-activity-logger.port';
 import { TripLogsController } from '@modules/trip-logs/controllers/trip-logs.controller';
-import {
-  createTripLogsRouter,
-  createTripTimelineRouter,
-} from '@modules/trip-logs/routes/trip-logs.routes';
+import { createTripTimelineRouter } from '@modules/trip-logs/routes/trip-logs.routes';
 import { TripLogsService } from '@modules/trip-logs/services/trip-logs.service';
 import type {
   ITripLogsRepository,
   TripActivityLogRow,
   TripLegacyAuditSource,
-  TripLogsQueryDto,
 } from '@modules/trip-logs/types/trip-logs.types';
-import type { TripActivityEventType } from '@shared/ports/trip-activity-logger.port';
 import { OrderDispatchService } from '@modules/admin-orders/services/order-dispatch.service';
 import { noopNotificationService } from '@modules/notifications/index';
 
@@ -92,42 +87,6 @@ class InMemoryTripLogsRepository implements ITripLogsRepository {
     });
   }
 
-  private filterRows(query: TripLogsQueryDto & { eventTypes?: TripActivityEventType[] }) {
-    return this.rows.filter((r) => {
-      if (query.tripId && r.tripId !== query.tripId) return false;
-      if (query.eventType && r.eventType !== query.eventType) return false;
-      if (!query.eventType && query.eventTypes?.length && !query.eventTypes.includes(r.eventType)) return false;
-      if (query.actorType && r.actorType !== query.actorType) return false;
-      if (query.driverId && r.fromDriverId !== query.driverId && r.toDriverId !== query.driverId) return false;
-      if (query.regionIds?.length && (!r.trip.pickupRegionId || !query.regionIds.includes(r.trip.pickupRegionId))) {
-        return false;
-      }
-      if (query.search) {
-        const q = query.search.toLowerCase();
-        const hay = `${r.trip.code} ${r.trip.company} ${r.summary} ${r.reason ?? ''} ${r.actorName ?? ''} ${r.fromDriver?.user.fullName ?? ''} ${r.toDriver?.user.fullName ?? ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }
-
-  async findGlobalLogs(query: TripLogsQueryDto & { eventTypes?: TripActivityEventType[] }) {
-    const filtered = this.filterRows(query).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 25;
-    const start = (page - 1) * limit;
-    return {
-      rows: filtered.slice(start, start + limit),
-      total: filtered.length,
-    };
-  }
-
-  async findLogsForExport(query: TripLogsQueryDto & { eventTypes?: TripActivityEventType[] }, maxRows = 5000) {
-    return this.filterRows(query)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, maxRows);
-  }
-
   async findTripWithLogs(tripId: string) {
     return {
       trip: this.trips.get(tripId) ?? null,
@@ -192,7 +151,6 @@ describe('Trip Activity Logs Module', () => {
 
     app = express();
     app.use(express.json());
-    app.use('/api/v1/staff/trip-logs', createTripLogsRouter(controller));
     app.use('/api/v1/staff/trips', createTripTimelineRouter(controller));
     app.use(errorHandlerMiddleware);
 
@@ -231,20 +189,20 @@ describe('Trip Activity Logs Module', () => {
   });
 
   it('rejects HR role with 403 Forbidden and unauthenticated requests with 401', async () => {
-    const unauth = await request(app).get('/api/v1/staff/trip-logs');
+    const unauth = await request(app).get(`/api/v1/staff/trips/${TRIP_ID}/logs`);
     expect(unauth.status).toBe(401);
 
     const hrToken = signStaffToken({ id: ADMIN_1, role: 'HR', regionIds: [REGION_A] });
     const hrRes = await request(app)
-      .get('/api/v1/staff/trip-logs')
+      .get(`/api/v1/staff/trips/${TRIP_ID}/logs`)
       .set('Authorization', `Bearer ${hrToken}`);
     expect(hrRes.status).toBe(403);
   });
 
-  it('rejects unknown query parameters via Zod strict validation', async () => {
+  it('rejects invalid trip ID parameter via Zod strict validation', async () => {
     const token = signStaffToken({ id: ADMIN_1, role: 'SUPER_ADMIN' });
     const res = await request(app)
-      .get('/api/v1/staff/trip-logs?unknownParam=foo')
+      .get('/api/v1/staff/trips/not-a-uuid/logs')
       .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(400);
   });
@@ -293,26 +251,6 @@ describe('Trip Activity Logs Module', () => {
     const eventTypes = legacyRes.body.data.logs.map((l: any) => l.eventType);
     expect(eventTypes).toEqual(['TRIP_CREATED', 'TRIP_EDITED', 'TRIP_STARTED', 'TRIP_CLOSED']);
     expect(legacyRes.body.data.logs.every((l: any) => l.isSynthesized)).toBe(true);
-  });
-
-  it('exports CSV with IST timestamps, formula-injection escaping, and price masking', async () => {
-    const opsToken = signStaffToken({
-      id: ADMIN_1,
-      role: 'OPERATIONS_EXECUTIVE',
-      canViewPrices: false,
-      regionIds: [REGION_A],
-    });
-
-    const csvRes = await request(app)
-      .get('/api/v1/staff/trip-logs/export')
-      .set('Authorization', `Bearer ${opsToken}`);
-
-    expect(csvRes.status).toBe(200);
-    expect(csvRes.headers['content-type']).toContain('text/csv');
-    expect(csvRes.text).toContain('Timestamp (IST),Trip Code,Client,Category,Event');
-    expect(csvRes.text).toContain("'=Driver vehicle breakdown near hub");
-    expect(csvRes.text).toContain('₹[Restricted]');
-    expect(csvRes.text).not.toContain('₹1500');
   });
 
   it('records DRIVER_REASSIGNED via OrderDispatchService.reassignTrip with actor, fromDriver, toDriver, and reason', async () => {

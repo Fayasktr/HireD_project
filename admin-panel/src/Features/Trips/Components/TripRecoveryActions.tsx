@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { MoreVertical } from 'lucide-react'
 import { Alert } from '@/Components/Ui/Alert'
 import { Button } from '@/Components/Ui/Button'
 import { Modal } from '@/Components/Ui/Modal'
@@ -26,8 +27,25 @@ type Action = keyof typeof actions
 const cargoStatuses = ['DAMAGED', 'LOST', 'TOTAL_LOSS', 'SALVAGED']
 const dispositions = ['WEATHER', 'VEHICLE_ISSUE', 'CLIENT_REQUEST', 'ACCIDENT', 'DRIVER_UNAVAILABLE', 'OPERATIONAL_HALT']
 
-export function TripRecoveryActions({ trip }: { trip: Trip }) {
+export interface TripExtraMenuAction {
+  key: string
+  label: string
+  disabled?: boolean
+  onClick: () => void
+}
+
+export function TripRecoveryActions({
+  trip,
+  extraActions = [],
+  showRecoveryActions = true,
+}: {
+  trip: Trip
+  extraActions?: TripExtraMenuAction[]
+  showRecoveryActions?: boolean
+}) {
   const [action, setAction] = useState<Action | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const mutation = useMutation({
@@ -75,7 +93,28 @@ export function TripRecoveryActions({ trip }: { trip: Trip }) {
   if (bookingOpen && trip.otpRequired !== false && (inTransit || status === 'ASSIGNED')) eligibleActions.push('regenerate-otp')
   if (bookingOpen && (ended || (interrupted && trip.requiresRescueDriver))) eligibleActions.push('recover')
   if (bookingOpen && ended) eligibleActions.push('cancel-order')
-  if (trip.recoveryOrderId || (!eligibleActions.length && !action)) return null
+  const recoveryItems = showRecoveryActions && !trip.recoveryOrderId ? eligibleActions : []
+  const totalMenuCount = recoveryItems.length + extraActions.length
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const handleOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [menuOpen])
+
+  if (!totalMenuCount && !action) return null
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,14 +127,61 @@ export function TripRecoveryActions({ trip }: { trip: Trip }) {
 
   return (
     <>
-      {eligibleActions.map((operation) => (
-        <Button key={operation} type="button" variant="outline" size="sm" onClick={() => {
-          mutation.reset()
-          setAction(operation)
-        }}>
-          {operation === 'recover' ? (ended ? 'Rebook order' : 'Launch rescue') : actions[operation]}
-        </Button>
-      ))}
+      {totalMenuCount > 0 && (
+        <div ref={menuRef} className="relative">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Trip actions"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+            className="px-2.5 cursor-pointer"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </Button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-1.5 w-56 rounded-xl border border-border bg-surface shadow-lg py-1.5 z-30"
+            >
+              {recoveryItems.map((operation) => (
+                <button
+                  key={operation}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    mutation.reset()
+                    setAction(operation)
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-text hover:bg-page transition-colors cursor-pointer"
+                >
+                  {operation === 'recover' ? (ended ? 'Rebook order' : 'Launch rescue') : actions[operation]}
+                </button>
+              ))}
+              {extraActions.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="menuitem"
+                  disabled={item.disabled}
+                  onClick={() => {
+                    if (item.disabled) return
+                    setMenuOpen(false)
+                    item.onClick()
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-text hover:bg-page transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {action && (
         <Modal isOpen onClose={() => !mutation.isPending && setAction(null)} title={actions[action]}>
           <form key={action} onSubmit={submit} className="space-y-4">

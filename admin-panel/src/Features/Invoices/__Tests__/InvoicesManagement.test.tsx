@@ -57,7 +57,7 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     renderApp('/invoices')
 
     // 1. Verify Page Navigation and absence of removed banner texts
-    expect((await screen.findAllByText('Invoices & Statements Desk'))[0]).toBeInTheDocument()
+    expect((await screen.findAllByText('Company Invoices'))[0]).toBeInTheDocument()
     expect(screen.queryByText(/TWO-PERSON VERIFICATION/i)).not.toBeInTheDocument()
 
     // 2. Verify 4 KPI Summary Cards matching the redesign
@@ -568,8 +568,8 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     await user.click(screen.getByRole('button', { name: /B2C Individual Trips/i }))
     expect(await screen.findByText('B2C Individual Trip Billing')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /B2C Packages/i }))
-    expect(await screen.findByText(/B2C Retail Pricing Packages/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Retail Packages/i }))
+    expect(await screen.findByText(/Retail Trip Packages/i)).toBeInTheDocument()
   })
 
   it('allows ACCOUNTS to navigate to /trips/:id from statement line items in StatementDetailDrawer', async () => {

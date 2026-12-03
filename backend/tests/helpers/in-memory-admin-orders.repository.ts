@@ -24,6 +24,7 @@ import {
   CreateBackdatedTripDto,
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
+  UpdateOrderRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   CreateDirectTripDto,
@@ -771,6 +772,49 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async findOrderById(orderId: string): Promise<AdminOrderEntity | null> {
     return this.orders.get(orderId) ?? null;
+  }
+
+  public async updateOrder(orderId: string, data: UpdateOrderRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      pickupRegionId: data.pickupRegionId ?? existing.pickupRegionId,
+      pickupAddress: data.pickupAddress ?? existing.pickupAddress,
+      pickupLatitude: data.pickupLatitude ?? existing.pickupLatitude,
+      pickupLongitude: data.pickupLongitude ?? existing.pickupLongitude,
+      dropAddress: data.dropAddress ?? existing.dropAddress,
+      dropLatitude: data.dropLatitude ?? existing.dropLatitude,
+      dropLongitude: data.dropLongitude ?? existing.dropLongitude,
+      scheduledAt: data.scheduledAt ?? existing.scheduledAt,
+      vehicleNeeded: data.vehicleNeeded ?? existing.vehicleNeeded,
+      automatic: data.automatic ?? existing.automatic,
+      isElectric: data.isElectric ?? existing.isElectric,
+      contactName: data.contactName ?? existing.contactName,
+      contactPhone: data.contactPhone ?? existing.contactPhone,
+      notes: data.notes !== undefined ? data.notes : existing.notes,
+      distanceKm: data.distanceKm ?? existing.distanceKm,
+      etaMinutes: data.etaMinutes ?? existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
   }
 
   public async acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity> {

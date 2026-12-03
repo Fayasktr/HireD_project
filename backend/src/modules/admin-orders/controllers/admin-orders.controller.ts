@@ -99,8 +99,21 @@ export class AdminOrdersController implements IAdminOrdersController {
 
   public async getOrderEstimate(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const driverId = typeof req.query.driverId === 'string' ? req.query.driverId : undefined;
-      const result = await this.service.getOrderEstimate(req.params.id, this.getActor(req, res), driverId);
+      const q = (req.query ?? {}) as Record<string, unknown>;
+      const driverId = typeof q.driverId === 'string' ? q.driverId : undefined;
+      const routeOverride = {
+        ...(typeof q.distanceKm === 'number' ? { distanceKm: q.distanceKm } : {}),
+        ...(typeof q.pickupLatitude === 'number' ? { pickupLatitude: q.pickupLatitude } : {}),
+        ...(typeof q.pickupLongitude === 'number' ? { pickupLongitude: q.pickupLongitude } : {}),
+        ...(typeof q.dropLatitude === 'number' ? { dropLatitude: q.dropLatitude } : {}),
+        ...(typeof q.dropLongitude === 'number' ? { dropLongitude: q.dropLongitude } : {}),
+      };
+      const result = await this.service.getOrderEstimate(
+        req.params.id,
+        this.getActor(req, res),
+        driverId,
+        Object.keys(routeOverride).length > 0 ? routeOverride : undefined,
+      );
       res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
@@ -130,6 +143,16 @@ export class AdminOrdersController implements IAdminOrdersController {
         ...(regionIds ? { regionIds } : {}),
       });
       res.status(HTTP_STATUS.OK).json({ status: 'success', data: { drivers } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async updateOrder(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const actor = this.getActor(req, res);
+      const result = await this.service.updateOrder(req.params.id, req.body, actor);
+      res.status(HTTP_STATUS.OK).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }

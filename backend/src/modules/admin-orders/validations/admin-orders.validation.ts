@@ -76,6 +76,86 @@ export const createAdminOrderSchema = z
 
 export type CreateAdminOrderInput = z.infer<typeof createAdminOrderSchema>;
 
+export const updateAdminOrderSchema = z
+  .object({
+    pickupRegionId: z.string().uuid('pickupRegionId must be a valid UUID').optional(),
+    pickupAddress: z
+      .string()
+      .trim()
+      .min(5, 'pickupAddress must be at least 5 characters')
+      .max(500, 'pickupAddress must not exceed 500 characters')
+      .optional(),
+    pickupLatitude: z.number().min(-90).max(90).optional(),
+    pickupLongitude: z.number().min(-180).max(180).optional(),
+    dropAddress: z
+      .string()
+      .trim()
+      .min(5, 'dropAddress must be at least 5 characters')
+      .max(500, 'dropAddress must not exceed 500 characters')
+      .optional(),
+    dropLatitude: z.number().min(-90).max(90).optional(),
+    dropLongitude: z.number().min(-180).max(180).optional(),
+    scheduledAt: z.coerce
+      .date()
+      .refine((d) => !isNaN(d.getTime()), {
+        message: 'Invalid scheduledAt ISO datetime',
+      })
+      .optional(),
+    vehicleNeeded: z
+      .string()
+      .trim()
+      .min(2, 'vehicleNeeded must be at least 2 characters')
+      .max(100, 'vehicleNeeded must not exceed 100 characters')
+      .optional(),
+    automatic: z.boolean().optional(),
+    isElectric: z.boolean().optional(),
+    contactName: z
+      .string()
+      .trim()
+      .min(2, 'contactName must be at least 2 characters')
+      .max(150, 'contactName must not exceed 150 characters')
+      .optional(),
+    contactPhone: phoneSchema.optional(),
+    contactEmail: z
+      .string()
+      .trim()
+      .email('contactEmail must be a valid email address')
+      .max(255)
+      .optional()
+      .nullable(),
+    additionalPhones: z.array(phoneSchema).max(5).optional(),
+    workType: z.string().trim().max(100).optional().nullable(),
+    otpRequired: z.boolean().optional(),
+    yardRuleRequired: z.boolean().optional(),
+    customChecklistConfig: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(60),
+          label: z.string().trim().min(1).max(200),
+          type: z.enum(['checkbox', 'photo', 'number', 'text']).optional(),
+          required: z.boolean().optional(),
+        }),
+      )
+      .max(15)
+      .optional()
+      .nullable(),
+    amount: z
+      .number()
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional()
+      .nullable(),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, 'notes must not exceed 2000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type UpdateAdminOrderInput = z.infer<typeof updateAdminOrderSchema>;
+
 const triageDateSchema = z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
   .refine((value) => {
@@ -203,6 +283,11 @@ export const acceptAdminOrderSchema = z
 export const estimateOrderQuerySchema = z
   .object({
     driverId: z.string().uuid('driverId must be a valid UUID').optional(),
+    distanceKm: z.coerce.number().min(0.1).max(5000).optional(),
+    pickupLatitude: z.coerce.number().min(-90).max(90).optional(),
+    pickupLongitude: z.coerce.number().min(-180).max(180).optional(),
+    dropLatitude: z.coerce.number().min(-90).max(90).optional(),
+    dropLongitude: z.coerce.number().min(-180).max(180).optional(),
   })
   .strict();
 

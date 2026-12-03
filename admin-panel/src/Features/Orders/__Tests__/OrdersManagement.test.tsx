@@ -56,7 +56,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
 
     // Verify main header
     expect(
-      await screen.findByRole('heading', { name: /Orders Inbox/i })
+      await screen.findByRole('heading', { name: /Company Orders/i })
     ).toBeInTheDocument()
 
     // Verify Order Trends Graph and KPI metrics
@@ -244,10 +244,10 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
 
   it('confirms that direct manual order creation is removed from Orders page and handled in Trips dispatch', async () => {
     renderApp('/orders')
-    await screen.findByRole('heading', { name: /Orders Inbox/i })
+    await screen.findByRole('heading', { name: /Company Orders/i })
     expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
   })
-  it('protects B2B portal orders from manual tampering (immutable client orders without edit button)', async () => {
+  it('allows operations admins to edit unstarted B2B portal orders before trip start (PRD FR-1101)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
@@ -256,27 +256,14 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const portalArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0012/i })
     await user.click(portalArrowBtn)
 
-    // Drawer opens: Edit Order button MUST NOT be present
+    // Drawer opens: Edit Order button MUST be present for unstarted B2B_PORTAL orders
     expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+    const editOrderBtn = screen.getByRole('button', { name: /Edit Order/i })
+    expect(editOrderBtn).toBeInTheDocument()
 
-    // Close drawer
-    const closeBtn = screen.getByTitle('Close')
-    await user.click(closeBtn)
-
-    // Wait for drawer to close
-    await waitFor(() => {
-      expect(screen.queryByText(/Route Details/i)).not.toBeInTheDocument()
-    })
-
-    // 2. Check second portal order (ORD-261020-0014 is B2B_PORTAL)
-    await screen.findByText('ORD-261020-0014')
-    const secondArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
-    await user.click(secondArrowBtn)
-
-    // Drawer opens: Edit Order button MUST NOT be present for partner orders
-    expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+    // Clicking Edit Order opens the Edit Order Details modal
+    await user.click(editOrderBtn)
+    expect(await screen.findByRole('heading', { name: /Edit Order Details/i })).toBeInTheDocument()
   })
 
   it('creates a corresponding trip when an order is accepted, while retaining the order on the orders page', async () => {

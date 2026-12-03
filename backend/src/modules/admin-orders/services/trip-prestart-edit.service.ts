@@ -39,6 +39,10 @@ export class TripPreStartEditService {
     editorAdminId: string,
     actor?: OrderActorContext,
   ): Promise<PreStartTripRecord> {
+    if (dto.tripAmount !== undefined && actor?.role === 'OPERATIONS_EXECUTIVE') {
+      throw new ForbiddenError('Only Accounts and Admin can edit trip amounts.');
+    }
+
     const existing = await this.repo.findPreStartTripById(tripId);
     if (!existing) {
       throw new NotFoundError('Trip', tripId);

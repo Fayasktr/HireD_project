@@ -44,14 +44,8 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
         <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
           {showUnavailable ? '—' : (summary?.confirmedOrders ?? 0).toLocaleString()}
         </div>
-        <div className="mt-0.5 text-[11px] font-medium text-purple-700 truncate">
-          {isError && !summary ? (
-            <span className="text-slate-400 font-normal">Unavailable</span>
-          ) : summary && summary.trendPercentage > 0 ? (
-            `↑ +${summary.trendPercentage}% volume surge`
-          ) : (
-            <span className="text-slate-400 font-normal">Ready for driver</span>
-          )}
+        <div className="mt-0.5 text-[11px] text-slate-400 truncate">
+          {isError && !summary ? 'Unavailable' : 'Ready for driver'}
         </div>
       </div>
 

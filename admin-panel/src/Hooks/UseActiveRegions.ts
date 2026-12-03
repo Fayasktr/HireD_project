@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
-import { useRegionStore, SYSTEM_REGIONS } from '@/Store/UseRegionStore'
+import { useRegionStore } from '@/Store/UseRegionStore'
 import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 
 export function useActiveRegions() {
@@ -25,7 +25,7 @@ export function useActiveRegions() {
       if (regionsItems && regionsItems.length > 0) {
         return regionsItems.map((r) => r.name)
       }
-      return [...SYSTEM_REGIONS]
+      return []
     }
     if (adminRegions && adminRegions.length > 0) {
       return adminRegions
@@ -36,7 +36,7 @@ export function useActiveRegions() {
         .map((r) => r.name)
       if (mapped.length > 0) return mapped
     }
-    return [SYSTEM_REGIONS[0]] // Fallback to primary hub
+    return []
   }, [adminRegionIds, adminRegions, can, isSuperAdmin, regionsItems])
 
   // Active regions currently applied for data table filtering

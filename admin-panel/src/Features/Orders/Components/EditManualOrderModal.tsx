@@ -1,18 +1,23 @@
 import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
-import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
+import { getCountryPhoneRule, extractLocalPhoneDigits, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
 import { Alert } from '@/Components/Ui/Alert'
 import { useUpdateOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { orderApi } from '@/Features/Orders/Api/OrderApi'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
-import { Building2, MapPin, Calendar, Clock, User, Car, IndianRupee } from 'lucide-react'
+import { Building2, MapPin, Calendar, Clock, User, Car, IndianRupee, Mail, Phone } from 'lucide-react'
 import { MapLocationPicker } from '@/Features/Trips/Components/MapLocationPicker'
-import type { Order, UpdateManualOrderInput } from '@/Features/Orders/Types'
+import { OrderCategoryEditSection } from './OrderCategoryEditSection'
+import type { Order, OrderCustomChecklistItem, UpdateManualOrderInput } from '@/Features/Orders/Types'
 
 interface EditManualOrderModalProps {
   order: Order | null
@@ -27,12 +32,33 @@ interface EditManualOrderFormProps {
   onSuccess?: () => void
 }
 
-const VEHICLE_OPTIONS = [
+const BASE_VEHICLE_OPTIONS = [
   { value: 'Car', label: 'Car' },
+  { value: 'Sedan', label: 'Sedan' },
+  { value: 'SUV', label: 'SUV' },
+  { value: 'Hatchback', label: 'Hatchback' },
+  { value: 'MUV', label: 'MUV' },
   { value: 'Van', label: 'Van' },
   { value: 'Pickup', label: 'Pickup' },
   { value: 'Traveller', label: 'Traveller' },
+  { value: 'Truck', label: 'Truck' },
 ]
+
+function resolveInitialVehicleType(raw?: string | null): string {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return 'Car'
+  const match = BASE_VEHICLE_OPTIONS.find(
+    (opt) => opt.value.toLowerCase() === trimmed.toLowerCase()
+  )
+  return match ? match.value : trimmed
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  DELIVERY: 'Delivery',
+  RETURN: 'Return',
+  VEHICLE_CHANGE: 'Vehicle Change',
+  OTHER_WORKS: 'Other Works',
+}
 
 const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
   order,
@@ -40,6 +66,17 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
   onSuccess,
 }) => {
   const updateMutation = useUpdateOrder()
+  const { hasRole } = usePermission()
+  const { canViewPrices } = usePriceVisibility()
+  const canEditAmount = hasRole('SUPER_ADMIN', 'ADMIN') && canViewPrices
+
+  const rawVehicleType = order.vehicle?.vehicleType || order.vehicleNeeded
+  const initialVehicleType = resolveInitialVehicleType(rawVehicleType)
+  const vehicleOptions = BASE_VEHICLE_OPTIONS.some((o) => o.value === initialVehicleType)
+    ? BASE_VEHICLE_OPTIONS
+    : [{ value: initialVehicleType, label: initialVehicleType }, ...BASE_VEHICLE_OPTIONS]
+
+  const initialFare = order.fare ?? order.amount ?? order.estimatedAmount
 
   const [pickupAddress, setPickupAddress] = useState<string>(order.pickupAddress || '')
   const [dropAddress, setDropAddress] = useState<string>(order.dropAddress || '')
@@ -51,23 +88,71 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
     latitude: order.dropLatitude || 0,
     longitude: order.dropLongitude || 0,
   })
-  const [vehicleNeeded, setVehicleNeeded] = useState<string>(order.vehicleNeeded || 'Car')
+  const [vehicleNeeded, setVehicleNeeded] = useState<string>(initialVehicleType)
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>(
     order.gearType === 'MANUAL' ? 'MANUAL' : 'AUTOMATIC'
   )
   const [isElectric, setIsElectric] = useState<boolean>(
     Boolean(order.fuelType === 'ELECTRIC' || order.isElectric)
   )
-  const [vehicleNumber, setVehicleNumber] = useState<string>(order.vehicleNumber || '')
+  const [vehicleNumber, setVehicleNumber] = useState<string>(
+    order.vehicle?.vehicleNumber || order.vehicleNumber || ''
+  )
   const [distanceKm] = useState<number | string>(order.distanceKm || 0)
   const [etaMinutes] = useState<number | string>(order.etaMinutes || 0)
   const [scheduledDate, setScheduledDate] = useState<string>(order.scheduledDate || '')
   const [scheduledTime, setScheduledTime] = useState<string>(order.scheduledTime || '10:00')
-  const [fare, setFare] = useState<string>(order.fare != null ? String(order.fare) : '')
+  const [fare, setFare] = useState<string>(initialFare != null ? String(initialFare) : '')
   const [contactName, setContactName] = useState<string>(order.contactName || '')
-  const [contactPhone, setContactPhone] = useState<string>(order.contactPhone || '')
   const [countryCode, setCountryCode] = useState<string>('+91')
+  const [contactPhone, setContactPhone] = useState<string>(
+    extractLocalPhoneDigits(order.contactPhone || '', '+91')
+  )
+  const [contactEmail, setContactEmail] = useState<string>(order.contactEmail || '')
+  const [additionalPhone, setAdditionalPhone] = useState<string>(
+    extractLocalPhoneDigits(order.additionalPhones?.[0] || '', '+91')
+  )
+  const [workType, setWorkType] = useState<string>(
+    order.categoryDetails?.otherWorksDetails?.workType || order.workType || ''
+  )
+  const [otpRequired, setOtpRequired] = useState<boolean>(
+    order.categoryDetails?.otherWorksDetails?.otpRequired ?? order.otpRequired ?? true
+  )
+  const [yardRuleRequired, setYardRuleRequired] = useState<boolean>(
+    order.yardRuleRequired ?? true
+  )
+  const [checklistItems, setChecklistItems] = useState<OrderCustomChecklistItem[]>(
+    order.categoryDetails?.otherWorksDetails?.customChecklistConfig ||
+      order.customChecklistConfig ||
+      []
+  )
   const [notes, setNotes] = useState<string>(order.notes || '')
+  const [confirmUpdatedFare, setConfirmUpdatedFare] = useState<boolean>(false)
+
+  const locationChanged =
+    Math.abs(pickupCoord.latitude - (order.pickupLatitude || 0)) > 0.0001 ||
+    Math.abs(pickupCoord.longitude - (order.pickupLongitude || 0)) > 0.0001 ||
+    Math.abs(dropCoord.latitude - (order.dropLatitude || 0)) > 0.0001 ||
+    Math.abs(dropCoord.longitude - (order.dropLongitude || 0)) > 0.0001
+
+  const { data: routeEstimate, isFetching: isEstimatingFare } = useQuery({
+    queryKey: [
+      'order-route-estimate',
+      order.id,
+      pickupCoord.latitude,
+      pickupCoord.longitude,
+      dropCoord.latitude,
+      dropCoord.longitude,
+    ],
+    queryFn: () =>
+      orderApi.getOrderEstimate(order.id, undefined, {
+        pickupLatitude: pickupCoord.latitude,
+        pickupLongitude: pickupCoord.longitude,
+        dropLatitude: dropCoord.latitude,
+        dropLongitude: dropCoord.longitude,
+      }),
+    enabled: locationChanged && canViewPrices,
+  })
 
   // Client-side validation state
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -104,8 +189,12 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
       errors.scheduledTime = 'Scheduled time is required'
     }
 
-    if (fare && (isNaN(Number(fare)) || Number(fare) < 0)) {
-      errors.fare = 'Fare must be a positive number'
+    if (canEditAmount && fare && (isNaN(Number(fare)) || Number(fare) < 100)) {
+      errors.fare = 'Fare must be at least ₹100'
+    }
+
+    if (locationChanged && canEditAmount && !confirmUpdatedFare) {
+      errors.confirmUpdatedFare = 'Please confirm the updated fare for the changed route.'
     }
 
     if (contactPhone.trim()) {
@@ -115,6 +204,17 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
       }
     }
 
+    if (additionalPhone.trim()) {
+      const extraPhoneError = validatePhoneForCountry(additionalPhone, countryCode, { required: false })
+      if (extraPhoneError) {
+        errors.additionalPhone = extraPhoneError
+      }
+    }
+
+    if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+      errors.contactEmail = 'Please enter a valid email address'
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       toast.warning('Please review and correct the highlighted fields before submitting.')
@@ -122,6 +222,21 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
     }
 
     setErrorMessage(null)
+
+    const formattedExtraPhone = additionalPhone.trim()
+      ? additionalPhone.trim().startsWith('+')
+        ? additionalPhone.trim()
+        : `${countryCode}${additionalPhone.trim()}`
+      : null
+
+    const validChecklist = checklistItems
+      .filter((item) => item.label.trim().length > 0)
+      .map((item, idx) => ({
+        id: item.id || `step_${idx + 1}`,
+        label: item.label.trim(),
+        type: item.type || 'checkbox',
+        required: Boolean(item.required),
+      }))
 
     const payload: UpdateManualOrderInput = {
       pickupAddress: pickupAddress.trim(),
@@ -142,12 +257,21 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
       cargoWeightKg: order.cargoWeightKg || 0,
       distanceKm: Number(distanceKm),
       etaMinutes: Number(etaMinutes),
-      fare: fare ? Number(fare) : null,
-      amount: fare ? Number(fare) : null,
+      ...(canEditAmount && fare ? { amount: Number(fare), fare: Number(fare) } : {}),
       contactName: contactName.trim() || undefined,
       contactPhone: contactPhone.trim()
         ? (contactPhone.trim().startsWith('+') ? contactPhone.trim() : `${countryCode}${contactPhone.trim()}`)
         : undefined,
+      contactEmail: contactEmail.trim() || null,
+      additionalPhones: formattedExtraPhone ? [formattedExtraPhone] : [],
+      otpRequired,
+      ...(order.category === 'RETURN' ? { yardRuleRequired } : {}),
+      ...(order.category === 'OTHER_WORKS'
+        ? {
+            workType: workType.trim() || null,
+            customChecklistConfig: validChecklist,
+          }
+        : {}),
       notes: notes.trim() || undefined,
     }
 
@@ -182,9 +306,14 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
             <p className="text-sm font-bold text-text">{order.companyName}</p>
           </div>
         </div>
-        <div className="text-right">
+        <div className="text-right flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-primary border border-purple-200">
+              {CATEGORY_LABELS[order.category || 'DELIVERY'] || order.category}
+            </span>
+            <p className="text-sm font-mono font-bold text-indigo-600">{order.orderCode}</p>
+          </div>
           <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">Order Code</span>
-          <p className="text-sm font-mono font-bold text-indigo-600">{order.orderCode}</p>
         </div>
       </div>
 
@@ -209,12 +338,16 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
           onPickupChange={(loc) => {
             setPickupAddress(loc.address)
             setPickupCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            setConfirmUpdatedFare(false)
             clearFieldError('pickupAddress')
+            clearFieldError('confirmUpdatedFare')
           }}
           onDropChange={(loc) => {
             setDropAddress(loc.address)
             setDropCoord({ latitude: loc.latitude, longitude: loc.longitude })
+            setConfirmUpdatedFare(false)
             clearFieldError('dropAddress')
+            clearFieldError('confirmUpdatedFare')
           }}
           pickupError={fieldErrors.pickupAddress}
           dropError={fieldErrors.dropAddress}
@@ -274,7 +407,7 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
       <div className="space-y-4 pt-2 border-t border-border">
         <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
           <Car className="w-4 h-4 text-gray-400" />
-          Vehicle Details
+          {order.category === 'VEHICLE_CHANGE' ? 'Primary Vehicle Details' : 'Vehicle Details'}
         </h4>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -288,7 +421,7 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
                 setVehicleNeeded(val)
                 clearFieldError('vehicleNeeded')
               }}
-              options={VEHICLE_OPTIONS}
+              options={vehicleOptions}
               placeholder="Select Vehicle Type"
               error={fieldErrors.vehicleNeeded}
               leftIcon={<Car className="w-3.5 h-3.5 text-primary" />}
@@ -373,38 +506,114 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
         </div>
       </div>
 
+      {/* CATEGORY-SPECIFIC DETAILS */}
+      <OrderCategoryEditSection
+        order={order}
+        workType={workType}
+        onWorkTypeChange={setWorkType}
+        otpRequired={otpRequired}
+        onOtpRequiredChange={setOtpRequired}
+        yardRuleRequired={yardRuleRequired}
+        onYardRuleRequiredChange={setYardRuleRequired}
+        checklistItems={checklistItems}
+        onChecklistItemsChange={setChecklistItems}
+      />
+
       {/* SECTION 3: COMMERCIAL & CONTACT */}
       <div className="space-y-4 pt-2 border-t border-border">
         <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted flex items-center gap-2">
           <IndianRupee className="w-4 h-4 text-gray-400" />
-          Fare & Contact Details
+          Fare &amp; Contact Details
         </h4>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label htmlFor="editFareInput" className="block text-xs font-semibold text-text mb-1.5">
-              Agreed Fare (â‚¹)
-            </label>
-            <div className="relative">
-              <IndianRupee className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                id="editFareInput"
-                type="number"
-                min="0"
-                step="100"
-                value={fare}
-                onChange={(e) => {
-                  setFare(e.target.value)
-                  clearFieldError('fare')
-                }}
-                placeholder="e.g. 14500"
-                className={`pl-10 ${fieldErrors.fare ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
-              />
+        <div className={`grid grid-cols-1 ${canViewPrices ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
+          {canViewPrices && (
+            <div>
+              <label htmlFor="editFareInput" className="block text-xs font-semibold text-text mb-1.5">
+                Agreed Fare (₹)
+              </label>
+              <div className="relative">
+                <IndianRupee className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="editFareInput"
+                  type="number"
+                  min="0"
+                  step="any"
+                  disabled={!canEditAmount}
+                  value={fare}
+                  onChange={(e) => {
+                    setFare(e.target.value)
+                    clearFieldError('fare')
+                  }}
+                  placeholder="e.g. 14500"
+                  className={`pl-10 ${fieldErrors.fare ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
+                />
+              </div>
+              {!canEditAmount && (
+                <p className="text-[11px] text-text-muted mt-1">Only Admin or Accounts can modify fare.</p>
+              )}
+              {fieldErrors.fare && (
+                <p className="text-xs text-rose-600 mt-1">{fieldErrors.fare}</p>
+              )}
             </div>
-            {fieldErrors.fare && (
-              <p className="text-xs text-rose-600 mt-1">{fieldErrors.fare}</p>
-            )}
-          </div>
+          )}
+
+          {locationChanged && canViewPrices && (
+            <div className="sm:col-span-3 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-amber-900">
+                  Route Changed — Confirm Updated Fare
+                </span>
+                {isEstimatingFare ? (
+                  <span className="text-amber-700">Recalculating chart fare...</span>
+                ) : routeEstimate?.clientEstimate ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-800">
+                      New Est. ({routeEstimate.clientEstimate.distanceKm} km):{' '}
+                      <strong className="font-mono">₹{routeEstimate.clientEstimate.estimatedFare}</strong>
+                    </span>
+                    {canEditAmount && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFare(String(routeEstimate.clientEstimate!.estimatedFare))
+                          setConfirmUpdatedFare(true)
+                          clearFieldError('fare')
+                          clearFieldError('confirmUpdatedFare')
+                        }}
+                        className="px-2 py-0.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100 cursor-pointer"
+                      >
+                        Apply ₹{routeEstimate.clientEstimate.estimatedFare}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              {canEditAmount ? (
+                <label className="inline-flex items-center gap-2 font-semibold text-amber-950 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmUpdatedFare}
+                    onChange={(e) => {
+                      setConfirmUpdatedFare(e.target.checked)
+                      clearFieldError('confirmUpdatedFare')
+                    }}
+                    className="accent-[#6F2794] w-4 h-4 cursor-pointer"
+                  />
+                  <span>I confirm the agreed fare (₹{fare || '—'}) for the updated route</span>
+                </label>
+              ) : (
+                <p className="text-amber-800">
+                  Route changed. An Admin or Accounts user must review/confirm the fare if needed.
+                </p>
+              )}
+
+              {fieldErrors.confirmUpdatedFare && (
+                <p className="text-xs text-rose-600 font-medium">{fieldErrors.confirmUpdatedFare}</p>
+              )}
+            </div>
+          )}
 
           <div>
             <label htmlFor="editContactName" className="block text-xs font-semibold text-text mb-1.5">
@@ -439,6 +648,56 @@ const EditManualOrderForm: React.FC<EditManualOrderFormProps> = ({
             }}
             error={fieldErrors.contactPhone}
           />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="editContactEmail" className="block text-xs font-semibold text-text mb-1.5">
+              Contact Email <span className="text-text-muted font-normal">(Optional)</span>
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                id="editContactEmail"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => {
+                  setContactEmail(e.target.value)
+                  clearFieldError('contactEmail')
+                }}
+                placeholder="e.g. ops@partner.com"
+                className={`pl-10 ${fieldErrors.contactEmail ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
+              />
+            </div>
+            {fieldErrors.contactEmail && (
+              <p className="text-xs text-rose-600 mt-1">{fieldErrors.contactEmail}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="editAdditionalPhone" className="block text-xs font-semibold text-text mb-1.5">
+              Additional Phone <span className="text-text-muted font-normal">(Optional)</span>
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                id="editAdditionalPhone"
+                type="tel"
+                value={additionalPhone}
+                onChange={(e) => {
+                  const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
+                  setAdditionalPhone(digits)
+                  clearFieldError('additionalPhone')
+                }}
+                placeholder="e.g. 9876543210"
+                className={`pl-10 ${fieldErrors.additionalPhone ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
+              />
+            </div>
+            {fieldErrors.additionalPhone && (
+              <p className="text-xs text-rose-600 mt-1">{fieldErrors.additionalPhone}</p>
+            )}
+          </div>
         </div>
 
         <div>
@@ -485,37 +744,21 @@ export const EditManualOrderModal: React.FC<EditManualOrderModalProps> = ({
 }) => {
   if (!order) return null
 
-  // Security guard: Only manual phone/WhatsApp orders can be edited by operations admins
-  const isManualOrder = order.source === 'PHONE_WHATSAPP'
-
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Phone / WhatsApp Order"
-      description={`Update order details for ${order.orderCode}`}
+      title="Edit Order Details"
+      description={`Update pre-start order details for ${order.orderCode}`}
       className="max-w-2xl sm:max-w-3xl"
     >
-      {!isManualOrder ? (
-        <div className="space-y-4 py-4">
-          <Alert variant="error">
-            This order was created directly through the B2B Corporate Portal. Portal orders cannot be modified by operations admins.
-          </Alert>
-          <div className="flex justify-end pt-2">
-            <Button variant="secondary" onClick={onClose}>
-              Close
-            </Button>
-          </div>
-        </div>
-      ) : (
-        isOpen && (
-          <EditManualOrderForm
-            key={order.id}
-            order={order}
-            onClose={onClose}
-            onSuccess={onSuccess}
-          />
-        )
+      {isOpen && (
+        <EditManualOrderForm
+          key={order.id}
+          order={order}
+          onClose={onClose}
+          onSuccess={onSuccess}
+        />
       )}
     </Modal>
   )

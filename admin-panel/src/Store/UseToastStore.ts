@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import axios from 'axios'
+import { getApiErrorMessage } from '@/Lib/Http/Errors'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning' | 'edit' | 'delete'
 
@@ -181,6 +183,9 @@ export function humanizeMessage(raw: string): string {
 
 export function extractErrorMessage(input: unknown): string {
   if (typeof input === 'string') return input
+  if (axios.isAxiosError(input)) {
+    return getApiErrorMessage(input, 'An unexpected error occurred. Please try again.')
+  }
   if (input instanceof Error) return input.message
   if (typeof input === 'object' && input !== null) {
     const obj = input as Record<string, unknown>

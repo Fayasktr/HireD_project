@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { useState, useMemo, useEffect } from 'react'
-import { ShieldCheck, RefreshCw, Search, Clock, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react'
+import { RefreshCw, Search, Clock, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react'
 import { SegmentedTabs, Select } from '@/Components/Ui'
 import { ApprovalsTable } from '../Components/ApprovalsTable'
 import { TwoPersonSignOffModal } from '../Components/TwoPersonSignOffModal'
@@ -131,31 +131,17 @@ export function ApprovalsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-text">Approvals Queue</h2>
-            <p className="text-xs text-text-muted">
-              Changes to price charts, credit limits, payouts, and backdated trips appear here for dual-control review
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-muted transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
+      {/* Actions */}
+      <div className="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface text-xs font-semibold text-text hover:bg-surface-muted transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+          <span>Refresh</span>
+        </button>
       </div>
 
       {/* KPI Summary Cards */}

@@ -306,7 +306,7 @@ export const TripsPage: React.FC = () => {
       ? [
           {
             id: 'b2c-packages',
-            label: 'B2C Packages',
+            label: 'Retail Packages',
             icon: <Package className="w-3.5 h-3.5 text-primary" />,
             onClick: () => setIsB2CPackagesOpen(true),
           },
@@ -452,7 +452,7 @@ export const TripsPage: React.FC = () => {
             )}
             {appliedFilters.entityType !== 'ALL' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-page border border-border font-medium">
-                <span>Entity: {appliedFilters.entityType}</span>
+                <span>Client: {appliedFilters.entityType === 'B2B' ? 'Company' : 'Individual (Retail)'}</span>
                 <button
                   type="button"
                   onClick={() => setAppliedFilters((prev) => ({ ...prev, entityType: 'ALL' }))}

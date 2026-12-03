@@ -103,6 +103,7 @@ export function normalizeTrip(raw: unknown): Trip {
     ''
   )
   const resolvedContactName = String(
+    contact.name ||
     company.contactPerson ||
     contact.contactName ||
     r.contactPersonName ||
@@ -110,11 +111,25 @@ export function normalizeTrip(raw: unknown): Trip {
     ''
   )
   const resolvedContactPhone = String(
+    contact.phone ||
     company.contactPhone ||
     contact.contactPhone ||
     r.contactPersonPhone ||
     b2cDetail?.customerPhone ||
     ''
+  )
+  const resolvedContactEmail =
+    (contact.email as string | null | undefined) ??
+    (r.contactEmail as string | null | undefined) ??
+    (b2cDetail?.customerEmail as string | null | undefined) ??
+    null
+  const rawAdditionalPhones = Array.isArray(contact.additionalPhones)
+    ? contact.additionalPhones
+    : Array.isArray(r.additionalPhones)
+      ? r.additionalPhones
+      : []
+  const resolvedAdditionalPhones = rawAdditionalPhones.filter(
+    (p): p is string => typeof p === 'string' && p.trim().length > 0,
   )
 
   return {
@@ -129,6 +144,8 @@ export function normalizeTrip(raw: unknown): Trip {
     clientName: resolvedClientName,
     contactPersonName: resolvedContactName,
     contactPersonPhone: resolvedContactPhone,
+    contactEmail: resolvedContactEmail,
+    additionalPhones: resolvedAdditionalPhones,
     billingReference: (r.billingReference as string | null) ?? null,
     pickupAddress: String(route.pickupAddress || r.pickupAddress || ''),
     pickupLatitude: Number(pickupCoords.latitude ?? r.pickupLatitude ?? 0),

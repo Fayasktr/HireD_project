@@ -16,6 +16,7 @@ import {
   OrderAnalyticsRange,
   OrderStatus,
   RejectOrderRepoInput,
+  UpdateOrderRepoInput,
 } from '../types/admin-orders.types';
 import { buildBaseOrderPropsFromRecord } from './order-category-details.mapper';
 import {
@@ -291,6 +292,120 @@ export async function findOrderById(prisma: PrismaClient, orderId: string): Prom
     include: orderDomainInclude,
   });
   return record ? toOrderDomain(record) : null;
+}
+
+export async function updateOrder(
+  prisma: PrismaClient,
+  orderId: string,
+  data: UpdateOrderRepoInput,
+): Promise<AdminOrderEntity> {
+  const updated = await prisma.$transaction(async (tx) => {
+    const routePatch = {
+      ...(data.pickupAddress !== undefined ? { pickupAddress: data.pickupAddress } : {}),
+      ...(data.pickupLatitude !== undefined ? { pickupLatitude: data.pickupLatitude } : {}),
+      ...(data.pickupLongitude !== undefined ? { pickupLongitude: data.pickupLongitude } : {}),
+      ...(data.dropAddress !== undefined ? { dropAddress: data.dropAddress } : {}),
+      ...(data.dropLatitude !== undefined ? { dropLatitude: data.dropLatitude } : {}),
+      ...(data.dropLongitude !== undefined ? { dropLongitude: data.dropLongitude } : {}),
+      ...(data.scheduledAt !== undefined ? { scheduledAt: data.scheduledAt } : {}),
+      ...(data.distanceKm !== undefined ? { distanceKm: data.distanceKm } : {}),
+      ...(data.etaMinutes !== undefined ? { etaMinutes: data.etaMinutes } : {}),
+    };
+
+    const vehiclePatch = {
+      ...(data.vehicleNeeded !== undefined ? { vehicleNeeded: data.vehicleNeeded } : {}),
+      ...(data.automatic !== undefined ? { automatic: data.automatic } : {}),
+      ...(data.isElectric !== undefined ? { isElectric: data.isElectric } : {}),
+    };
+
+    const contactPatch = {
+      ...(data.contactName !== undefined ? { contactName: data.contactName } : {}),
+      ...(data.contactPhone !== undefined ? { contactPhone: data.contactPhone } : {}),
+      ...(data.contactEmail !== undefined ? { contactEmail: data.contactEmail } : {}),
+      ...(data.additionalPhones !== undefined ? { additionalPhones: data.additionalPhones } : {}),
+    };
+
+    const farePatch =
+      data.amount !== undefined && data.amount !== null
+        ? {
+            amount: data.amount,
+            fareConfirmedAt: new Date(),
+          }
+        : null;
+
+    const orderRecord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        ...(data.pickupRegionId !== undefined ? { pickupRegionId: data.pickupRegionId } : {}),
+        ...(data.notes !== undefined ? { notes: data.notes } : {}),
+        ...(data.workType !== undefined ? { workType: data.workType } : {}),
+        ...(data.otpRequired !== undefined ? { otpRequired: data.otpRequired } : {}),
+        ...(data.yardRuleRequired !== undefined ? { yardRuleRequired: data.yardRuleRequired } : {}),
+        ...(data.customChecklistConfig !== undefined
+          ? {
+              customChecklistConfig:
+                data.customChecklistConfig === null
+                  ? Prisma.DbNull
+                  : (data.customChecklistConfig as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(Object.keys(routePatch).length > 0
+          ? { route: { upsert: { create: routePatch, update: routePatch } } }
+          : {}),
+        ...(Object.keys(vehiclePatch).length > 0
+          ? { vehicleRequirement: { upsert: { create: vehiclePatch, update: vehiclePatch } } }
+          : {}),
+        ...(Object.keys(contactPatch).length > 0
+          ? { contact: { upsert: { create: contactPatch, update: contactPatch } } }
+          : {}),
+        ...(farePatch
+          ? { fare: { upsert: { create: farePatch, update: farePatch } } }
+          : {}),
+      },
+      include: orderDomainInclude,
+    });
+
+    // Sync linked pre-start trip if already dispatched
+    const linkedTrip = await tx.trip.findUnique({
+      where: { orderId },
+      select: { id: true, status: true },
+    });
+    if (linkedTrip && linkedTrip.status === TripStatus.ASSIGNED) {
+      const tripRoutePatch = {
+        ...(data.pickupAddress !== undefined ? { pickupAddress: data.pickupAddress } : {}),
+        ...(data.pickupLatitude !== undefined ? { pickupLatitude: data.pickupLatitude } : {}),
+        ...(data.pickupLongitude !== undefined ? { pickupLongitude: data.pickupLongitude } : {}),
+        ...(data.dropAddress !== undefined ? { dropAddress: data.dropAddress } : {}),
+        ...(data.dropLatitude !== undefined ? { destinationLatitude: data.dropLatitude } : {}),
+        ...(data.dropLongitude !== undefined ? { destinationLongitude: data.dropLongitude } : {}),
+        ...(data.distanceKm !== undefined ? { distanceKm: data.distanceKm } : {}),
+        ...(data.etaMinutes !== undefined ? { etaMinutes: data.etaMinutes } : {}),
+        ...(data.vehicleNeeded !== undefined ? { vehicleNeeded: data.vehicleNeeded } : {}),
+        ...(data.automatic !== undefined ? { automatic: data.automatic } : {}),
+        ...(data.isElectric !== undefined ? { isElectric: data.isElectric } : {}),
+      };
+
+      await tx.trip.update({
+        where: { id: linkedTrip.id },
+        data: {
+          ...(data.pickupRegionId !== undefined ? { pickupRegionId: data.pickupRegionId } : {}),
+          ...(data.scheduledAt !== undefined ? { scheduledAt: data.scheduledAt } : {}),
+          ...(data.notes !== undefined ? { notes: data.notes } : {}),
+          ...(farePatch ? { commercial: { update: { tripAmount: data.amount! } } } : {}),
+          ...(Object.keys(tripRoutePatch).length > 0
+            ? { route: { update: tripRoutePatch } }
+            : {}),
+          ...(Object.keys(contactPatch).length > 0
+            ? { contact: { update: contactPatch } }
+            : {}),
+        },
+      });
+    }
+
+    return orderRecord;
+  });
+
+  return toOrderDomain(updated);
 }
 
 export async function acceptOrder(

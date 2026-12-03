@@ -247,7 +247,7 @@ describe('Maker-Checker Engine & Live Dual-Control Approvals (PRD FR-102, FR-103
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Approvals Queue')).toBeInTheDocument()
+      expect(screen.getByText('Pending Review')).toBeInTheDocument()
 
       // Should render items after fetch
       await waitFor(() => {

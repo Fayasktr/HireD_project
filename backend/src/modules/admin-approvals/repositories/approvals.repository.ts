@@ -178,7 +178,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
     if (record.requestType === ApprovalRequestType.COMPANY_CREDIT_LIMIT) {
       const creditLimit = Number(payload.creditLimit);
       if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
-        throw new BadRequestError('Approval payload has invalid creditLimit');
+        throw new BadRequestError(
+          'The requested credit limit amount is invalid or missing. Please review the request details and try again.'
+        );
       }
       const limit = new Prisma.Decimal(creditLimit);
       const existing = await tx.companyCreditLimit.findUnique({ where: { companyId: record.targetId } });
@@ -217,7 +219,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
       const name = String(payload.name ?? '').trim();
       const bands = Array.isArray(payload.bands) ? (payload.bands as ClientBandPayload[]) : [];
       if (!name || bands.length === 0) {
-        throw new BadRequestError('Approval payload has invalid client price chart data');
+        throw new BadRequestError(
+          'The client price chart details are incomplete or invalid. Please review the request and try again.'
+        );
       }
       const companyId = record.targetId === 'GLOBAL' ? null : record.targetId;
       const effectiveFrom = payload.effectiveFrom ? new Date(String(payload.effectiveFrom)) : now;
@@ -259,7 +263,9 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
         const name = String(payload.name ?? '').trim();
         const bands = Array.isArray(payload.bands) ? (payload.bands as DriverBandPayload[]) : [];
         if (!name || bands.length === 0) {
-          throw new BadRequestError('Approval payload has invalid driver payout chart data');
+          throw new BadRequestError(
+            'The driver payout chart details are incomplete or invalid. Please review the request and try again.'
+          );
         }
         const effectiveFrom = payload.effectiveFrom ? new Date(String(payload.effectiveFrom)) : now;
 
@@ -296,7 +302,7 @@ export class PrismaApprovalsRepository implements IApprovalsRepository {
           updateData.salaryPayoutPercent = new Prisma.Decimal(Number(payload.salaryPayoutPercent));
         }
         if (Object.keys(updateData).length === 0) {
-          throw new BadRequestError('Approval payload contains no driver salary fields');
+          throw new BadRequestError('No valid driver salary changes were found in this request.');
         }
         await tx.driver.update({
           where: { id: record.targetId, ...(payload.monthlySalary === undefined ? { driverType: 'SALARIED' } : {}) },

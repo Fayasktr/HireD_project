@@ -48,7 +48,6 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
       count: safeTotal,
       icon: Users,
       color: 'indigo',
-      badge: 'Registered',
     },
     {
       id: 'ACTIVE',
@@ -56,7 +55,6 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
       count: safeActive,
       icon: UserCheck,
       color: 'emerald',
-      badge: 'Ready for Trips',
     },
     {
       id: 'SUSPENDED',
@@ -64,7 +62,6 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
       count: safeSuspended,
       icon: ShieldAlert,
       color: 'rose',
-      badge: 'Restricted',
     },
     {
       id: 'IN_REVIEW',
@@ -72,15 +69,14 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
       count: safeInReview,
       icon: Clock,
       color: 'amber',
-      badge: 'In Review',
     },
   ]
 
-  const colorStyles: Record<string, { bg: string; text: string; iconBg: string }> = {
-    indigo: { bg: 'bg-primary/10', text: 'text-primary', iconBg: 'bg-primary/10' },
-    emerald: { bg: 'bg-emerald-500/10', text: 'text-emerald-600', iconBg: 'bg-emerald-500/10' },
-    rose: { bg: 'bg-rose-500/10', text: 'text-rose-600', iconBg: 'bg-rose-500/10' },
-    amber: { bg: 'bg-amber-500/10', text: 'text-amber-600', iconBg: 'bg-amber-500/10' },
+  const colorStyles: Record<string, { text: string; iconBg: string }> = {
+    indigo: { text: 'text-primary', iconBg: 'bg-primary/10' },
+    emerald: { text: 'text-emerald-600', iconBg: 'bg-emerald-500/10' },
+    rose: { text: 'text-rose-600', iconBg: 'bg-rose-500/10' },
+    amber: { text: 'text-amber-600', iconBg: 'bg-amber-500/10' },
   }
 
   return (
@@ -104,13 +100,10 @@ export const DriversMetricsCards: React.FC<DriversMetricsCardsProps> = ({ summar
                 </div>
               </div>
 
-              <div className="mt-2.5 flex items-baseline justify-between gap-2">
+              <div className="mt-2.5 flex items-baseline">
                 <p className="text-xl sm:text-2xl font-bold text-text tabular-nums tracking-tight">
                   {(card.count ?? 0).toLocaleString()}
                 </p>
-                <span className={`text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${style.bg} ${style.text}`}>
-                  {card.badge}
-                </span>
               </div>
             </div>
           )

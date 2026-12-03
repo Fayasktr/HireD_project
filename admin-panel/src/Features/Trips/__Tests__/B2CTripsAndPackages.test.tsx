@@ -49,7 +49,7 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       )
 
       expect(
-        await screen.findByRole('heading', { name: /B2C Retail Pricing Packages/i })
+        await screen.findByRole('heading', { name: /Retail Trip Packages/i })
       ).toBeInTheDocument()
 
       expect(await screen.findByText('City 4Hr / 40Km Package')).toBeInTheDocument()
@@ -70,7 +70,7 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       const addBtn = await screen.findByRole('button', { name: /Add Package/i })
       await user.click(addBtn)
 
-      expect(screen.getByText(/Create New B2C Package/i)).toBeInTheDocument()
+      expect(screen.getByText(/Create New Retail Package/i)).toBeInTheDocument()
 
       await user.type(screen.getByLabelText(/Package Name \*/i), 'Weekend Getaway 100km')
       await user.type(screen.getByLabelText(/Description/i), 'Outstation leisure package')
@@ -82,7 +82,7 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       await user.click(submitBtn)
 
       await waitFor(() => {
-        expect(screen.queryByText(/Create New B2C Package/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/Create New Retail Package/i)).not.toBeInTheDocument()
       })
 
       expect(await screen.findByText('Weekend Getaway 100km')).toBeInTheDocument()
@@ -109,7 +109,7 @@ describe('Workstream 5: B2C Trips, Packages, OTP Link & Invoicing Suite', () => 
       )
 
       expect(
-        await screen.findByText(/Only Administrators can configure or modify B2C packages/i)
+        await screen.findByText(/Only Administrators can configure or modify retail packages/i)
       ).toBeInTheDocument()
 
       expect(screen.queryByRole('button', { name: /Add Package/i })).not.toBeInTheDocument()

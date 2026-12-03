@@ -108,17 +108,33 @@ export const OrderCategorySections: React.FC<OrderCategorySectionsProps> = ({ or
               Custom Driver Checklist ({checklist.length})
             </span>
             <ul className="space-y-1">
-              {checklist.map((item, idx) => (
-                <li
-                  key={item.id || `${item.label}-${idx}`}
-                  className="text-xs px-2.5 py-1.5 rounded-lg bg-page/50 border border-border flex items-center justify-between gap-2"
-                >
-                  <span className="text-text font-medium">{item.label}</span>
-                  <span className="text-[10px] uppercase font-semibold text-text-muted">
-                    {item.required ? 'Required' : 'Optional'}
-                  </span>
-                </li>
-              ))}
+              {checklist.map((item, idx) => {
+                const rawType = (item.type || 'checkbox').toLowerCase()
+                const typeLabel =
+                  rawType === 'photo'
+                    ? 'Photo'
+                    : rawType === 'text'
+                      ? 'Text'
+                      : rawType === 'number'
+                        ? 'Number'
+                        : 'Checkbox'
+                return (
+                  <li
+                    key={item.id || `${item.label}-${idx}`}
+                    className="text-xs px-2.5 py-1.5 rounded-lg bg-page/50 border border-border flex items-center justify-between gap-2"
+                  >
+                    <span className="text-text font-medium min-w-0 truncate">{item.label}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-primary border border-purple-200">
+                        {typeLabel}
+                      </span>
+                      <span className="text-[10px] uppercase font-semibold text-text-muted">
+                        {item.required ? 'Required' : 'Optional'}
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         )}

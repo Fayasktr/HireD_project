@@ -21,6 +21,7 @@ import { EditManualOrderModal } from '@/Features/Orders/Components/EditManualOrd
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { useOrders } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import type { Order, DriverSuggestion, OrderFilterValues } from '@/Features/Orders/Types'
 
@@ -79,11 +80,21 @@ export const OrdersPage: React.FC = () => {
     return map
   }, [companiesData])
 
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regionsMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    for (const r of regionsData?.items ?? []) {
+      map[r.id] = r.name
+    }
+    return map
+  }, [regionsData?.items])
+
   const { data, isLoading, isError, error, refetch } = useOrders({
     page,
     limit: filterValues.limit || 10,
     status: filterValues.status,
     companyId: filterValues.companyId,
+    regionId: filterValues.regionId,
     date: filterValues.date,
     fromDate: filterValues.fromDate,
     toDate: filterValues.toDate,
@@ -96,6 +107,7 @@ export const OrdersPage: React.FC = () => {
   const activeFilterCount = useMemo(() => {
     let count = 0
     if (filterValues.companyId) count++
+    if (filterValues.regionId) count++
     if (filterValues.date || filterValues.fromDate || filterValues.toDate) count++
     if (filterValues.status) count++
     if (filterValues.limit && filterValues.limit !== 10) count++
@@ -115,11 +127,12 @@ export const OrdersPage: React.FC = () => {
   }
 
   const handleRemoveFilter = (
-    key: 'companyId' | 'dateRange' | 'date' | 'status' | 'limit'
+    key: 'companyId' | 'regionId' | 'dateRange' | 'date' | 'status' | 'limit'
   ) => {
     setFilterValues((prev) => {
       const updated = { ...prev }
       if (key === 'companyId') delete updated.companyId
+      if (key === 'regionId') delete updated.regionId
       if (key === 'dateRange') {
         delete updated.fromDate
         delete updated.toDate
@@ -251,6 +264,26 @@ export const OrdersPage: React.FC = () => {
                 onClick={() => handleRemoveFilter('companyId')}
                 className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
                 aria-label="Remove company filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
+
+          {filterValues.regionId && (
+            <span
+              data-testid="active-filter-region"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-page border border-border text-text font-medium text-xs"
+            >
+              <span className="text-text-muted text-[11px]">Region:</span>
+              <span className="font-semibold">
+                {regionsMap[filterValues.regionId] || 'Selected Region'}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFilter('regionId')}
+                className="hover:text-rose-600 transition-colors cursor-pointer ml-0.5"
+                aria-label="Remove region filter"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

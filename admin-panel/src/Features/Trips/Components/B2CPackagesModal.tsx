@@ -165,8 +165,8 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="B2C Retail Pricing Packages (FR-805, FR-806)"
-      description="Configure standardized distance and waiting inclusions for retail B2C trips."
+      title="Retail Trip Packages"
+      description="Configure standardized distance and waiting inclusions for direct retail trips."
       className="max-w-3xl"
     >
       <div className="space-y-4">
@@ -176,8 +176,8 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
             <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
               {canManagePackages
-                ? 'Package changes by non-Admin roles are submitted for Admin or Super Admin approval (FR-103).'
-                : 'Only Administrators can configure or modify B2C packages (FR-103).'}
+                ? 'Package changes by non-Admin roles are submitted for Admin or Super Admin approval.'
+                : 'Only Administrators can configure or modify retail packages.'}
             </span>
           </div>
         )}
@@ -206,7 +206,7 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
           >
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h4 className="text-sm font-bold text-text">
-                {selectedPackage ? 'Edit B2C Package' : 'Create New B2C Package'}
+                {selectedPackage ? 'Edit Retail Package' : 'Create New Retail Package'}
               </h4>
               <button
                 type="button"
@@ -373,10 +373,10 @@ export const B2CPackagesModal: React.FC<B2CPackagesModalProps> = ({ isOpen, onCl
         ) : packages.length === 0 ? (
           <div className="p-8 text-center text-text-muted bg-page rounded-xl space-y-2">
             <Package className="w-8 h-8 mx-auto text-gray-400" />
-            <p className="text-sm font-semibold text-text">No B2C packages configured yet</p>
+            <p className="text-sm font-semibold text-text">No retail packages configured yet</p>
             <p className="text-xs">
               {canManagePackages
-                ? 'Click "Add Package" to create your first standardized B2C package.'
+                ? 'Click "Add Package" to create your first standardized retail package.'
                 : 'No pricing packages are currently available.'}
             </p>
           </div>

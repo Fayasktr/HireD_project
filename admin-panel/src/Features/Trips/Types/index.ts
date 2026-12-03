@@ -22,6 +22,8 @@ export interface Trip {
   clientName: string
   contactPersonName: string
   contactPersonPhone: string
+  contactEmail?: string | null
+  additionalPhones?: string[]
   billingReference?: string | null
   pickupAddress: string
   pickupLatitude: number
@@ -64,7 +66,12 @@ export interface Trip {
   amountEditLockReason?: string | null
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
   otpRequired?: boolean
-  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
+  customChecklistConfig?: Array<{
+    id: string
+    label: string
+    type?: 'checkbox' | 'photo' | 'number' | 'text'
+    required: boolean
+  }>
   isBackdated?: boolean
   manualEvidence?: boolean
   reviewStatus?: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
@@ -110,7 +117,12 @@ export interface Trip {
       keyHandoverConfirmed?: boolean
     }
     otherWorksDetails?: {
-      customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null
+      customChecklistConfig?: Array<{
+    id: string
+    label: string
+    type?: 'checkbox' | 'photo' | 'number' | 'text'
+    required: boolean
+  }> | null
       customChecklistItems?: TripChecklistEvidenceItem[] | null
       otpRequired?: boolean
     }
@@ -217,6 +229,8 @@ export interface CreateTripInput {
   clientName: string
   contactPersonName: string
   contactPersonPhone: string
+  contactEmail?: string | null
+  additionalPhones?: string[]
   billingReference?: string
   pickupAddress: string
   pickupLatitude: number
@@ -236,7 +250,12 @@ export interface CreateTripInput {
   outsourcedAmount?: number
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'
   otpRequired?: boolean
-  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
+  customChecklistConfig?: Array<{
+    id: string
+    label: string
+    type?: 'checkbox' | 'photo' | 'number' | 'text'
+    required: boolean
+  }>
 }
 
 export interface TripsSummary {

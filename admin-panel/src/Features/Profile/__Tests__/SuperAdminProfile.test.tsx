@@ -61,7 +61,7 @@ describe('Super Admin Profile & Configuration Suite', () => {
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(screen.queryByText('Profile')).not.toBeInTheDocument()
     expect(screen.queryByText('CONFIGURATION')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'B2C Packages' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retail Packages' })).not.toBeInTheDocument()
   })
 
   it('opens the B2C package manager from the Super Admin configuration menu', async () => {
@@ -78,10 +78,10 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     const { router } = renderApp('/dashboard')
     const user = userEvent.setup()
-    const shortcut = await screen.findByRole('button', { name: 'B2C Packages' })
+    const shortcut = await screen.findByRole('button', { name: 'Retail Packages' })
     await user.click(shortcut)
 
-    const dialog = screen.getByRole('dialog', { name: /B2C Retail Pricing Packages/i })
+    const dialog = screen.getByRole('dialog', { name: /Retail Trip Packages/i })
     expect(within(dialog).getByRole('button', { name: 'Add Package' })).toBeInTheDocument()
     expect(await within(dialog).findByText('Airport Transfer Package')).toBeInTheDocument()
 
@@ -110,7 +110,7 @@ describe('Super Admin Profile & Configuration Suite', () => {
     })
 
     // Both User/Admin Management and Profile tab should be visible under CONFIGURATION
-    expect(screen.getByText(/User Management|Admin Management/)).toBeInTheDocument()
+    expect(screen.getByText(/Staff & Roles|Admin Management/)).toBeInTheDocument()
     expect(screen.getByText('Profile')).toBeInTheDocument()
 
     // Click Profile tab to navigate
@@ -280,12 +280,14 @@ describe('Super Admin Profile & Configuration Suite', () => {
     const updatedProfile = await profileApi.updateContact({
       supportEmail: 'ops-escalations@hired.com',
       supportPhone: '+919847099990',
+      secondaryPhone: '+919847099993',
       whatsappOperationsNumber: '+919847099991',
       emergencyNumber: '+919847099992',
     })
 
     expect(updatedProfile.contact?.supportEmail).toBe('ops-escalations@hired.com')
     expect(updatedProfile.contact?.supportPhone).toBe('+919847099990')
+    expect(updatedProfile.contact?.secondaryPhone).toBe('+919847099993')
     expect(updatedProfile.contact?.whatsappOperationsNumber).toBe('+919847099991')
     expect(updatedProfile.contact?.emergencyNumber).toBe('+919847099992')
   })

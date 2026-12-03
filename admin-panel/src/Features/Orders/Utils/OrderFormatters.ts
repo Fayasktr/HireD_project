@@ -80,6 +80,19 @@ export function formatOrderVehicleSummary(
   return typeLabel
 }
 
+export function formatIstDate(dateInput?: string | null): string {
+  if (!dateInput) return ''
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
+    ? new Date(`${dateInput}T00:00:00+05:30`)
+    : new Date(dateInput)
+  if (Number.isNaN(parsed.getTime())) return dateInput
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed)
+}
 export function formatIstTimestamp(iso?: string | null): string {
   if (!iso) return ''
   const parsed = new Date(iso)

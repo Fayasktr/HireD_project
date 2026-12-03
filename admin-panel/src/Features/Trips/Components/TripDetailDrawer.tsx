@@ -19,7 +19,10 @@ import { formatPhoneNumber } from '@/Components/Ui'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { usePriceVisibility } from '@/Features/Auth/Hooks/UsePriceVisibility'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { TripB2CDetailsCard } from './TripB2CDetailsCard'
+import { TripCategoryDetailsCard } from './TripCategoryDetailsCard'
+import { TripContactCard } from './TripContactCard'
 import { EditPreStartTripModal } from './EditPreStartTripModal'
 import { EditTripAmountModal } from './EditTripAmountModal'
 import { TripOdometerVerificationCard } from './TripOdometerVerificationCard'
@@ -46,6 +49,10 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   const currentAdmin = useAuthStore((s) => s.admin)
   const { can } = usePermission()
   const { canViewPrices } = usePriceVisibility()
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const tripRegion = trip?.pickupRegionId
+    ? regionsData?.items?.find((r) => r.id === trip.pickupRegionId)
+    : undefined
 
   const [activeTab, setActiveTab] = useState<'details' | 'logs'>(initialTab)
   const [prevDrawerKey, setPrevDrawerKey] = useState(`${isOpen}-${initialTab}-${trip?.id ?? ''}`)
@@ -108,6 +115,12 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               <p className="text-xs text-text-muted mt-0.5 font-mono">
                 Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
               </p>
+              {tripRegion && (
+                <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-page border border-border text-[11px] font-semibold text-text-muted">
+                  <MapPin className="w-3 h-3 text-primary shrink-0" />
+                  {tripRegion.name}
+                </span>
+              )}
             </div>
 
             <button
@@ -284,6 +297,10 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               </div>
             )}
           </div>
+
+          {/* B2B Contact & Category Details */}
+          <TripContactCard trip={trip} />
+          <TripCategoryDetailsCard trip={trip} showAdditionalContact={false} />
 
           {/* Financials & Payout */}
           <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">

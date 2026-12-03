@@ -5,7 +5,6 @@ import {
   LayoutDashboard,
   Inbox,
   Truck,
-  History,
   Activity,
   Users,
   UserPlus,
@@ -35,7 +34,6 @@ import {
   DASHBOARD,
   ORDERS,
   TRIPS,
-  TRIP_LOGS,
   LIVE_MONITOR,
   USER_MANAGEMENT,
   COMPANIES,
@@ -69,27 +67,36 @@ const baseNavSections: NavSection[] = [
     title: 'OPERATIONS',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, path: DASHBOARD },
-      { label: 'Orders Inbox', icon: Inbox, path: ORDERS, permission: 'orders:view' },
+      { label: 'Company Orders', icon: Inbox, path: ORDERS, permission: 'orders:view' },
       { label: 'Trips Management', icon: Truck, path: TRIPS, permission: 'trips:view' },
       { label: 'Live Monitor', icon: Activity, path: LIVE_MONITOR, permission: 'live_monitor:view' },
     ],
   },
   {
-    title: 'DRIVERS & APPROVALS',
+    title: 'DRIVERS',
     items: [
       { label: 'Drivers', icon: Users, path: DRIVERS, permission: 'drivers:view' },
       { label: 'Driver Onboarding', icon: UserPlus, path: DRIVER_ONBOARDING, permission: 'drivers:onboard' },
-      { label: 'Approvals', icon: ClipboardCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
-      { label: 'Trip Logs', icon: History, path: TRIP_LOGS, permission: 'trip_logs:view' },
+    ],
+  },
+  {
+    title: 'COMPLIANCE',
+    items: [
+      { label: 'Action Center', icon: ClipboardCheck, path: APPROVALS, showPendingBadge: true, permission: 'approvals:view' },
     ],
   },
   {
     title: 'COMPANIES & BILLING',
     items: [
       { label: 'Companies', icon: Building2, path: COMPANIES, permission: 'companies:view' },
-      { label: 'Invoices & Statements', icon: FileText, path: INVOICES, permission: 'invoices:view' },
-      { label: 'Payroll Settings', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
-      { label: 'Reports', icon: BarChart3, path: REPORTS, permission: 'reports:view' },
+      { label: 'Company Invoices', icon: FileText, path: INVOICES, permission: 'invoices:view' },
+    ],
+  },
+  {
+    title: 'REVENUE & PAYOUTS',
+    items: [
+      { label: 'Driver Payroll', icon: CreditCard, path: PAYROLL, permission: 'payroll:view' },
+      { label: 'Revenue & Reports', icon: BarChart3, path: REPORTS, permission: 'reports:view' },
     ],
   },
 ]
@@ -149,10 +156,10 @@ export function AppShell() {
 
     const adminItems: NavItem[] = []
     if (isSuperAdmin || can('users:manage')) {
-      adminItems.push({ label: 'User Management', icon: UserCog, path: USER_MANAGEMENT, permission: 'users:manage' as const })
+      adminItems.push({ label: 'Staff & Roles', icon: UserCog, path: USER_MANAGEMENT, permission: 'users:manage' as const })
     }
     if (isSuperAdmin) {
-      adminItems.push({ label: 'B2C Packages', icon: Package, onClick: () => setIsB2CPackagesOpen(true) })
+      adminItems.push({ label: 'Retail Packages', icon: Package, onClick: () => setIsB2CPackagesOpen(true) })
       adminItems.push({ label: 'Profile', icon: User, path: PROFILE })
     }
     if (adminItems.length > 0) {

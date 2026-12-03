@@ -3,6 +3,7 @@ export type TripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WOR
 export interface ChecklistItem {
   id: string
   label: string
+  type?: 'checkbox' | 'photo' | 'number' | 'text'
   required: boolean
 }
 
@@ -24,6 +25,8 @@ export interface EditPreStartTripInput {
   notes?: string | null
   company?: string
   otpRequired?: boolean
+  tripAmount?: number
+  customChecklistConfig?: ChecklistItem[] | null
   driverMessage?: string | null
   reason?: string
   opsOverrideConfirm?: boolean

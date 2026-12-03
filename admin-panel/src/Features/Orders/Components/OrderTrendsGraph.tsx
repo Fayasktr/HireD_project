@@ -1,15 +1,15 @@
 import React, { useState, useMemo } from 'react'
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   Legend,
 } from 'recharts'
-import { Sparkles, RefreshCw, Layers, AlertCircle } from 'lucide-react'
+import { RefreshCw, Layers, AlertCircle } from 'lucide-react'
 import { useOrderAnalytics } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { OrderAnalyticsKpiCards } from './OrderAnalyticsKpiCards'
 import type { OrderAnalyticsTimeframe, OrderAnalyticsPoint, OrderAnalyticsQueryParams } from '@/Features/Orders/Types'
@@ -123,10 +123,6 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
           <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
             Order Intake &amp; Fulfillment Trends
           </h2>
-          <span className="hidden items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 sm:inline-flex">
-            <Sparkles size={11} />
-            Live Fleet Analytics
-          </span>
         </div>
 
         {/* Timeframe Selector Pill Group */}
@@ -207,43 +203,23 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
         ) : (
           <div className="h-48 w-full sm:h-60">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
+              <BarChart
                 data={points}
                 margin={{ top: 12, right: 12, left: -10, bottom: 0 }}
               >
-                <defs>
-                  {/* Royal Violet Gradient for Confirmed Orders */}
-                  <linearGradient id="confirmedGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6F2794" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#6F2794" stopOpacity={0.0} />
-                  </linearGradient>
-
-                  {/* Emerald Gradient for Completed Orders */}
-                  <linearGradient id="completedGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
-                  </linearGradient>
-
-                  {/* Amber Gradient for Pending Orders */}
-                  <linearGradient id="pendingGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-
                 {/* Subtle Grid Lines */}
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="#F1F5F9"
+                  stroke="#E8E4EE"
                 />
 
                 {/* X Axis */}
                 <XAxis
                   dataKey="label"
-                  axisLine={{ stroke: '#E2E8F0' }}
+                  axisLine={false}
                   tickLine={false}
-                  tick={{ fill: '#64748B', fontSize: 11, fontWeight: 500 }}
+                  tick={{ fill: '#6E687A', fontSize: 11, fontWeight: 500 }}
                   dy={6}
                 />
 
@@ -251,7 +227,7 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: '#6F2794', fontSize: 11, fontWeight: 600 }}
+                  tick={{ fill: '#6E687A', fontSize: 11, fontWeight: 500 }}
                   tickFormatter={(val: number) => `${val}`}
                   width={34}
                 />
@@ -259,7 +235,7 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
                 {/* Interactive Tooltip */}
                 <Tooltip
                   content={<CustomOrderTooltip />}
-                  cursor={{ stroke: '#6F2794', strokeWidth: 1.5, strokeDasharray: '4 4' }}
+                  cursor={{ fill: 'rgba(111, 39, 148, 0.06)' }}
                 />
 
                 {/* Legend */}
@@ -281,64 +257,25 @@ export const OrderTrendsGraph: React.FC<OrderTrendsGraphProps> = ({
                   }}
                 />
 
-                {/* 1. Confirmed Orders (Primary Royal Violet Area) */}
-                <Area
-                  type="monotone"
+                <Bar
                   dataKey="confirmed"
                   name="confirmed"
-                  stroke="#6F2794"
-                  strokeWidth={2.5}
-                  fill="url(#confirmedGradient)"
-                  isAnimationActive={true}
-                  animationDuration={850}
-                  animationEasing="ease-in-out"
-                  activeDot={{
-                    r: 5.5,
-                    fill: '#FFFFFF',
-                    stroke: '#6F2794',
-                    strokeWidth: 2.5,
-                  }}
+                  fill="#6F2794"
+                  radius={[4, 4, 0, 0]}
                 />
-
-                {/* 2. Completed Orders (Emerald Area) */}
-                <Area
-                  type="monotone"
+                <Bar
                   dataKey="completed"
                   name="completed"
-                  stroke="#10B981"
-                  strokeWidth={2}
-                  fill="url(#completedGradient)"
-                  isAnimationActive={true}
-                  animationDuration={950}
-                  animationEasing="ease-in-out"
-                  activeDot={{
-                    r: 5,
-                    fill: '#FFFFFF',
-                    stroke: '#10B981',
-                    strokeWidth: 2,
-                  }}
+                  fill="#10B981"
+                  radius={[4, 4, 0, 0]}
                 />
-
-                {/* 3. Pending Orders (Amber Line/Area) */}
-                <Area
-                  type="monotone"
+                <Bar
                   dataKey="pending"
                   name="pending"
-                  stroke="#F59E0B"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  fill="url(#pendingGradient)"
-                  isAnimationActive={true}
-                  animationDuration={1050}
-                  animationEasing="ease-in-out"
-                  activeDot={{
-                    r: 5,
-                    fill: '#FFFFFF',
-                    stroke: '#F59E0B',
-                    strokeWidth: 2,
-                  }}
+                  fill="#F59E0B"
+                  radius={[4, 4, 0, 0]}
                 />
-              </AreaChart>
+              </BarChart>
             </ResponsiveContainer>
           </div>
         )}

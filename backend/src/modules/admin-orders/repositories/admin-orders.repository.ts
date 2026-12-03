@@ -51,6 +51,7 @@ import {
   TriageOrderEntity,
   TripAmountRecord,
   TripEditAuditEntry,
+  UpdateOrderRepoInput,
 } from '../types/admin-orders.types';
 import {
   approveBackdatedTripAtomic,
@@ -76,6 +77,7 @@ import {
   getOrderAnalyticsBuckets,
   getOrderAnalyticsCounts,
   rejectOrder,
+  updateOrder,
 } from './admin-orders-analytics.repository';
 import {
   atomicDispatchOrder,
@@ -146,6 +148,10 @@ export class PrismaAdminOrdersRepository implements IAdminOrdersRepository {
 
   public findOrderById(orderId: string): Promise<AdminOrderEntity | null> {
     return findOrderById(this.prisma, orderId);
+  }
+
+  public updateOrder(orderId: string, data: UpdateOrderRepoInput): Promise<AdminOrderEntity> {
+    return updateOrder(this.prisma, orderId, data);
   }
 
   public acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity> {

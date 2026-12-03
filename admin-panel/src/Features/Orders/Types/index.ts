@@ -273,6 +273,7 @@ export interface OrderPagination {
 export interface OrderFilterValues {
   status?: 'ALL_TRIAGE' | OrderStatus
   companyId?: string
+  regionId?: string
   date?: string
   fromDate?: string
   toDate?: string
@@ -339,6 +340,12 @@ export interface CreateManualOrderInput {
   amount?: number | null
   contactName?: string
   contactPhone?: string
+  contactEmail?: string | null
+  additionalPhones?: string[]
+  workType?: string | null
+  otpRequired?: boolean
+  yardRuleRequired?: boolean
+  customChecklistConfig?: OrderCustomChecklistItem[] | null
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | string
   notes?: string
 }
@@ -368,6 +375,12 @@ export interface UpdateManualOrderInput {
   amount?: number | null
   contactName?: string
   contactPhone?: string
+  contactEmail?: string | null
+  additionalPhones?: string[]
+  workType?: string | null
+  otpRequired?: boolean
+  yardRuleRequired?: boolean
+  customChecklistConfig?: OrderCustomChecklistItem[] | null
   category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | string
   notes?: string
 }

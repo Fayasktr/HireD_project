@@ -21,7 +21,8 @@
     "seed:company-vehicles": "node --import tsx seed/company-vehicles.ts",
     "seed:assign-ord-261023-0002": "node --import tsx seed/assign-driver-ord-261023-0002.ts",
     "seed:admin-drivers": "node --import tsx seed/seed-admin-drivers.ts",
-    "seed:driver-completed-trips": "node --import tsx seed/seed-driver-completed-trips.ts"
+    "seed:driver-completed-trips": "node --import tsx seed/seed-driver-completed-trips.ts",
+    "seed:portal-demo": "node --import tsx seed/seed-portal-demo.ts"
   },
   "prisma": {
     "seed": "npm run prisma:seed"

@@ -77,6 +77,7 @@ export class DriverTripLifecycleService {
       return this.startVehicleChangeLeg(driverId, trip, dto);
     }
     this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
+    this.policy.requireNoOngoingTrip(await this.repository.hasOngoingTrip(driverId, tripId));
 
     const startedAt = this.now();
     this.policy.requireWithinStartWindow(

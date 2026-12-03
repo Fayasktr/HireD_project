@@ -259,6 +259,12 @@ export interface LiveTripDto {
   recoveryOrderId?: string | null;
   requiresRescueDriver?: boolean;
   company: LiveTripCompanyDto;
+  contact?: {
+    name: string | null;
+    phone: string | null;
+    email: string | null;
+    additionalPhones: string[];
+  };
   driver: LiveTripDriverDto;
   vehicle: LiveTripVehicleDto;
   route: LiveTripRouteDto;
@@ -503,6 +509,8 @@ export interface LiveTripRecord {
     comment: string | null;
     createdAt: Date;
   } | null;
+  contactEmail?: string | null;
+  additionalPhones?: string[];
   expenses?: Array<{
     id: string;
     type: string;

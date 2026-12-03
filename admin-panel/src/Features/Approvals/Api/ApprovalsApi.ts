@@ -1,4 +1,5 @@
 import { httpClient } from '@/Lib/Http/Client'
+import { toApiError } from '@/Lib/Http/Errors'
 import { APPROVALS_ENDPOINTS } from './Endpoints'
 import type {
   ApprovalRecord,
@@ -10,22 +11,38 @@ import type {
 
 export const approvalsApi = {
   async listApprovals(params?: ApprovalsQueryParams): Promise<ApprovalsListResponse> {
-    const res = await httpClient.get(APPROVALS_ENDPOINTS.BASE, { params })
-    return res.data?.data || res.data
+    try {
+      const res = await httpClient.get(APPROVALS_ENDPOINTS.BASE, { params })
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
   },
 
   async getApprovalById(id: string): Promise<ApprovalRecord> {
-    const res = await httpClient.get(APPROVALS_ENDPOINTS.DETAIL(id))
-    return res.data?.data || res.data
+    try {
+      const res = await httpClient.get(APPROVALS_ENDPOINTS.DETAIL(id))
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
   },
 
   async createApproval(payload: CreateApprovalPayload): Promise<ApprovalRecord> {
-    const res = await httpClient.post(APPROVALS_ENDPOINTS.BASE, payload)
-    return res.data?.data || res.data
+    try {
+      const res = await httpClient.post(APPROVALS_ENDPOINTS.BASE, payload)
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
   },
 
   async decideApproval(id: string, payload: DecideApprovalPayload): Promise<ApprovalRecord> {
-    const res = await httpClient.post(APPROVALS_ENDPOINTS.DECIDE(id), payload)
-    return res.data?.data || res.data
+    try {
+      const res = await httpClient.post(APPROVALS_ENDPOINTS.DECIDE(id), payload)
+      return res.data?.data || res.data
+    } catch (err) {
+      throw toApiError(err)
+    }
   },
 }

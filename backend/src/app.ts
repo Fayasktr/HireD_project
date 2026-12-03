@@ -128,7 +128,6 @@ export function createApp(customAuthModuleOrOptions?: AuthModule | AppCustomModu
     customModules.customAdminCompanyModule?.router ?? createAdminCompanyManagementModule().router
   );
   const tripLogsModule = createTripLogsModule(prismaService.client);
-  app.use('/api/v1/staff/trip-logs', tripLogsModule.router);
 
   const adminOrdersModule =
     customModules.customAdminOrdersModule ??

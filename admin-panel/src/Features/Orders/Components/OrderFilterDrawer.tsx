@@ -3,6 +3,7 @@ import {
   X,
   Calendar,
   Building2,
+  MapPin,
   SlidersHorizontal,
   RotateCcw,
   Check,
@@ -14,6 +15,7 @@ import { Drawer } from '@/Components/Ui/Drawer'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type { OrderStatus, OrderFilterValues } from '@/Features/Orders/Types'
 
 export interface OrderFilterDrawerProps {
@@ -58,6 +60,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
   const [fromDate, setFromDate] = useState<string>(filters.fromDate || '')
   const [toDate, setToDate] = useState<string>(filters.toDate || '')
   const [companyId, setCompanyId] = useState<string>(filters.companyId || '')
+  const [regionId, setRegionId] = useState<string>(filters.regionId || '')
   const [status, setStatus] = useState<'ALL_TRIAGE' | OrderStatus | ''>(filters.status || '')
   const [limit, setLimit] = useState<number>(filters.limit || 10)
 
@@ -70,6 +73,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
       setFromDate(filters.fromDate || '')
       setToDate(filters.toDate || '')
       setCompanyId(filters.companyId || '')
+      setRegionId(filters.regionId || '')
       setStatus(filters.status || '')
       setLimit(filters.limit || 10)
     }
@@ -97,6 +101,18 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
       })),
     ],
     [companiesData?.items]
+  )
+
+  const { data: regionsData, isLoading: isLoadingRegions } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regionOptions = useMemo(
+    () => [
+      { value: '', label: 'All Regions' },
+      ...(regionsData?.items || []).map((r) => ({
+        value: r.id,
+        label: r.name,
+      })),
+    ],
+    [regionsData?.items]
   )
 
   if (!isOpen) return null
@@ -145,6 +161,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
     setFromDate('')
     setToDate('')
     setCompanyId('')
+    setRegionId('')
     setStatus('')
     setLimit(10)
     onReset()
@@ -157,6 +174,10 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
 
     if (companyId) {
       applied.companyId = companyId
+    }
+
+    if (regionId) {
+      applied.regionId = regionId
     }
 
     if (status) {
@@ -187,7 +208,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
   }
 
   const hasSelectedFilters = Boolean(
-    date || fromDate || toDate || companyId || status || limit !== 10
+    date || fromDate || toDate || companyId || regionId || status || limit !== 10
   )
 
   return (
@@ -347,6 +368,27 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
                 placeholder={isLoadingCompanies ? 'Loading companies...' : 'All Companies'}
                 searchable={(companiesData?.items?.length ?? 0) > 5}
                 searchPlaceholder="Search company..."
+                size="md"
+              />
+            </div>
+
+            <hr className="border-border/60" />
+
+            {/* 2b. Region Filter */}
+            <div className="space-y-2">
+              <label htmlFor="filter-region" className="text-xs font-semibold uppercase tracking-wider text-text flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-primary" />
+                Region
+              </label>
+
+              <Select
+                id="filter-region"
+                value={regionId}
+                onChange={(val) => setRegionId(val)}
+                options={regionOptions}
+                placeholder={isLoadingRegions ? 'Loading regions...' : 'All Regions'}
+                searchable={(regionsData?.items?.length ?? 0) > 5}
+                searchPlaceholder="Search region..."
                 size="md"
               />
             </div>

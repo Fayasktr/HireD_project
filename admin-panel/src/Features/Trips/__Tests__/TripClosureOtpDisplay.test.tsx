@@ -129,6 +129,12 @@ describe('TripDetailPage Closure OTP & B2C CategoryView Visibility', () => {
           data: makeLiveTripPayload({
             id: 'trip-ret-1',
             dropOtp: '111111',
+            contact: {
+              name: 'Yard Receiver Name',
+              phone: '+919847000777',
+              email: 'receiver@partner.in',
+              additionalPhones: ['+919847000778'],
+            },
             categoryView: {
               category: 'RETURN',
               entityType: 'B2B',
@@ -156,6 +162,10 @@ describe('TripDetailPage Closure OTP & B2C CategoryView Visibility', () => {
     renderTripDetail('trip-ret-1')
     expect(await screen.findByText('Yard Receiver OTP')).toBeInTheDocument()
     expect(screen.getByText('889900')).toBeInTheDocument()
+    expect(screen.getByText('Yard Receiver Contact')).toBeInTheDocument()
+    expect(screen.getByText('Yard Receiver Name')).toBeInTheDocument()
+    expect(screen.getByText('receiver@partner.in')).toBeInTheDocument()
+    expect(screen.getByText(/\+91\s*98470\s*00778/)).toBeInTheDocument()
 
     renderTripDetail('trip-ow-no-otp')
     expect(

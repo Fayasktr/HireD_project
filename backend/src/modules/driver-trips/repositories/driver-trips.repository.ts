@@ -94,6 +94,7 @@ export interface TripRecord {
 
 export interface IDriverTripsRepository {
   findActiveByDriverId(driverId: string): Promise<TripRecord[]>;
+  hasOngoingTrip(driverId: string, excludeTripId?: string): Promise<boolean>;
   findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null>;
   findRegionContextForDriver(tripId: string, driverId: string): Promise<{ id: string; pickupRegionId: string | null } | null>;
   setCloseSelfiePath(tripId: string, driverId: string, objectKey: string, deferOtpEmail?: boolean): Promise<boolean>;
@@ -219,6 +220,18 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
       include: ACTIVE_TRIP_INCLUDE,
     });
     return trips.map((trip) => toTripRecord(trip, this.sendOtpEmail));
+  }
+
+  async hasOngoingTrip(driverId: string, excludeTripId?: string): Promise<boolean> {
+    const ongoing = await this.prisma.trip.findFirst({
+      where: {
+        driverId,
+        status: 'ONGOING',
+        ...(excludeTripId ? { id: { not: excludeTripId } } : {}),
+      },
+      select: { id: true },
+    });
+    return ongoing !== null;
   }
 
   async findByIdForDriver(tripId: string, driverId: string): Promise<TripRecord | null> {
@@ -370,6 +383,18 @@ export class PrismaDriverTripsRepository implements IDriverTripsRepository {
 
   async startAssignedTrip(input: StartAssignedTripInput): Promise<TripRecord | null> {
     return this.prisma.$transaction(async (tx) => {
+      const ongoingTrip = await tx.trip.findFirst({
+        where: {
+          driverId: input.driverId,
+          status: 'ONGOING',
+          id: { not: input.tripId },
+        },
+        select: { id: true },
+      });
+      if (ongoingTrip) {
+        throw new ConflictError('Complete your ongoing trip before starting another trip');
+      }
+
       const claimed = await tx.trip.updateMany({
         where: {
           id: input.tripId,

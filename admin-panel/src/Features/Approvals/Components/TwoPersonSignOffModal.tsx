@@ -59,9 +59,8 @@ export function TwoPersonSignOffModal({
     try {
       await onSignOff(action, notes.trim() || undefined)
       onClose()
-    } catch (err: unknown) {
-      const errMessage = err instanceof Error ? err.message : 'Failed to complete approval sign-off.'
-      setErrorMessage(errMessage)
+    } catch {
+      // API error toast is handled by useDecideApprovalMutation
     }
   }
 

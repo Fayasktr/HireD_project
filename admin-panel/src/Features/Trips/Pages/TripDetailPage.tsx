@@ -6,14 +6,11 @@ import {
   Car,
   Clock,
   History,
-  IndianRupee,
   MapPin,
   Navigation,
-  Pencil,
   Phone,
   ShieldAlert,
   UserCheck,
-  UserCog,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
@@ -29,6 +26,8 @@ import { TripOrderLink } from '@/Features/Trips/Components/TripOrderLink'
 import { canEditPreStartRole, canEditTripAmountRole } from '../Utils/TripEditPermissions'
 import { OutsourcedShareCard } from '../Components/OutsourcedShareCard'
 import { TripB2CDetailsCard } from '../Components/TripB2CDetailsCard'
+import { TripCategoryDetailsCard } from '../Components/TripCategoryDetailsCard'
+import { TripContactCard } from '../Components/TripContactCard'
 import { TripClosureOtpCard } from '../Components/TripClosureOtpCard'
 import { TripOdometerVerificationCard } from '../Components/TripOdometerVerificationCard'
 import { TripEvidenceGalleryCard } from '../Components/TripEvidenceGalleryCard'
@@ -125,116 +124,111 @@ export const TripDetailPage: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="bg-surface border border-border rounded-2xl p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(backTarget)}
-              className="text-xs"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(backTarget)}
+            className="text-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+            {backLabel}
+          </Button>
+          <TripClosureOtpCard trip={trip} />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-text">{trip.clientName}</h1>
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
+                statusStyles[trip.status] || 'bg-gray-100 text-gray-600 border-gray-200'
+              }`}
             >
-              <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
-              {backLabel}
-            </Button>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                {trip.tripCode}
-              </span>
-              <TripOrderLink trip={trip} canViewOrders={can('orders:view')} />
-              {trip.entityType === 'B2C' ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
-                  B2C {trip.b2cType === 'ROUND_TRIP' ? 'Round Trip' : 'One Way'}
-                </span>
-              ) : trip.category ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">
-                  {trip.category.replace(/_/g, ' ')}
-                </span>
-              ) : null}
-              <span
-                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
-                  statusStyles[trip.status] || 'bg-gray-100 text-gray-600 border-gray-200'
-                }`}
-              >
-                {trip.status}
-              </span>
-            </div>
-
-            <h1 className="text-2xl font-bold text-text">{trip.clientName}</h1>
-            <p className="text-xs text-text-muted font-mono">
-              Contact: {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
-            </p>
+              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              {trip.status}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {canEditTrip && !trip.isBackdated && <TripRecoveryActions key={trip.id} trip={trip} />}
-            {isEditableStatus && canEditTrip && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsEditOpen(true)}
-                className="border-purple-200 text-primary hover:bg-purple-50 text-xs font-semibold cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5 mr-1.5" />
-                Edit Pre-Start
-              </Button>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+            <span className="font-mono font-semibold text-text">{trip.tripCode}</span>
+            {(trip.orderId || trip.recoveryOrderId || trip.orderCode) && (
+              <>
+                <span aria-hidden="true" className="text-border">•</span>
+                <TripOrderLink trip={trip} canViewOrders={can('orders:view')} />
+              </>
             )}
-
-            {canEditAmount && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={trip.isAmountEditable === false}
-                onClick={() => setIsEditAmountOpen(true)}
-                className="text-xs font-semibold cursor-pointer"
-              >
-                <IndianRupee className="w-3.5 h-3.5 mr-1" />
-                Edit Amount
-              </Button>
-            )}
-
-            {(trip.status === 'UNASSIGNED' || trip.status === 'ASSIGNED') && canEditTrip && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setIsAssignOpen(true)}
-                className="bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer"
-              >
-                <UserCog className="w-3.5 h-3.5 mr-1.5" />
-                {trip.driverId ? 'Reassign Driver' : 'Assign Driver'}
-              </Button>
+            {(trip.entityType === 'B2C' || trip.category) && (
+              <>
+                <span aria-hidden="true" className="text-border">•</span>
+                <span className="font-semibold uppercase tracking-wide text-text-muted">
+                  {trip.entityType === 'B2C'
+                    ? `B2C ${trip.b2cType === 'ROUND_TRIP' ? 'Round Trip' : 'One Way'}`
+                    : trip.category!.replace(/_/g, ' ')}
+                </span>
+              </>
             )}
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex items-center gap-1.5 bg-page p-1 rounded-xl border border-border w-fit">
-          <button
-            type="button"
-            onClick={() => setActiveTab('details')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === 'details'
-                ? 'bg-surface text-text shadow-2xs border border-border'
-                : 'text-text-muted hover:text-text'
-            }`}
-          >
-            Overview &amp; Proofs
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('logs')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'logs'
-                ? 'bg-surface text-primary shadow-2xs border border-border'
-                : 'text-text-muted hover:text-text'
-            }`}
-          >
-            <History className="w-3.5 h-3.5" />
-            Activity Log
-          </button>
+        {/* Tabs & Actions Menu */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 bg-page p-1 rounded-xl border border-border w-fit">
+            <button
+              type="button"
+              onClick={() => setActiveTab('details')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'details'
+                  ? 'bg-surface text-text shadow-2xs border border-border'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              Overview &amp; Proofs
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('logs')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'logs'
+                  ? 'bg-surface text-primary shadow-2xs border border-border'
+                  : 'text-text-muted hover:text-text'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              Activity Log
+            </button>
+          </div>
+
+          <TripRecoveryActions
+            key={trip.id}
+            trip={trip}
+            showRecoveryActions={canEditTrip && !trip.isBackdated}
+            extraActions={[
+              ...(isEditableStatus && canEditTrip
+                ? [{ key: 'edit-prestart', label: 'Edit Pre-Start', onClick: () => setIsEditOpen(true) }]
+                : []),
+              ...(canEditAmount
+                ? [
+                    {
+                      key: 'edit-amount',
+                      label: 'Edit Amount',
+                      disabled: trip.isAmountEditable === false,
+                      onClick: () => setIsEditAmountOpen(true),
+                    },
+                  ]
+                : []),
+              ...((trip.status === 'UNASSIGNED' || trip.status === 'ASSIGNED') && canEditTrip
+                ? [
+                    {
+                      key: 'assign-driver',
+                      label: trip.driverId ? 'Reassign Driver' : 'Assign Driver',
+                      onClick: () => setIsAssignOpen(true),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       </div>
 
@@ -306,6 +300,8 @@ export const TripDetailPage: React.FC = () => {
               <TripB2CDetailsCard trip={trip} />
             )}
 
+            <TripCategoryDetailsCard trip={trip} showAdditionalContact={false} />
+
             {trip.isBackdated && (
               <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-2 text-xs">
                 <div className="flex items-center gap-2 font-bold text-amber-900 uppercase">
@@ -323,9 +319,9 @@ export const TripDetailPage: React.FC = () => {
             <TripClosureAndRatingCard trip={trip} />
           </div>
 
-          {/* Right Column: Closure OTP, Driver & Phase 2 Commercials */}
+          {/* Right Column: Receiver Contact, Driver & Phase 2 Commercials */}
           <div className="space-y-6">
-            <TripClosureOtpCard trip={trip} />
+            <TripContactCard trip={trip} />
             <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
               <h2 className="text-sm font-bold text-text uppercase tracking-wider">
                 Assigned Driver

@@ -334,6 +334,7 @@ model Admin {
   canViewPrices Boolean @default(false) @map("can_view_prices")
   contactEmail String? @map("contact_email") @db.VarChar(255)
   contactPhone String? @map("contact_phone") @db.VarChar(30)
+  secondaryPhone String? @map("secondary_phone") @db.VarChar(30)
   whatsappOperationsNumber String? @map("whatsapp_operations_number") @db.VarChar(30)
   emergencyNumber String? @map("emergency_number") @db.VarChar(30)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

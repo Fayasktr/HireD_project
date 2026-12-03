@@ -10,7 +10,7 @@ import { ForbiddenError, NotFoundError } from '@shared/errors/app.error';
 import { sendSuccess } from '../../shared/utils/response.util';
 import { ADMIN_PROFILE_ERRORS, ADMIN_PROFILE_MESSAGES } from './constants/admin-profile.constants';
 
-const contactSchema = z.object({ supportEmail: z.string().trim().email().max(255).nullable().optional(), supportPhone: phoneSchema.nullable().optional(), whatsappOperationsNumber: phoneSchema.nullable().optional(), emergencyNumber: phoneSchema.nullable().optional() }).strict();
+const contactSchema = z.object({ supportEmail: z.string().trim().email().max(255).nullable().optional(), supportPhone: phoneSchema.nullable().optional(), secondaryPhone: phoneSchema.nullable().optional(), whatsappOperationsNumber: phoneSchema.nullable().optional(), emergencyNumber: phoneSchema.nullable().optional() }).strict();
 const zoneSchema = z.object({ name: z.string().trim().min(1).max(150), address: z.string().trim().min(1).max(1000).nullable().optional(), phone: phoneSchema, status: z.nativeEnum(AdminZoneStatus) }).strict();
 const zoneStatusSchema = z.object({ status: z.nativeEnum(AdminZoneStatus) }).strict();
 const contactUpdateSchema = contactSchema.refine(value => Object.keys(value).length > 0, 'Provide at least one field');
@@ -24,8 +24,8 @@ const requireSuperAdmin: RequestHandler = (_req, res, next) => {
 
 export function createAdminProfileRouter(db: PrismaClient): Router {
   const router = Router();
-  const select = { contactEmail: true, contactPhone: true, whatsappOperationsNumber: true, emergencyNumber: true, zones: { select: { id: true, name: true, address: true, phone: true, status: true }, orderBy: { id: 'asc' } }, user: { select: { fullName: true, email: true } } } as const;
-  const format = (admin: { contactEmail: string | null; contactPhone: string | null; whatsappOperationsNumber: string | null; emergencyNumber: string | null; zones: { id: string; name: string | null; address: string | null; phone: string | null; status: string | null }[]; user: { fullName: string | null; email: string } }) => ({ name: admin.user.fullName, email: admin.user.email, contact: { supportEmail: admin.contactEmail, supportPhone: admin.contactPhone, whatsappOperationsNumber: admin.whatsappOperationsNumber, emergencyNumber: admin.emergencyNumber }, zones: admin.zones });
+  const select = { contactEmail: true, contactPhone: true, secondaryPhone: true, whatsappOperationsNumber: true, emergencyNumber: true, zones: { select: { id: true, name: true, address: true, phone: true, status: true }, orderBy: { id: 'asc' } }, user: { select: { fullName: true, email: true } } } as const;
+  const format = (admin: { contactEmail: string | null; contactPhone: string | null; secondaryPhone: string | null; whatsappOperationsNumber: string | null; emergencyNumber: string | null; zones: { id: string; name: string | null; address: string | null; phone: string | null; status: string | null }[]; user: { fullName: string | null; email: string } }) => ({ name: admin.user.fullName, email: admin.user.email, contact: { supportEmail: admin.contactEmail, supportPhone: admin.contactPhone, secondaryPhone: admin.secondaryPhone, whatsappOperationsNumber: admin.whatsappOperationsNumber, emergencyNumber: admin.emergencyNumber }, zones: admin.zones });
   router.use(authenticateAdmin());
   router.get('/', async (_req, res, next) => {
     try {
@@ -58,7 +58,7 @@ export function createAdminProfileRouter(db: PrismaClient): Router {
   router.patch('/contact', requireSuperAdmin, validateBody(contactUpdateSchema), async (req, res, next) => {
     try {
       const id = res.locals.user.id ?? res.locals.user.sub;
-      const admin = await db.admin.update({ where: { userId: id }, data: { contactEmail: req.body.supportEmail, contactPhone: req.body.supportPhone, whatsappOperationsNumber: req.body.whatsappOperationsNumber, emergencyNumber: req.body.emergencyNumber }, select });
+      const admin = await db.admin.update({ where: { userId: id }, data: { contactEmail: req.body.supportEmail, contactPhone: req.body.supportPhone, secondaryPhone: req.body.secondaryPhone, whatsappOperationsNumber: req.body.whatsappOperationsNumber, emergencyNumber: req.body.emergencyNumber }, select });
       sendSuccess(res, { profile: format(admin) }, ADMIN_PROFILE_MESSAGES.CONTACT_UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       next(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025'

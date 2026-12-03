@@ -1,5 +1,5 @@
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,6 +26,10 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
     })
     vi.clearAllMocks()
     useAuthStore.setState({ admin: { id: 'admin', name: 'Admin', email: 'admin@example.test', role: 'ADMIN', isSuperAdmin: false } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   const mockLeaveData: LeaveRequestListResponse = {
@@ -74,7 +78,30 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
   }
 
   it('renders leave requests table with 3-hour SLA countdown and overdue indicators', async () => {
-    vi.mocked(driverApi.getLeaveRequests).mockResolvedValue(mockLeaveData)
+    // Pin to 10:00 AM IST (operating hours 9 AM - 9 PM IST) so 150m SLA isn't shrunk by overnight gap
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-11-25T10:00:00+05:30'))
+
+    const nowMs = Date.now()
+    const timedLeaveData: LeaveRequestListResponse = {
+      ...mockLeaveData,
+      items: [
+        {
+          ...mockLeaveData.items[0],
+          createdAt: new Date(nowMs - 12 * 60 * 60 * 1000).toISOString(),
+          slaDueAt: new Date(nowMs + 150 * 60 * 1000).toISOString(),
+          updatedAt: new Date(nowMs).toISOString(),
+        },
+        {
+          ...mockLeaveData.items[1],
+          createdAt: new Date(nowMs - 190 * 60 * 1000).toISOString(),
+          slaDueAt: new Date(nowMs - 10 * 60 * 1000).toISOString(),
+          updatedAt: new Date(nowMs).toISOString(),
+        },
+      ],
+    }
+
+    vi.mocked(driverApi.getLeaveRequests).mockResolvedValue(timedLeaveData)
 
     render(
       <QueryClientProvider client={queryClient}>

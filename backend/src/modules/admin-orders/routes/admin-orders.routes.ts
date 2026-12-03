@@ -18,6 +18,7 @@ import {
   regenerateOrderOtpSchema,
   rejectAdminOrderSchema,
   splitPayoutSchema,
+  updateAdminOrderSchema,
 } from '../validations/admin-orders.validation';
 import {
   authenticateAdmin,
@@ -51,6 +52,8 @@ export function createAdminOrdersRouter(
   router.get('/:id', opsAuth, idParams, scopeOrder, (req, res, next) => controller.getOrderDetails(req, res, next));
 
   router.post('/', opsWriteAuth, honeypotTrap, validateBody(createAdminOrderSchema), (req, res, next) => controller.createOrder(req, res, next));
+  router.patch('/:id', opsWriteAuth, idParams, scopeOrder, validateBody(updateAdminOrderSchema), (req, res, next) => controller.updateOrder(req, res, next));
+  router.put('/:id', opsWriteAuth, idParams, scopeOrder, validateBody(updateAdminOrderSchema), (req, res, next) => controller.updateOrder(req, res, next));
   router.post('/:id/accept', opsWriteAuth, idParams, scopeOrder, validateBody(acceptAdminOrderSchema), (req, res, next) => controller.acceptOrder(req, res, next));
   router.post('/:id/reject', opsWriteAuth, idParams, scopeOrder, validateBody(rejectAdminOrderSchema), (req, res, next) => controller.rejectOrder(req, res, next));
   router.patch('/:id/fare', financeAuth, idParams, validateBody(adjustAdminOrderFareSchema), (req, res, next) => controller.adjustFare(req, res, next));

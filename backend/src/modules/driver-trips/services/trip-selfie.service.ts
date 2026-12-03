@@ -29,6 +29,11 @@ export class TripSelfieService {
     tripId: string,
     dto: RequestStartSelfieUploadDto,
   ): Promise<StartSelfieUploadResult> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
+    this.policy.requireNoOngoingTrip(await this.repository.hasOngoingTrip(driverId, tripId));
+
     const objectKey = `trip-start-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
     return { objectKey, ...upload };

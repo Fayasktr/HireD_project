@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { hasPriceVisibility } from '@shared/constants/staff-roles';
 import { NotFoundError } from '@shared/errors/app.error';
 import { calculateChartPayout, isAfterEightPm } from '@shared/payout/driver-chart-payout.calculator';
+import { estimateTransit } from '@shared/utils/distance.util';
 import { calculateClientFare } from '@shared/pricing/client-fare-calculator';
 import {
   IAdminOrdersRepository,
@@ -20,9 +21,32 @@ export class OrderFareEstimateService {
     orderId: string,
     actor?: OrderActorContext,
     driverId?: string,
+    routeOverride?: {
+      distanceKm?: number;
+      pickupLatitude?: number;
+      pickupLongitude?: number;
+      dropLatitude?: number;
+      dropLongitude?: number;
+    },
   ): Promise<OrderEstimateResponseDto> {
     const canViewPrices = actor ? hasPriceVisibility(actor) : true;
-    const ctx = await this.loadEstimateContext(orderId, driverId);
+    const baseCtx = await this.loadEstimateContext(orderId, driverId);
+    let overrideDistanceKm = routeOverride?.distanceKm;
+    if (
+      routeOverride?.pickupLatitude !== undefined &&
+      routeOverride?.pickupLongitude !== undefined &&
+      routeOverride?.dropLatitude !== undefined &&
+      routeOverride?.dropLongitude !== undefined
+    ) {
+      overrideDistanceKm = estimateTransit(
+        { latitude: routeOverride.pickupLatitude, longitude: routeOverride.pickupLongitude },
+        { latitude: routeOverride.dropLatitude, longitude: routeOverride.dropLongitude },
+      ).distanceKm;
+    }
+    const ctx: OrderEstimateContextRecord =
+      overrideDistanceKm !== undefined
+        ? { ...baseCtx, distanceKm: overrideDistanceKm }
+        : baseCtx;
     const clientEstimate = this.computeClientEstimate(ctx);
     const hasEstimate = Boolean(
       clientEstimate ||

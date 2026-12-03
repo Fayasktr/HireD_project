@@ -26,6 +26,8 @@ import {
   RejectAdminOrderDto,
   RejectedOrderResponseDto,
   RejectOrderRepoInput,
+  UpdateAdminOrderDto,
+  UpdateOrderRepoInput,
 } from './admin-orders.analytics.types';
 import {
   AdminOrderDetailEntity,
@@ -105,6 +107,7 @@ export interface IAdminOrdersRepository {
   countTriageOrders(params: CountTriageOrdersParams): Promise<number>;
   findOrderDetailsById(orderId: string): Promise<AdminOrderDetailEntity | null>;
   findOrderById(orderId: string): Promise<AdminOrderEntity | null>;
+  updateOrder(orderId: string, data: UpdateOrderRepoInput): Promise<AdminOrderEntity>;
   acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity>;
   rejectOrder(orderId: string, data: RejectOrderRepoInput): Promise<AdminOrderEntity>;
   adjustFare(orderId: string, data: AdjustFareRepoInput): Promise<AdminOrderEntity>;
@@ -196,8 +199,20 @@ export interface IAdminOrdersService {
   createOrder(dto: CreateAdminOrderDto, actor?: OrderActorContext): Promise<AdminOrderResponseDto>;
   getTriageOrders(query: ListTriageOrdersQueryDto, now?: Date): Promise<TriageOrdersResponseDto>;
   getOrderDetailsWithSuggestions(orderId: string, actor?: OrderActorContext): Promise<OrderDetailsWithSuggestionsDto>;
-  getOrderEstimate(orderId: string, actor?: OrderActorContext, driverId?: string): Promise<OrderEstimateResponseDto>;
+  getOrderEstimate(
+    orderId: string,
+    actor?: OrderActorContext,
+    driverId?: string,
+    routeOverride?: {
+      distanceKm?: number;
+      pickupLatitude?: number;
+      pickupLongitude?: number;
+      dropLatitude?: number;
+      dropLongitude?: number;
+    },
+  ): Promise<OrderEstimateResponseDto>;
   listCandidateDrivers(query: ListCandidateDriversQueryDto): Promise<CandidateDriverItemDto[]>;
+  updateOrder(orderId: string, dto: UpdateAdminOrderDto, actor?: OrderActorContext): Promise<AdminOrderResponseDto>;
   acceptOrder(orderId: string, dto: AcceptAdminOrderDto, actor?: OrderActorContext): Promise<AcceptedOrderResponseDto>;
   rejectOrder(orderId: string, dto: RejectAdminOrderDto): Promise<RejectedOrderResponseDto>;
   adjustFare(orderId: string, dto: AdjustAdminOrderFareDto): Promise<AdjustedFareResponseDto>;
@@ -236,6 +251,7 @@ export interface IAdminOrdersController {
   getOrderDetails(req: Request, res: Response, next: NextFunction): Promise<void>;
   getOrderEstimate(req: Request, res: Response, next: NextFunction): Promise<void>;
   listCandidateDrivers(req: Request, res: Response, next: NextFunction): Promise<void>;
+  updateOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   acceptOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   rejectOrder(req: Request, res: Response, next: NextFunction): Promise<void>;
   adjustFare(req: Request, res: Response, next: NextFunction): Promise<void>;

@@ -154,7 +154,7 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       const filtersToggle = await screen.findByRole('button', { name: /Filters/i })
       await user.click(filtersToggle)
 
-      const entitySelect = await screen.findByDisplayValue(/All Entities/i)
+      const entitySelect = await screen.findByDisplayValue(/All Clients/i)
       expect(entitySelect).toBeInTheDocument()
 
       const categorySelect = screen.getByDisplayValue(/All Categories/i)
@@ -200,8 +200,11 @@ describe('Workstream 6 & 7: Trip Categories, Phase 2 Filters, Pre-Start Edits & 
       ).toBeInTheDocument()
 
       const pickupInput = screen.getByLabelText(/Pickup Address/i)
-      await user.clear(pickupInput)
-      await user.type(pickupInput, 'Updated Pickup Hub, Sector 5')
+      expect(pickupInput).toHaveAttribute('readonly')
+
+      const contactInput = screen.getByLabelText(/Contact Name/i)
+      await user.clear(contactInput)
+      await user.type(contactInput, 'Updated SPOC')
 
       const reasonInput = screen.getByLabelText(/Edit Reason/i)
       await user.type(reasonInput, 'Client shifted pickup terminal to Sector 5')

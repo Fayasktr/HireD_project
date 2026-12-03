@@ -56,6 +56,15 @@ export class TripCategoryPolicyService {
         return evidenceKeys;
 
       case 'VEHICLE_CHANGE':
+        // Per-leg start: only this leg's vehicle photos (handover is the
+        // leg 1 close OTP). Legacy start without legIndex keeps dual photos.
+        if (dto.legIndex) {
+          if (!dto.vehiclePhotos) {
+            throw new BadRequestError('4 vehicle angle photos are required to start a vehicle change leg');
+          }
+          evidenceKeys.push(...collectVehiclePhotoKeys(dto.vehiclePhotos));
+          return evidenceKeys;
+        }
         if (!dto.vehiclePhotos) {
           throw new BadRequestError('4 vehicle angle photos for the primary vehicle are required');
         }

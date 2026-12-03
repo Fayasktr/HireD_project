@@ -55,6 +55,7 @@ const assignedTrip: TripRecord = {
   notes: 'Pickup from main lobby.',
   concernPending: false,
   latestConcern: null,
+  vehicleChangeProgress: null,
   dropOtp: null,
   yardReceiverOtp: null,
   b2cLinkOtp: null,

@@ -11,10 +11,12 @@ import {
 } from '../repositories/driver-trips.repository';
 import {
   DriverTrip,
+  DriverTripLegDto,
   TripClosureProgress,
   TripHistoryDetails,
   TripHistoryItem,
   TripStatus,
+  TripVehicleDetails,
 } from '../types/driver-trips.types';
 import { computeReportingAt } from '@shared/utils/schedule-date.util';
 import { tripStatePolicy } from './trip-state.policy';
@@ -137,6 +139,16 @@ export class TripPresentationMapper {
             },
           ],
         },
+        legs: this.vehicleChangeLegs(record, {
+          pickup,
+          destination,
+          pickupShortName,
+          dropShortName,
+          routeShortLabel,
+          distanceKm,
+          primaryVehicle,
+          secondaryVehicle,
+        }),
       }),
       distanceKm,
       etaMinutes: record.etaMinutes,
@@ -161,6 +173,97 @@ export class TripPresentationMapper {
       pickupRegionId: record.pickupRegionId ?? null,
       supportContact,
     };
+  }
+
+  private vehicleLabel(vehicle: TripVehicleDetails | null): string | null {
+    if (!vehicle) return null;
+    const parts = [vehicle.makeAndModel, vehicle.registrationNumber]
+      .filter((part) => part?.trim());
+    return parts.length ? parts.join(' · ') : null;
+  }
+
+  // Driver-facing leg lifecycle for Vehicle Change (leg 2 is the return route).
+  private vehicleChangeLegs(
+    record: TripRecord,
+    route: {
+      pickup: { latitude: number; longitude: number };
+      destination: { latitude: number; longitude: number };
+      pickupShortName: string | null;
+      dropShortName: string | null;
+      routeShortLabel: string | null;
+      distanceKm: number;
+      primaryVehicle: TripVehicleDetails | null;
+      secondaryVehicle: TripVehicleDetails | null;
+    },
+  ): DriverTripLegDto[] {
+    const progress = record.vehicleChangeProgress ?? null;
+    const tripStatus = record.status.toUpperCase();
+    const legStatus = (legIndex: 1 | 2): TripStatus => {
+      const stored = legIndex === 1 ? progress?.leg1.status : progress?.leg2.status;
+      if (stored) return stored.toLowerCase() as TripStatus;
+      if (tripStatus === 'CLOSED') return 'closed';
+      if (tripStatus === 'ONGOING') return legIndex === 1 ? 'ongoing' : 'assigned';
+      return 'assigned';
+    };
+    const expenses = record.expenses ?? [];
+    const leg1Closed = progress?.leg1.status === 'CLOSED';
+    const leg1Expenses = leg1Closed
+      ? expenses.slice(0, progress.leg1.expenseCount)
+      : expenses;
+    const leg2Expenses = leg1Closed ? expenses.slice(progress.leg1.expenseCount) : [];
+    const expenseSummary = (items: typeof expenses) => ({
+      hasExpenses: items.length > 0,
+      expensesTotal: Number(items.reduce((sum, e) => sum + e.amount, 0).toFixed(2)),
+    });
+
+    return [
+      {
+        id: record.id,
+        code: record.code,
+        legIndex: 1,
+        status: legStatus(1),
+        pickup: route.pickup,
+        destination: route.destination,
+        pickupAddress: record.pickupAddress,
+        dropAddress: record.dropAddress,
+        pickupShortName: route.pickupShortName,
+        dropShortName: route.dropShortName,
+        vehicleNeeded: this.vehicleLabel(route.primaryVehicle) ?? record.vehicleNeeded,
+        distanceKm: route.distanceKm,
+        etaMinutes: record.etaMinutes,
+        routeShortLabel: route.routeShortLabel,
+        startedAt: progress?.leg1.startedAt ?? record.startedAt?.toISOString() ?? null,
+        completedAt: progress?.leg1.completedAt ?? null,
+        otpRequired: true,
+        ...expenseSummary(leg1Expenses),
+      },
+      {
+        id: record.id,
+        code: record.code,
+        legIndex: 2,
+        status: legStatus(2),
+        pickup: route.destination,
+        destination: route.pickup,
+        pickupAddress: record.dropAddress,
+        dropAddress: record.pickupAddress,
+        pickupShortName: route.dropShortName,
+        dropShortName: route.pickupShortName,
+        vehicleNeeded: this.vehicleLabel(route.secondaryVehicle) ?? record.vehicleNeeded,
+        distanceKm: route.distanceKm,
+        etaMinutes: record.etaMinutes,
+        routeShortLabel: buildRouteShortLabel(
+          record.dropAddress,
+          record.pickupAddress,
+          route.dropShortName,
+          route.pickupShortName,
+        ),
+        startedAt: progress?.leg2.startedAt ?? null,
+        completedAt: progress?.leg2.completedAt
+          ?? (tripStatus === 'CLOSED' ? record.completedAt?.toISOString() ?? null : null),
+        otpRequired: true,
+        ...expenseSummary(leg2Expenses),
+      },
+    ];
   }
 
   toClosureProgress(record: TripRecord, now: Date): TripClosureProgress {

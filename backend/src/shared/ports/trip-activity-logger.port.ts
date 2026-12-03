@@ -8,6 +8,8 @@ export type TripActivityEventType =
   | 'DRIVER_REASSIGNED'
   | 'TRIP_EDITED'
   | 'TRIP_STARTED'
+  | 'TRIP_LEG_STARTED'
+  | 'TRIP_LEG_CLOSED'
   | 'TRIP_CLOSED'
   | 'TRIP_CANCELLED'
   | 'ADMIN_CLOSED'

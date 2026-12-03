@@ -139,6 +139,8 @@ describe('Driver trip support contact routes', () => {
       saveChecklistItem: vi.fn(),
       requestClosureOtp: vi.fn(),
       startAssignedTrip: vi.fn().mockResolvedValue(null),
+      startVehicleChangeLeg: vi.fn().mockResolvedValue(null),
+      closeVehicleChangeLeg: vi.fn().mockResolvedValue(null),
       closeOngoingTrip: vi.fn().mockResolvedValue(null),
       saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
       createTripExpense: vi.fn().mockResolvedValue(true),

@@ -12,6 +12,8 @@ import {
   TripHistoryQuery,
   TripPayoutHoldStatus,
   TripVehicleDetails,
+  VehicleChangeLegProgress,
+  VehicleChangeProgressState,
 } from '../types/driver-trips.types';
 import type {
   CloseOngoingTripInput,
@@ -246,6 +248,38 @@ function mapTripVehicle(
   return null;
 }
 
+export function emptyVehicleChangeLegProgress(): VehicleChangeLegProgress {
+  return {
+    status: 'ASSIGNED',
+    startedAt: null,
+    completedAt: null,
+    startOdometerReading: null,
+    endOdometerReading: null,
+    odometerDistanceKm: null,
+    discrepancyPercent: null,
+    payoutHold: false,
+    expenseCount: 0,
+  };
+}
+
+// Normalize stored `vehicleChangeProgress` JSON (null before leg 1 starts).
+export function vehicleChangeProgressFrom(raw: unknown): VehicleChangeProgressState {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
+  const leg = (value: any): VehicleChangeLegProgress => ({
+    ...emptyVehicleChangeLegProgress(),
+    status: value?.status === 'ONGOING' || value?.status === 'CLOSED' ? value.status : 'ASSIGNED',
+    startedAt: typeof value?.startedAt === 'string' ? value.startedAt : null,
+    completedAt: typeof value?.completedAt === 'string' ? value.completedAt : null,
+    startOdometerReading: typeof value?.startOdometerReading === 'number' ? value.startOdometerReading : null,
+    endOdometerReading: typeof value?.endOdometerReading === 'number' ? value.endOdometerReading : null,
+    odometerDistanceKm: typeof value?.odometerDistanceKm === 'number' ? value.odometerDistanceKm : null,
+    discrepancyPercent: typeof value?.discrepancyPercent === 'number' ? value.discrepancyPercent : null,
+    payoutHold: value?.payoutHold === true,
+    expenseCount: typeof value?.expenseCount === 'number' ? value.expenseCount : 0,
+  });
+  return { leg1: leg(source.leg1), leg2: leg(source.leg2) };
+}
+
 export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
   const route = trip.route ?? {};
   const contact = trip.contact ?? {};
@@ -317,9 +351,21 @@ export function toTripRecord(trip: any, otpEmailEnabled: boolean): TripRecord {
     yardReceiverOtp: execution.yardReceiverOtp ?? null,
     b2cLinkOtp: execution.b2cLinkOtp ?? null,
     closeSelfiePath: execution.closeSelfiePath ?? null,
+    vehicleChangeProgress:
+      trip.category === 'VEHICLE_CHANGE' && trip.vehicleChangeProgress
+        ? vehicleChangeProgressFrom(trip.vehicleChangeProgress)
+        : null,
     closureWorkflow: {
       staged: trip.stagedClosure ?? false,
-      expenseCount: trip._count?.expenses ?? expenses.length,
+      // In leg 2, earlier expenses belong to leg 1 — count only this leg's.
+      expenseCount: (() => {
+        const total = trip._count?.expenses ?? expenses.length;
+        const progress =
+          trip.category === 'VEHICLE_CHANGE' ? vehicleChangeProgressFrom(trip.vehicleChangeProgress) : null;
+        return progress?.leg1.status === 'CLOSED' && progress.leg2.status !== 'CLOSED'
+          ? Math.max(0, total - progress.leg1.expenseCount)
+          : total;
+      })(),
       zeroExpensesConfirmed: Boolean(trip.zeroExpensesConfirmedAt),
       evidence: trip.closureEvidence ?? null,
       emailAvailable: otpEmailEnabled && Boolean(tripOtpRecipient(trip)),

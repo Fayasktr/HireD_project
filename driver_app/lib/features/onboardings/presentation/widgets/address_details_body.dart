@@ -4,7 +4,6 @@ import 'package:driver_app/features/onboardings/presentation/content/onboarding_
 import 'package:driver_app/features/onboardings/presentation/widgets/address_fields_section.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_hero.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/same_address_checkbox_card.dart';
-import 'package:driver_app/features/onboardings/presentation/widgets/why_we_need_this_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Scrollable permanent + current address form for onboarding.
@@ -40,10 +39,6 @@ class AddressDetailsBody extends StatelessWidget {
             icon: AppAssets.mapPin,
             title: OnboardingStrings.addressTitle,
             subtitle: OnboardingStrings.addressSubtitle,
-          ),
-          const SizedBox(height: AppDimensions.space20),
-          const WhyWeNeedThisCard(
-            message: OnboardingStrings.addressWhyWeNeedThis,
           ),
           const SizedBox(height: AppDimensions.space20),
           AddressFieldsSection(

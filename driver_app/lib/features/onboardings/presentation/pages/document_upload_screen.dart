@@ -39,7 +39,10 @@ class DocumentUploadScreen extends StatelessWidget {
     final source = await ImageSourceSheet.show(context);
     if (source == null || !context.mounted) return;
 
-    final failure = await controller.pickImage(DocumentSlot(type, side), source);
+    final failure = await controller.pickImage(
+      DocumentSlot(type, side),
+      source,
+    );
     if (failure != null && context.mounted) {
       AppSnackBar.error(context, failure.message);
     }
@@ -68,10 +71,8 @@ class DocumentUploadScreen extends StatelessWidget {
       Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => DocumentUploadScreen(
-            type: nextType,
-            controller: controller,
-          ),
+          builder: (_) =>
+              DocumentUploadScreen(type: nextType, controller: controller),
         ),
       );
       return;
@@ -86,11 +87,13 @@ class DocumentUploadScreen extends StatelessWidget {
     }
 
     AppSnackBar.success(context, OnboardingStrings.submitSuccessMessage);
-    Navigator.pushReplacement(
+    // Final step: clear every onboarding screen so there is no way back.
+    Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => const BankDetailsScreen(),
+        builder: (_) => const BankDetailsScreen(allowBack: false),
       ),
+      (_) => false,
     );
   }
 
@@ -135,7 +138,8 @@ class DocumentUploadScreen extends StatelessWidget {
                       label: _continueLabel(content),
                       // Every side on this screen must be selected (or already uploaded).
                       enabled:
-                          controller.isComplete(type) && !controller.isSubmitting,
+                          controller.isComplete(type) &&
+                          !controller.isSubmitting,
                       isLoading: controller.isSubmitting,
                       onPressed: () => _onContinue(context),
                     ),

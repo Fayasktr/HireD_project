@@ -661,6 +661,7 @@ model Trip {
   stagedClosure         Boolean        @default(false) @map("staged_closure")
   zeroExpensesConfirmedAt DateTime?    @map("zero_expenses_confirmed_at") @db.Timestamptz(6)
   closureEvidence       Json?          @map("closure_evidence")
+  vehicleChangeProgress Json?          @map("vehicle_change_progress")
   customChecklistConfig Json?          @map("custom_checklist_config")
   scheduledAt           DateTime       @map("scheduled_at") @db.Timestamptz(6)
   scheduledStartAt      DateTime?      @map("scheduled_start_at") @db.Timestamptz(6)
@@ -1811,6 +1812,8 @@ enum TripActivityEventType {
   DRIVER_REASSIGNED
   TRIP_EDITED
   TRIP_STARTED
+  TRIP_LEG_STARTED
+  TRIP_LEG_CLOSED
   TRIP_CLOSED
   TRIP_CANCELLED
   ADMIN_CLOSED

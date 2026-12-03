@@ -51,6 +51,8 @@ const updateChecklistItemSchema = customChecklistItemSchema
   .partial({ id: true, label: true })
   .refine(({ id, label }) => Boolean(id || label), 'Provide an item id or legacy label');
 
+const legIndexSchema = z.union([z.literal(1), z.literal(2)]).optional();
+
 const startTripSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
   startOdometerReading: twoDecimalNonNegativeSchema,
@@ -60,6 +62,7 @@ const startTripSchema = z.object({
   handoverChecklist: handoverChecklistSchema.optional(),
   customChecklistItems: z.array(customChecklistItemSchema).max(50).optional(),
   location: coordinatesSchema.nullish(),
+  legIndex: legIndexSchema,
 }).strict();
 
 const closureEvidenceSchema = z.object({
@@ -70,10 +73,11 @@ const closureEvidenceSchema = z.object({
   gpsSignalPoor: z.boolean().optional(),
   driverExplanation: z.string().trim().min(10).max(1000).nullish(),
   location: coordinatesSchema.nullish(),
+  legIndex: legIndexSchema,
 }).strict();
 const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish();
 const legacyCloseTripSchema = closureEvidenceSchema.extend({ otp: otpSchema, confirmZeroExpenses: z.boolean().optional() });
-const stagedCloseTripSchema = z.object({ otp: otpSchema }).strict();
+const stagedCloseTripSchema = z.object({ otp: otpSchema, legIndex: legIndexSchema }).strict();
 const emptyBodySchema = z.object({}).strict();
 
 const submitDiscrepancyExplanationSchema = z.object({
@@ -141,7 +145,7 @@ export function parseStartTripRequest(tripId: string, body: unknown): { tripId: 
 }
 
 export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto | StagedCloseTripDto } {
-  if (body === undefined || (body && typeof body === 'object' && Object.keys(body).every(key => key === 'otp'))) {
+  if (body === undefined || (body && typeof body === 'object' && Object.keys(body).every(key => key === 'otp' || key === 'legIndex'))) {
     return parseTripRequest(tripId, body ?? {}, stagedCloseTripSchema);
   }
   return parseTripRequest(tripId, body, legacyCloseTripSchema);

@@ -1,6 +1,7 @@
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_vehicle.dart';
 
 /// Next driver action for resume after app kill / reopen.
 enum TripNextActionKind {
@@ -130,6 +131,17 @@ extension TripVehicleChangeX on Trip {
       parentTripId == null &&
       legs.isNotEmpty;
 
+  /// Flat Vehicle Change payload: routes live in `vehicleChangeDetails.legs`
+  /// (no nested child legs), e.g. TRP-20261203-2020.
+  bool get hasVehicleChangeDetails =>
+      category == TripCategory.vehicleChange && vehicleChangeLegs.isNotEmpty;
+
+  List<TripVehicleChangeLeg> get sortedVehicleChangeLegs {
+    final copy = List<TripVehicleChangeLeg>.from(vehicleChangeLegs);
+    copy.sort((a, b) => a.legIndex.compareTo(b.legIndex));
+    return copy;
+  }
+
   List<TripLeg> get sortedLegs {
     final copy = List<TripLeg>.from(legs);
     copy.sort((a, b) => a.legIndex.compareTo(b.legIndex));
@@ -139,6 +151,12 @@ extension TripVehicleChangeX on Trip {
   TripLeg? get activeLeg {
     if (!isVehicleChangeExchange) return null;
     final action = const TripNextActionResolver().resolve(this);
+    // Legs share the server trip id, so match by leg index first.
+    if (action.legIndex != null) {
+      for (final leg in sortedLegs) {
+        if (leg.legIndex == action.legIndex) return leg;
+      }
+    }
     final id = action.targetTripId;
     if (id == null) return null;
     for (final leg in sortedLegs) {

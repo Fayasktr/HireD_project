@@ -11,6 +11,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/save_operating_l
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/onboarding_session_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/address_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/profile_picture_screen.dart';
@@ -36,10 +37,14 @@ class VehicleDetailsScreen extends StatefulWidget {
     this.saveOperatingLocation,
     this.officeZonesDataSource,
     this.skipProfilePictureGate = false,
+    this.session,
   });
 
   final int currentStep;
   final int totalSteps;
+
+  /// Shared onboarding state; production uses [OnboardingInjector].
+  final OnboardingSessionController? session;
 
   /// Injectable for widget tests; production uses [OnboardingInjector].
   final SaveVehicleDetailsUseCase? saveVehicleDetails;
@@ -62,6 +67,7 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   late final SaveVehicleDetailsUseCase _saveVehicleDetails;
   late final SaveOperatingLocationUseCase _saveOperatingLocation;
   late final OfficeZonesDataSource _officeZonesDataSource;
+  late final OnboardingSessionController _session;
 
   List<HiredOfficeZone> _zones = const [];
   List<HiredOfficeZone> _selectedZones = const [];
@@ -73,10 +79,10 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   bool _loadingZones = true;
 
   DriverVehicleCapabilities get _capabilities => DriverVehicleCapabilities(
-        vehicleTypes: Set.unmodifiable(_vehicleTypes),
-        fuelTypes: Set.unmodifiable(_fuelTypes),
-        gearTypes: Set.unmodifiable(_gearTypes),
-      );
+    vehicleTypes: Set.unmodifiable(_vehicleTypes),
+    fuelTypes: Set.unmodifiable(_fuelTypes),
+    gearTypes: Set.unmodifiable(_gearTypes),
+  );
 
   bool get _canContinue =>
       !_isSaving &&
@@ -87,13 +93,23 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _saveVehicleDetails = widget.saveVehicleDetails ??
+    _saveVehicleDetails =
+        widget.saveVehicleDetails ??
         OnboardingInjector.createSaveVehicleDetailsUseCase();
-    _saveOperatingLocation = widget.saveOperatingLocation ??
+    _saveOperatingLocation =
+        widget.saveOperatingLocation ??
         OnboardingInjector.createSaveOperatingLocationUseCase();
     _officeZonesDataSource =
         widget.officeZonesDataSource ??
         OnboardingInjector.createOfficeZonesDataSource();
+    _session = widget.session ?? OnboardingInjector.createSession();
+    // Restore picks made earlier in this session (driver went back).
+    final savedCaps = _session.savedCapabilities;
+    if (savedCaps != null) {
+      _vehicleTypes.addAll(savedCaps.vehicleTypes);
+      _fuelTypes.addAll(savedCaps.fuelTypes);
+      _gearTypes.addAll(savedCaps.gearTypes);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _ensureProfilePicture();
       if (!mounted || _checkingProfileGate) return;
@@ -107,29 +123,25 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
       return;
     }
 
-    final uploaded =
-        await OnboardingInjector.createLocalDataSource().isProfilePictureUploaded();
+    final uploaded = await OnboardingInjector.createLocalDataSource()
+        .isProfilePictureUploaded();
     if (!mounted) return;
 
     if (!uploaded) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => const ProfilePictureScreen(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const ProfilePictureScreen()),
       );
       return;
     }
 
-    final addressSubmitted =
-        await OnboardingInjector.createLocalDataSource().isAddressSubmitted();
+    final addressSubmitted = await OnboardingInjector.createLocalDataSource()
+        .isAddressSubmitted();
     if (!mounted) return;
     if (!addressSubmitted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute<void>(
-          builder: (_) => const AddressDetailsScreen(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const AddressDetailsScreen()),
       );
       return;
     }
@@ -144,6 +156,13 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
       if (!mounted) return;
       setState(() {
         _zones = zones;
+        // Restore zones picked earlier in this session (driver went back).
+        final saved = _session.savedLocation;
+        if (saved != null && _selectedZones.isEmpty) {
+          _selectedZones = zones
+              .where((zone) => saved.regionIds.contains(zone.id))
+              .toList();
+        }
         _loadingZones = false;
       });
     } catch (_) {
@@ -202,42 +221,67 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
       return;
     }
     if (!_capabilities.isComplete) {
-      AppSnackBar.error(
-        context,
-        OnboardingStrings.vehicleCapabilitiesRequired,
-      );
+      AppSnackBar.error(context, OnboardingStrings.vehicleCapabilitiesRequired);
       return;
     }
     if (_isSaving) return;
 
     final primary = _selectedZones.first;
-    setState(() => _isSaving = true);
-
-    // Location first (UI order), then vehicle — vehicle PUT wiring unchanged.
-    final locationOutcome = await _saveOperatingLocation(
-      OperatingLocation(
-        zone: primary.name,
-        pincode: primary.pincode,
-        regionId: primary.id,
-        regionIds: _selectedZones.map((zone) => zone.id).toList(),
-      ),
+    final location = OperatingLocation(
+      zone: primary.name,
+      pincode: primary.pincode,
+      regionId: primary.id,
+      regionIds: _selectedZones.map((zone) => zone.id).toList(),
     );
+    final capabilities = _capabilities;
 
-    if (!mounted) return;
+    void goNext() {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const DocumentOnboardingFlow()),
+      );
+    }
 
-    final locationFailed = locationOutcome.fold(
-      (failure) {
-        AppSnackBar.error(context, failure.message);
-        return true;
-      },
-      (_) => false,
-    );
-    if (locationFailed) {
-      setState(() => _isSaving = false);
+    // Nothing changed since the last save — just move on, no re-upload.
+    if (_session.isLocationUnchanged(location) &&
+        _session.isCapabilitiesUnchanged(capabilities)) {
+      goNext();
       return;
     }
 
-    final vehicleOutcome = await _saveVehicleDetails(_capabilities);
+    setState(() => _isSaving = true);
+
+    // Location first (UI order), then vehicle — vehicle PUT wiring unchanged.
+    // Each save is skipped when that part is unchanged.
+    if (!_session.isLocationUnchanged(location)) {
+      final locationOutcome = await _saveOperatingLocation(location);
+
+      if (!mounted) return;
+
+      final locationFailed = locationOutcome.fold(
+        (failure) {
+          AppSnackBar.error(context, failure.message);
+          return true;
+        },
+        (_) {
+          _session.markLocationSaved(location);
+          return false;
+        },
+      );
+      if (locationFailed) {
+        setState(() => _isSaving = false);
+        return;
+      }
+    }
+
+    if (_session.isCapabilitiesUnchanged(capabilities)) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      goNext();
+      return;
+    }
+
+    final vehicleOutcome = await _saveVehicleDetails(capabilities);
 
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -247,12 +291,8 @@ class _VehicleDetailsScreenState extends State<VehicleDetailsScreen> {
         AppSnackBar.error(context, failure.message);
       },
       (_) async {
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => const DocumentOnboardingFlow(),
-          ),
-        );
+        _session.markCapabilitiesSaved(capabilities);
+        goNext();
       },
     );
   }

@@ -103,9 +103,18 @@ class TripActionsController {
     _expenseDrafts[tripId] = draft;
   }
 
+  /// Draft/flag scope: VC legs share one server trip id, so scope per leg.
+  String draftScopeFor(Trip trip) =>
+      trip.parentTripId != null && trip.legIndex != null
+      ? '${trip.parentTripId}:leg${trip.legIndex}'
+      : trip.id;
+
+  static String _legScope(String parentId, int legIndex) =>
+      '$parentId:leg$legIndex';
+
   bool hasCloseSelfie(Trip trip) =>
       trip.hasCloseSelfie ||
-      _closeSelfiesVerified.contains(trip.id) ||
+      _closeSelfiesVerified.contains(draftScopeFor(trip)) ||
       hasClosureEvidence(trip);
 
   void markCloseSelfieVerified(String tripId) {
@@ -114,7 +123,7 @@ class TripActionsController {
 
   bool hasClosureEvidence(Trip trip) =>
       (trip.closureProgress?.closureEvidenceSubmitted ?? false) ||
-      _closureEvidenceSubmitted.contains(trip.id);
+      _closureEvidenceSubmitted.contains(draftScopeFor(trip));
 
   void markClosureEvidenceSubmitted(String tripId) {
     _closureEvidenceSubmitted.add(tripId);
@@ -124,7 +133,7 @@ class TripActionsController {
     if (trip.isVehicleChangeExchange) {
       final leg = trip.activeLeg;
       if (leg == null) return false;
-      return expenseDraftFor(leg.id).isReady ||
+      return expenseDraftFor(_legScope(trip.id, leg.legIndex)).isReady ||
           leg.hasExpenses ||
           (trip.closureProgress?.expensesUnlocked ?? false);
     }
@@ -136,7 +145,7 @@ class TripActionsController {
     if (trip.isVehicleChangeExchange) {
       final leg = trip.activeLeg;
       if (leg == null || !leg.isOngoing) return false;
-      return expenseDraftFor(leg.id).isReady ||
+      return expenseDraftFor(_legScope(trip.id, leg.legIndex)).isReady ||
           leg.hasExpenses ||
           (trip.closureProgress?.expensesUnlocked ?? false);
     }
@@ -144,10 +153,11 @@ class TripActionsController {
     return expensesReadyFor(trip);
   }
 
-  /// Trip id used for expense drafts / start / close (active leg when VC).
+  /// Draft scope used for expense drafts (active leg scope when VC).
   String actionTripId(Trip trip) {
     if (trip.isVehicleChangeExchange) {
-      return trip.activeLeg?.id ?? trip.id;
+      final leg = trip.activeLeg;
+      if (leg != null) return _legScope(trip.id, leg.legIndex);
     }
     return trip.id;
   }
@@ -165,7 +175,7 @@ class TripActionsController {
     required StartTripRequest request,
   }) async {
     final result = await startTripUseCase(trip: trip, request: request);
-    result.fold((_) {}, (_) => clearEvidenceDraft(trip.id));
+    result.fold((_) {}, (_) => clearEvidenceDraft(draftScopeFor(trip)));
     return result;
   }
 
@@ -201,7 +211,7 @@ class TripActionsController {
         if (failure != null) return Left(failure);
       }
       setExpenseDraft(
-        trip.id,
+        draftScopeFor(trip),
         TripExpenseDraft(expenses: expenses, hadNoExpenses: true),
       );
       return const Right(unit);
@@ -227,7 +237,7 @@ class TripActionsController {
     }
 
     setExpenseDraft(
-      trip.id,
+      draftScopeFor(trip),
       TripExpenseDraft(expenses: expenses, hadNoExpenses: false),
     );
     return const Right(unit);
@@ -241,7 +251,7 @@ class TripActionsController {
       trip: trip,
       selfiePath: selfiePath,
     );
-    result.fold((_) {}, (_) => markCloseSelfieVerified(trip.id));
+    result.fold((_) {}, (_) => markCloseSelfieVerified(draftScopeFor(trip)));
     return result;
   }
 
@@ -256,7 +266,10 @@ class TripActionsController {
       );
     }
     final result = await useCase(trip: trip, request: request);
-    result.fold((_) {}, (_) => markClosureEvidenceSubmitted(trip.id));
+    result.fold(
+      (_) {},
+      (_) => markClosureEvidenceSubmitted(draftScopeFor(trip)),
+    );
     return result;
   }
 
@@ -276,11 +289,13 @@ class TripActionsController {
     required Trip trip,
     required CloseTripRequest request,
   }) async {
+    // VC leg trips share the server trip id; tell the API which leg closes.
+    final legIndex = trip.parentTripId != null ? trip.legIndex : null;
     final CloseTripRequest outgoing;
     if (request.staged) {
-      outgoing = CloseTripRequest.stagedClose(otp: request.otp);
+      outgoing = CloseTripRequest.stagedClose(otp: request.otp, legIndex: legIndex);
     } else {
-      final draft = expenseDraftFor(trip.id);
+      final draft = expenseDraftFor(draftScopeFor(trip));
       final zeroExpenses =
           request.confirmZeroExpenses ||
           draft.hadNoExpenses ||
@@ -296,14 +311,16 @@ class TripActionsController {
         driverExplanation: request.driverExplanation,
         confirmZeroExpenses: zeroExpenses,
         location: request.location,
+        legIndex: legIndex,
       );
     }
     final result = await closeTripUseCase(trip: trip, request: outgoing);
     result.fold((_) {}, (_) {
-      _closeSelfiesVerified.remove(trip.id);
-      _closureEvidenceSubmitted.remove(trip.id);
-      _expenseDrafts.remove(trip.id);
-      clearEvidenceDraft(trip.id);
+      final scope = draftScopeFor(trip);
+      _closeSelfiesVerified.remove(scope);
+      _closureEvidenceSubmitted.remove(scope);
+      _expenseDrafts.remove(scope);
+      clearEvidenceDraft(scope);
     });
     return result;
   }

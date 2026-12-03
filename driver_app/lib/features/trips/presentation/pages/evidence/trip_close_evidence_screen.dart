@@ -71,7 +71,10 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
         widget.actionsController ?? TripsInjector.tripActionsController();
     _flow = TripEvidenceFlowController(trip: widget.trip)
       ..startOdometerReading = widget.trip.startOdometerReading;
-    final draft = _actions.evidenceDraftFor(widget.trip.id, phase: 'close');
+    final draft = _actions.evidenceDraftFor(
+      _actions.draftScopeFor(widget.trip),
+      phase: 'close',
+    );
     if (draft != null) {
       draft.applyTo(_flow);
     }
@@ -139,7 +142,11 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
   }
 
   void _persistDraft() {
-    _actions.saveEvidenceDraft(widget.trip.id, _flow, phase: 'close');
+    _actions.saveEvidenceDraft(
+      _actions.draftScopeFor(widget.trip),
+      _flow,
+      phase: 'close',
+    );
   }
 
   bool _handleBack() {
@@ -367,6 +374,7 @@ class _TripCloseEvidenceScreenState extends State<TripCloseEvidenceScreen> {
       gpsDistanceKm: _flow.gpsDistanceKm,
       gpsSignalPoor: _gpsSignalPoor,
       location: location,
+      legIndex: widget.trip.parentTripId != null ? widget.trip.legIndex : null,
     );
   }
 

@@ -6,12 +6,10 @@ import 'package:driver_app/features/authentication/presentation/pages/sign_in_sc
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
-import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
-import 'package:driver_app/features/profile/presentation/controllers/profile_picture_update_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
@@ -43,7 +41,6 @@ class DriverProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
-  late final ProfilePictureUpdateController _photoController;
   String? _operatingRegionTrailing;
   DriverType? _driverType;
   int _regionLoadSerial = 0;
@@ -52,15 +49,11 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _photoController = ProfileInjector.createProfilePictureUpdateController();
+    // Refresh /me on arrival so photo and driver code are current
+    // without waiting for a manual pull-to-refresh.
+    context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
     _loadOperatingRegionTrailing();
     _loadDriverType();
-  }
-
-  @override
-  void dispose() {
-    _photoController.dispose();
-    super.dispose();
   }
 
   Future<void> _refreshProfile() async {
@@ -71,38 +64,6 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
       _loadDriverType(),
     ]);
     ref.invalidate(onboardingStatusProvider);
-  }
-
-  Future<void> _editProfilePhoto() async {
-    final source = await ImageSourceSheet.show(context);
-    if (source == null || !mounted) return;
-
-    final result = await _photoController.pickAndUpload(source);
-    if (!mounted) return;
-
-    if (result.isSuccess) {
-      final driver = context.read<AuthUserBloc>().state.driverOrNull;
-      if (driver != null && result.url != null) {
-        context.read<AuthUserBloc>().add(
-              AuthUserDriverUpdated(
-                driver.copyWith(profileImageUrl: result.url),
-              ),
-            );
-      } else {
-        context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
-      }
-      AppSnackBar.success(context, ProfileStrings.profilePhotoUpdated);
-      return;
-    }
-
-    if (result.failure != null) {
-      AppSnackBar.error(
-        context,
-        result.failure!.message.isNotEmpty
-            ? result.failure!.message
-            : ProfileStrings.profilePhotoUpdateFailed,
-      );
-    }
   }
 
   Future<void> _loadOperatingRegionTrailing() async {
@@ -242,17 +203,12 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                     ],
                   ),
                   const SizedBox(height: AppDimensions.space16),
-                  ListenableBuilder(
-                    listenable: _photoController,
-                    builder: (context, _) => ProfileHeaderCard(
-                      driverName: displayName,
-                      driverId: displayId,
-                      accountStatus: accountStatus,
-                      driverType: _driverType,
-                      profileImageUrl: driver?.profileImageUrl,
-                      isUploadingPhoto: _photoController.isBusy,
-                      onEditPhoto: driver != null ? _editProfilePhoto : null,
-                    ),
+                  ProfileHeaderCard(
+                    driverName: displayName,
+                    driverId: displayId,
+                    accountStatus: accountStatus,
+                    driverType: _driverType,
+                    profileImageUrl: driver?.profileImageUrl,
                   ),
                   const SizedBox(height: AppDimensions.space20),
                   ProfileMenuSection(

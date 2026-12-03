@@ -21,6 +21,9 @@ class TripDualRouteTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final legs = trip.sortedLegs;
+    if (legs.isEmpty && trip.hasVehicleChangeDetails) {
+      return _buildVehicleChangeLegs(context);
+    }
     if (legs.isEmpty) {
       return TripRouteTimeline(
         pickup: compact ? trip.cardPickupLabel : trip.pickupAddress,
@@ -62,6 +65,44 @@ class TripDualRouteTimeline extends StatelessWidget {
               style: AppTextStyles.caption(color: AppColors.textSecondary),
             ),
           ],
+        ],
+      ],
+    );
+  }
+
+  // Flat payload legs: each leg names its vehicle and route stats.
+  Widget _buildVehicleChangeLegs(BuildContext context) {
+    final legs = trip.sortedVehicleChangeLegs;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < legs.length; i++) ...[
+          if (i > 0) SizedBox(height: compact ? 12 : 16),
+          Text(
+            TripsStrings.vehicleChangeLegLabel(legs[i].legIndex),
+            style: AppTextStyles.caption(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space8),
+          TripRouteTimeline(
+            pickup: legs[i].pickupAddress,
+            drop: legs[i].dropAddress,
+            compact: compact,
+          ),
+          if (legs[i].vehicle != null) ...[
+            const SizedBox(height: AppDimensions.space6),
+            Text(
+              legs[i].vehicle!.label,
+              style: AppTextStyles.caption(color: AppColors.textSecondary),
+            ),
+          ],
+          const SizedBox(height: AppDimensions.space4),
+          Text(
+            TripsStrings.legDistanceEta(legs[i].distanceKm, legs[i].etaMinutes),
+            style: AppTextStyles.caption(color: AppColors.textSecondary),
+          ),
         ],
       ],
     );

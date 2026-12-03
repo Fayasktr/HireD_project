@@ -14,6 +14,7 @@ class StartTripRequest {
     this.handoverChecklist,
     this.customChecklistItems,
     this.location,
+    this.legIndex,
   });
 
   /// Optional — Phase 1 drops mandatory start selfie.
@@ -25,6 +26,9 @@ class StartTripRequest {
   final HandoverChecklist? handoverChecklist;
   final List<CustomChecklistItemCompletion>? customChecklistItems;
   final TripLocation? location;
+
+  /// Vehicle Change leg being started (1 or 2); null for other trips.
+  final int? legIndex;
 
   Map<String, dynamic> toJson() {
     return {
@@ -45,6 +49,7 @@ class StartTripRequest {
           'latitude': location!.latitude,
           'longitude': location!.longitude,
         },
+      if (legIndex != null) 'legIndex': legIndex,
     };
   }
 }

@@ -31,6 +31,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _transitionTriggered = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Arriving here (e.g. right after onboarding) the bloc may still hold
+    // the login seed — refresh /me so photo and driver code are current.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context
+          .read<AuthUserBloc>()
+          .add(const AuthUserRefreshRequested());
+    });
+  }
+
+  @override
   void dispose() {
     _autoTransitionTimer?.cancel();
     super.dispose();
@@ -167,8 +180,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   }
 
                   return RefreshIndicator(
-                    onRefresh: () =>
-                        ref.read(onboardingStatusProvider.notifier).refresh(),
+                    onRefresh: () async {
+                      // Pull-to-refresh must also reload /me, otherwise
+                      // the header photo / driver code stay stale.
+                      context
+                          .read<AuthUserBloc>()
+                          .add(const AuthUserRefreshRequested());
+                      await ref
+                          .read(onboardingStatusProvider.notifier)
+                          .refresh();
+                    },
                     child: body,
                   );
                 },

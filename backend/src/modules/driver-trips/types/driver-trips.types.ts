@@ -59,6 +59,48 @@ export interface VehicleChangeDetailsDto {
   legs: [VehicleChangeRouteLeg, VehicleChangeRouteLeg];
 }
 
+export type VehicleChangeLegStatus = 'ASSIGNED' | 'ONGOING' | 'CLOSED';
+
+// Per-leg lifecycle snapshot stored on the trip (`vehicleChangeProgress`).
+export interface VehicleChangeLegProgress {
+  status: VehicleChangeLegStatus;
+  startedAt: string | null;
+  completedAt: string | null;
+  startOdometerReading: number | null;
+  endOdometerReading: number | null;
+  odometerDistanceKm: number | null;
+  discrepancyPercent: number | null;
+  payoutHold: boolean;
+  expenseCount: number;
+}
+
+export interface VehicleChangeProgressState {
+  leg1: VehicleChangeLegProgress;
+  leg2: VehicleChangeLegProgress;
+}
+
+export interface DriverTripLegDto {
+  id: string;
+  code: string;
+  legIndex: 1 | 2;
+  status: TripStatus;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
+  vehicleNeeded: string;
+  distanceKm: number;
+  etaMinutes: number;
+  routeShortLabel: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  otpRequired: boolean;
+  hasExpenses: boolean;
+  expensesTotal: number;
+}
+
 export interface TripExpenseItem {
   id: string;
   type: string;
@@ -159,6 +201,7 @@ export interface DriverTrip {
   vehicle: TripVehicleDetails | null;
   secondaryVehicle?: TripVehicleDetails | null;
   vehicleChangeDetails?: VehicleChangeDetailsDto | null;
+  legs?: DriverTripLegDto[];
   distanceKm: number;
   etaMinutes: number;
   contactName: string;
@@ -197,6 +240,8 @@ export interface StartTripDto {
   handoverChecklist?: HandoverChecklistDto;
   customChecklistItems?: CustomChecklistItemDto[];
   location?: Coordinates | null;
+  // Vehicle Change only: start one leg at a time (1 = primary, 2 = secondary).
+  legIndex?: 1 | 2;
 }
 
 export interface ClosureEvidenceDto {
@@ -207,6 +252,7 @@ export interface ClosureEvidenceDto {
   gpsSignalPoor?: boolean;
   driverExplanation?: string | null;
   location?: Coordinates | null;
+  legIndex?: 1 | 2;
 }
 
 export interface CloseTripDto extends ClosureEvidenceDto {
@@ -216,6 +262,7 @@ export interface CloseTripDto extends ClosureEvidenceDto {
 
 export interface StagedCloseTripDto {
   otp?: string | null;
+  legIndex?: 1 | 2;
   confirmZeroExpenses?: never;
 }
 

@@ -20,6 +20,7 @@ import 'package:fpdart/fpdart.dart';
 class _FakeProfileRepository implements OnboardingProfileRepository {
   DriverResidentialAddress? lastAddress;
   Either<Failure, Unit> saveResult = const Right(unit);
+  DriverResidentialAddress? prefilledAddress;
 
   @override
   Future<Either<Failure, PickedDocumentImage>> compressProfilePicture(
@@ -52,8 +53,9 @@ class _FakeProfileRepository implements OnboardingProfileRepository {
 
   @override
   Future<Either<Failure, DriverResidentialAddress>>
-      getResidentialAddress() async =>
-          Left(const ServerFailure('not implemented'));
+      getResidentialAddress() async => prefilledAddress != null
+          ? Right(prefilledAddress!)
+          : Left(const ServerFailure('not implemented'));
 
   @override
   Future<Either<Failure, Unit>> saveVehicleDetails(
@@ -360,6 +362,38 @@ void main() {
     expect(repository.lastAddress, isNotNull);
     expect(repository.lastAddress!.sameAsPermanent, isTrue);
     expect(repository.lastAddress!.permanent.pinCode, '682030');
+    expect(continued, isTrue);
+  });
+
+  testWidgets('Continue with unchanged prefilled address skips the save',
+      (tester) async {
+    const fields = ResidentialAddressFields(
+      houseName: 'Rose Villa',
+      addressLine: 'MG Road',
+      district: 'Ernakulam',
+      state: 'Kerala',
+      pinCode: '682030',
+    );
+    final repository = _FakeProfileRepository()
+      ..prefilledAddress = const DriverResidentialAddress(
+        sameAsPermanent: true,
+        permanent: fields,
+        current: fields,
+      );
+    var continued = false;
+    await _pump(
+      tester,
+      saveAddress: SaveResidentialAddressUseCase(repository),
+      getAddress: GetResidentialAddressUseCase(repository),
+      onContinue: () => continued = true,
+    );
+
+    await tester.tap(_ctaFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Already on the server and untouched — navigate without re-saving.
+    expect(repository.lastAddress, isNull);
     expect(continued, isTrue);
   });
 

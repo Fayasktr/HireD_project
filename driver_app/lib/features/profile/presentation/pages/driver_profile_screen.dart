@@ -53,6 +53,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   void initState() {
     super.initState();
     _photoController = ProfileInjector.createProfilePictureUpdateController();
+    // Refresh /me on arrival so photo and driver code are current
+    // without waiting for a manual pull-to-refresh.
+    context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
     _loadOperatingRegionTrailing();
     _loadDriverType();
   }

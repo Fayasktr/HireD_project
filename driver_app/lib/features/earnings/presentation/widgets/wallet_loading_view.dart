@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Skeleton shown while wallet figures are not ready.
 class WalletLoadingView extends StatelessWidget {

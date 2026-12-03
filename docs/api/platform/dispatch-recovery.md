@@ -7,7 +7,7 @@
 
 ## Overview
 
-Coordinates real-time operational trip rosters, driver reassignment, trip failure state machines, emergency rescue trip spawning, and live GPS coordinate streams.
+Provides active trip rosters, driver reassignment, trip failure state machines, and emergency rescue trip creation.
 
 ## Endpoints Matrix
 
@@ -21,7 +21,7 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 | `POST` | `/api/v1/staff/trips/{id}/cancel` | Cancel Active Trip | `N/A` |
 | `POST` | `/api/v1/staff/trips/{id}/recover` | Spawn Replacement Rescue Trip | `N/A` |
 | `GET` | `/api/v1/staff/trips/live` | Live Operational Trips Telemetry Monitor | `N/A` |
-| `GET` | `/api/v1/staff/trips/live/{id}` | Live Driver Coordinate Stream | `N/A` |
+| `GET` | `/api/v1/staff/trips/live/{id}` | Active Trip Details | `N/A` |
 | `PATCH` | `/api/v1/staff/trips/{id}/replace-vehicle` | Substitute Trip Vehicle | `N/A` |
 
 ---
@@ -323,9 +323,9 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 ### GET `/api/v1/staff/trips/live/{id}`
 
 **Operation ID:** `N/A`  
-**Summary:** Live Driver Coordinate Stream  
+**Summary:** Active Trip Details
 
-> **Description:** Returns live telemetry coordinates and speed for active trip.
+> **Description:** Returns active trip details, route addresses, and timing.
 
 **Authentication:** AdminBearerAuth
 
@@ -375,10 +375,13 @@ Coordinates real-time operational trip rosters, driver reassignment, trip failur
 
 #### Request Body
 
-Content-Type: `application/json`
+Send `newVehicleId` (UUID) and `reason` (10–500 characters). `strandedLatitude` and `strandedLongitude` are optional.
 
 ```json
-{}
+{
+  "newVehicleId": "a9f86520-7b35-4dc7-b485-f24d86c8e4c1",
+  "reason": "Vehicle breakdown reported by the driver"
+}
 ```
 
 #### Responses
@@ -404,3 +407,31 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Direct, Offline & Backdated Trips, Trip Logs & Odometer Audit (Phase 2)
+
+Use `POST /api/v1/staff/trips/{id}/cancel-order` to cancel the parent order after a trip attempt. This operation requires a staff bearer token with an operations write role, applicable region access, and a JSON `reason` between 5 and 500 characters. See [OpenAPI](../openapi.json) for the response and error statuses.
+
+### Direct, Offline & Backdated Trips (`/api/v1/staff/trips/*`)
+- `POST /api/v1/staff/trips` — Create a direct trip (`SUPER_ADMIN`, `ADMIN`)
+- `GET /api/v1/staff/trips/pending-reviews` — List pending offline/backdated trip reviews (`SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` with `BACKDATED_TRIP` grant)
+- `POST /api/v1/staff/trips/offline` — Create an offline/backdated trip (`OPERATIONS_WRITE`; `OPERATIONS_EXECUTIVE` requires `OPS_BACKDATED_TRIP_CREATOR_IDS` grant)
+- `PATCH /api/v1/staff/trips/{id}` — Edit pre-start trip details (`OPERATIONS_WRITE`)
+- `PATCH /api/v1/staff/trips/{id}/amount` — Adjust trip commercial amount (`FINANCE_WRITE`)
+- `POST /api/v1/staff/trips/{id}/reassign` — Reassign trip to another driver (`OPERATIONS_WRITE`)
+- `POST /api/v1/staff/trips/{id}/offline-approval` — Approve offline/backdated trip (`SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` with grant)
+- `POST /api/v1/staff/trips/{id}/backdated-approval` — Alias of `/{id}/offline-approval`
+- `POST /api/v1/staff/trips/{id}/offline-rejection` — Reject offline/backdated trip (`SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` with grant)
+
+### Trip Activity Logs (`/api/v1/staff/trip-logs*`)
+- `GET /api/v1/staff/trip-logs` — Paginated audit log across all trips (`TRIP_LOGS_READ`; filters: `search`, `tripId`, `eventType`, `category`, `actorType`, `driverId`, `fromDate`, `toDate`, `regionId`)
+- `GET /api/v1/staff/trip-logs/export` — Export filtered trip logs as CSV (`TRIP_LOGS_READ`)
+- `GET /api/v1/staff/trips/{id}/logs` — Chronological activity timeline for a single trip (`TRIP_LOGS_READ`)
+
+### Odometer Discrepancy Desk (`/api/v1/staff/odometer/*` & `/api/v1/admin/odometer/*` alias)
+- `GET /api/v1/staff/odometer/discrepancies` — List trips with flagged odometer vs GPS discrepancies (`TRIP_LOGS_READ`)
+- `GET /api/v1/staff/odometer/{tripId}` — Inspect odometer readings, photos, and driver explanation (`TRIP_LOGS_READ`)
+- `POST /api/v1/staff/odometer/{tripId}/resolve` — Resolve an odometer discrepancy (`OPERATIONS` + `DISCREPANCY` grant)

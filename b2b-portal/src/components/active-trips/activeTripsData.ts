@@ -11,6 +11,7 @@ export const INITIAL_SUMMARY_METRICS: ActiveTripsSummaryMetrics = {
 };
 
 import type { ActiveTripApiItem } from '../../services/tripRequestService';
+import { ACTIVE_TRIP_STAGE, ORDER_STATUS } from '../../constants/orderStatuses';
 
 /**
  * Formats a numeric value into INR currency representation (₹X,XXX.XX or ₹X,XXX)
@@ -24,11 +25,22 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
+export function formatEtaDuration(minutes: number): string {
+  const safeMins = Math.max(0, Math.round(minutes));
+  if (safeMins >= 60) {
+    const hrs = Math.floor(safeMins / 60);
+    const rem = safeMins % 60;
+    return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
+  }
+  return `${safeMins} mins`;
+}
+
 /**
  * Maps backend Active Trip API projection to presentation ActiveTripItem
  */
 export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem {
-  const isOngoing = item.tripStatus === 'ONGOING' || item.assignment?.status === 'ONGOING';
+  const isOngoing =
+    item.tripStatus === ORDER_STATUS.ONGOING || item.assignment?.status === ORDER_STATUS.ONGOING;
   const driverName =
     item.driver?.fullName ||
     item.assignment?.driver?.fullName ||
@@ -81,10 +93,12 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     tripCode: codeFormatted,
     tripName: item.notes || `${vehicleName} Transfer`,
     notes: item.notes || undefined,
+    category: item.category || undefined,
+    otpRequired: item.otpRequired ?? undefined,
     tripAmount: rawTripAmount,
-    status: isOngoing ? 'IN_TRANSIT' : 'DRIVER_ARRIVING',
+    status: isOngoing ? ACTIVE_TRIP_STAGE.IN_TRANSIT : ACTIVE_TRIP_STAGE.DRIVER_ARRIVING,
     statusLabel: isOngoing ? 'IN TRANSIT' : 'ASSIGNED & EN ROUTE',
-    etaDisplay: `${etaMins} mins`,
+    etaDisplay: formatEtaDuration(etaMins),
     distanceDisplay: `${distanceKm} km`,
     distanceLeftDisplay: `${distanceKm} km`,
     timeline: [
@@ -134,7 +148,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
     },
     telemetry: {
       statusText: isOngoing
-        ? `In Transit to destination • Driver: ${driverName} • ETA: ${etaMins} mins`
+        ? `In Transit to destination • Driver: ${driverName} • ETA: ${formatEtaDuration(etaMins)}`
         : `Driver ${driverName} assigned and preparing pickup`,
       speed: isOngoing ? '42 km/h' : '0 km/h',
       traffic: 'Moderate',
@@ -170,7 +184,7 @@ export function mapApiToActiveTripItem(item: ActiveTripApiItem): ActiveTripItem 
  * ensuring seamless detail viewing with complete milestone timeline.
  */
 export function mapActiveTripToRequestItem(activeTrip: ActiveTripItem): TransportationRequestItem {
-  const isTransit = activeTrip.status === 'IN_TRANSIT';
+  const isTransit = activeTrip.status === ACTIVE_TRIP_STAGE.IN_TRANSIT;
 
   const lifecycleTimeline: TimelineEvent[] = activeTrip.timeline.map((step) => ({
     title: step.label,
@@ -223,7 +237,7 @@ export function mapActiveTripToRequestItem(activeTrip: ActiveTripItem): Transpor
       tier: activeTrip.vehicle.category,
       plateNumber: activeTrip.vehicle.licensePlate,
     },
-    status: isTransit ? 'ONGOING' : 'DRIVER_ASSIGNED',
+    status: isTransit ? ORDER_STATUS.ONGOING : ORDER_STATUS.DRIVER_ASSIGNED,
     statusDisplay: isTransit ? 'In Transit' : 'Driver Assigned',
     statusColor: isTransit ? 'teal' : 'purple',
     assignedDriver: {

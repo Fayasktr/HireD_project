@@ -16,15 +16,15 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   AdminOrderProps,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService.freezeOrderPayroll Unit Tests (ADM-031 / US-068)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -53,7 +53,6 @@ describe('AdminOrdersService.freezeOrderPayroll Unit Tests (ADM-031 / US-068)', 
       status: OrderStatus.DELIVERED,
       source: OrderSource.B2B_PORTAL,
       companyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Sector 18, Noida',
       pickupLatitude: 28.57,
       pickupLongitude: 77.32,

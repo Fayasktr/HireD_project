@@ -8,8 +8,8 @@ import {
   PrismaClient,
   TripStatus,
 } from '@prisma/client';
-import { prisma as defaultPrisma } from '../src/shared/database/prisma.js';
-import { ensureDriverProfile } from './seed-helpers.js';
+import { prisma as defaultPrisma } from '../src/shared/database/prisma';
+import { ensureDriverProfile } from './seed-helpers';
 
 const TARGET_ORDER_CODE = 'ORD-261023-0002';
 const TARGET_TRIP_CODE = 'TRIP-261023-0002';

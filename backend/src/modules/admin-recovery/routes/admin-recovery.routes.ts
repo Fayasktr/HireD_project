@@ -9,27 +9,28 @@
  */
 
 import { Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { IAdminRecoveryController } from '../types/admin-recovery.types.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { IAdminRecoveryController } from '../types/admin-recovery.types';
 import {
   authenticateAdmin,
   validateParams,
   validateBody,
-} from '../middlewares/admin-recovery.middleware.js';
+} from '../middlewares/admin-recovery.middleware';
 import {
   tripIdParamSchema,
   interruptTripSchema,
   failTripSchema,
   cancelTripSchema,
   recoverTripSchema,
-} from '../validations/admin-recovery.validation.js';
+  cancelOrderAfterAttemptSchema,
+} from '../validations/admin-recovery.validation';
 
 export function createAdminRecoveryRouter(
   controller: IAdminRecoveryController,
   authMiddleware?: any
 ): Router {
   const router = Router();
-  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS });
+  const adminAuth = authMiddleware || authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
 
   /**
    * ADM-026 (US-062): Mark Ongoing Trip as Interrupted
@@ -77,6 +78,14 @@ export function createAdminRecoveryRouter(
     validateParams(tripIdParamSchema),
     validateBody(recoverTripSchema),
     (req, res, next) => controller.recoverTrip(req, res, next)
+  );
+
+  router.post(
+    '/:id/cancel-order',
+    adminAuth,
+    validateParams(tripIdParamSchema),
+    validateBody(cancelOrderAfterAttemptSchema),
+    (req, res, next) => controller.cancelOrderAfterAttempt(req, res, next),
   );
 
   return router;

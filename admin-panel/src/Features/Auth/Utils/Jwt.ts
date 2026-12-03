@@ -1,3 +1,4 @@
+import { STAFF_ROLES } from '@/Lib/Constants'
 import type { AuthAdmin } from '../Types'
 
 export function decodeJwtAdmin(token: string): AuthAdmin | undefined {
@@ -41,7 +42,7 @@ export function decodeJwtAdmin(token: string): AuthAdmin | undefined {
       name: String(parsed.name || (email ? email.split('@')[0] : 'Admin')),
       isSuperAdmin: Boolean(
         parsed.isSuperAdmin ||
-          role === 'SUPER_ADMIN' ||
+          role === STAFF_ROLES.SUPER_ADMIN ||
           role === 'super_admin' ||
           role === 'superadmin'
       ),

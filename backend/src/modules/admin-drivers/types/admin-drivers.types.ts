@@ -6,7 +6,7 @@ import type {
   CreateAdminDriverDto,
   CreateAdminDriverResult,
   CreateDriverPersistenceInput,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 import type {
   ActivateDriverResponseDto,
   AdminDriverBankAccountRecord,
@@ -17,6 +17,7 @@ import type {
   DriverDocumentStatus,
   DriverDocumentType,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   DriverStatus,
   ImpactedUpcomingTripDto,
   ReviewDriverBankDto,
@@ -31,7 +32,7 @@ import type {
   UpdateDriverStatusPersistenceInput,
   UpdateDriverStatusPersistenceResult,
   UpdateDriverStatusResult,
-} from './admin-drivers.kyc-bank.types.js';
+} from './admin-drivers.kyc-bank.types';
 import type {
   AdminDriverListItemDto,
   BatchReviewOnboardingDocumentsDto,
@@ -39,6 +40,7 @@ import type {
   BatchReviewOnboardingSlotDto,
   BatchReviewPersistenceResult,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverDirectoryQueryDto,
   DriverDirectoryResponseDto,
   DriverOnboardingBankDocumentDto,
@@ -52,7 +54,7 @@ import type {
   PendingCreditedTripDto,
   ReviewBankDocumentDto,
   SettleDriverPayoutsDto,
-} from './admin-drivers.directory-payout.types.js';
+} from './admin-drivers.directory-payout.types';
 
 import type {
   DriverContractActor,
@@ -60,12 +62,12 @@ import type {
   UpdateDriverContractDto,
   UpdateDriverContractPersistenceInput,
   UpdateDriverContractResponseDto,
-} from './admin-drivers.contract.types.js';
+} from './admin-drivers.contract.types';
 
-export * from './admin-drivers.entities.types.js';
-export * from './admin-drivers.kyc-bank.types.js';
-export * from './admin-drivers.directory-payout.types.js';
-export * from './admin-drivers.contract.types.js';
+export * from './admin-drivers.entities.types';
+export * from './admin-drivers.kyc-bank.types';
+export * from './admin-drivers.directory-payout.types';
+export * from './admin-drivers.contract.types';
 
 // repository contract interface
 export interface IAdminDriversRepository {
@@ -109,7 +111,7 @@ export interface IAdminDriversRepository {
   findOngoingTripsCountByDriverId(driverId: string): Promise<number>;
   findUpcomingAssignedTripsByDriverId(driverId: string): Promise<ImpactedUpcomingTripDto[]>;
   findOngoingTripByDriverId(driverId: string): Promise<DriverOngoingTripDetailDto | null>;
-  countCompletedTripsByDriverId(driverId: string): Promise<number>;
+  getDriverTripCounts(driverId: string): Promise<DriverTripCounts>;
   suspendDriverWithTripImpact(
     input: SuspendDriverPersistenceInput
   ): Promise<SuspendDriverPersistenceResult>;
@@ -143,7 +145,7 @@ export interface IAdminDriversRepository {
   findPendingCreditedTrips(driverIds?: string[]): Promise<PendingCreditedTripDto[]>;
   createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations>;
+  ): Promise<CreatePayoutBatchResult>;
 
   findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null>;
   updateBankVerification(

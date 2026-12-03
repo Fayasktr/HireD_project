@@ -1,0 +1,48 @@
+export const REPORT_TAB = {
+  REVENUE_OVERVIEW: 'REVENUE_OVERVIEW',
+  CLIENT_PERFORMANCE: 'CLIENT_PERFORMANCE',
+  DRIVER_PAYOUTS: 'DRIVER_PAYOUTS',
+  BILLING_ISSUES: 'BILLING_ISSUES',
+} as const
+
+export type ReportTab = (typeof REPORT_TAB)[keyof typeof REPORT_TAB]
+
+export const BILLING_ISSUE_TYPE = {
+  ALL: 'ALL',
+  FARE_OVERRIDE: 'FARE_OVERRIDE',
+  EXPENSE_OVER_THRESHOLD: 'EXPENSE_OVER_THRESHOLD',
+  SPLIT_MISMATCH: 'SPLIT_MISMATCH',
+  ADMIN_CLOSED_PAYOUT: 'ADMIN_CLOSED_PAYOUT',
+  DISTANCE_DISCREPANCY: 'DISTANCE_DISCREPANCY',
+  MANUAL_EVIDENCE_HOLD: 'MANUAL_EVIDENCE_HOLD',
+} as const
+
+export type BillingIssueType =
+  (typeof BILLING_ISSUE_TYPE)[keyof typeof BILLING_ISSUE_TYPE]
+
+export const DELAY_SEVERITY = {
+  ALL: 'ALL',
+  MODERATE: 'MODERATE',
+  CRITICAL: 'CRITICAL',
+} as const
+
+export type DelaySeverity = (typeof DELAY_SEVERITY)[keyof typeof DELAY_SEVERITY]
+
+export const PAYOUT_STATUS_FILTER = {
+  ALL: 'ALL',
+  CREDITED: 'CREDITED',
+  PENDING: 'PENDING',
+} as const
+
+export type PayoutStatusFilter =
+  (typeof PAYOUT_STATUS_FILTER)[keyof typeof PAYOUT_STATUS_FILTER]
+
+export const DRIVER_TYPE_FILTER = {
+  ALL: 'ALL',
+  SALARIED: 'SALARIED',
+  COMMISSION: 'COMMISSION',
+  OUTSOURCED: 'OUTSOURCED',
+} as const
+
+export type DriverTypeFilter =
+  (typeof DRIVER_TYPE_FILTER)[keyof typeof DRIVER_TYPE_FILTER]

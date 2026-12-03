@@ -5,10 +5,10 @@
 
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { IAuthRepository } from '../../src/modules/auth/repositories/auth.repository.js';
-import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../../src/modules/auth/types/auth.types.js';
-import { AuthService } from '../../src/modules/auth/services/auth.service.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+import { IAuthRepository } from '../../src/modules/auth/repositories/auth.repository';
+import { UserEntity, RefreshTokenEntity, UserRole, UserStatus, CreateUserDto } from '../../src/modules/auth/types/auth.types';
+import { AuthService } from '../../src/modules/auth/services/auth.service';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 /**
  * Pure In-Memory implementation of IAuthRepository.
@@ -105,6 +105,15 @@ class InMemoryAuthRepository implements IAuthRepository {
     this.resetTokens.set(tokenHash, { userId, expiresAt, usedAt: null });
   }
 
+  public async changeAdminPassword(userId: string, currentHash: string, newHash: string): Promise<boolean> {
+    const user = this.users.get(userId);
+    if (!user?.isStaffRole() || !user.isActive() || user.passwordHash !== currentHash) return false;
+    await this.update(userId, { passwordHash: newHash });
+    await this.revokeAllUserTokens(userId);
+    await this.invalidateAdminPasswordResetTokens(userId);
+    return true;
+  }
+
   public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
     const token = this.resetTokens.get(tokenHash);
     if (!token || token.usedAt || token.expiresAt <= now) return false;
@@ -150,6 +159,24 @@ class InMemoryAuthRepository implements IAuthRepository {
     return this.refreshTokens.get(tokenHash) ?? null;
   }
 
+  public async rotateRefreshToken(
+    oldTokenHash: string,
+    userId: string,
+    newTokenHash: string,
+    expiresAt: Date,
+    ipAddress?: string | null,
+    userAgent?: string | null,
+  ): Promise<RefreshTokenEntity | null> {
+    const current = this.refreshTokens.get(oldTokenHash);
+    if (!current?.isValid() || current.userId !== userId) return null;
+
+    this.refreshTokens.set(
+      oldTokenHash,
+      new RefreshTokenEntity({ ...current, isRevoked: true, updatedAt: new Date() }),
+    );
+    return this.createRefreshToken(userId, newTokenHash, expiresAt, ipAddress, userAgent);
+  }
+
   public async revokeRefreshToken(tokenHash: string): Promise<boolean> {
     const token = this.refreshTokens.get(tokenHash);
     if (!token) return false;
@@ -185,6 +212,23 @@ describe('Dependency Inversion & Repository Pattern Validation', () => {
 
     expect(service).toBeDefined();
     expect(service.authRepository).toBe(inMemoryRepo);
+  });
+
+  it('issues only one replacement when two rotations claim the same token', async () => {
+    const repo: IAuthRepository = new InMemoryAuthRepository();
+    const user = await repo.create({ email: 'rotation@hired.com' });
+    const expiresAt = new Date(Date.now() + 60_000);
+    await repo.createRefreshToken(user.id, 'original', expiresAt);
+
+    const results = await Promise.all([
+      repo.rotateRefreshToken('original', user.id, 'replacement-first', expiresAt),
+      repo.rotateRefreshToken('original', user.id, 'replacement-second', expiresAt),
+    ]);
+
+    expect(results[0]).toMatchObject({ tokenHash: 'replacement-first', isRevoked: false });
+    expect(results[1]).toBeNull();
+    expect(await repo.findRefreshToken('original')).toMatchObject({ isRevoked: true });
+    expect(await repo.findRefreshToken('replacement-second')).toBeNull();
   });
 
   it('verifies Liskov Substitution Principle: polymorphic methods execute consistently', async () => {

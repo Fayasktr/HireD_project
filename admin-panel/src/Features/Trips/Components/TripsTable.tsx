@@ -1,16 +1,21 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import {
   Car,
   Clock,
   CheckCircle2,
+  MapPin,
   Navigation,
   UserCheck,
   UserCog,
   Eye,
+  Pencil,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { formatPhoneNumber } from '@/Components/Ui'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
+import { canEditPreStartRole } from '../Utils/TripEditPermissions'
 import type { Trip } from '../Types'
 
 interface TripsTableProps {
@@ -18,6 +23,7 @@ interface TripsTableProps {
   isLoading?: boolean
   onSelectTrip: (trip: Trip) => void
   onAssignDriver: (trip: Trip) => void
+  onEditTrip?: (trip: Trip) => void
 }
 
 export const TripsTable: React.FC<TripsTableProps> = ({
@@ -25,7 +31,18 @@ export const TripsTable: React.FC<TripsTableProps> = ({
   isLoading,
   onSelectTrip,
   onAssignDriver,
+  onEditTrip,
 }) => {
+  const currentAdmin = useAuthStore((s) => s.admin)
+  const canEditPreStart = canEditPreStartRole(currentAdmin)
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regionMap = useMemo(() => {
+    const map = new Map<string, { name: string; code?: string }>()
+    for (const r of regionsData?.items ?? []) {
+      map.set(r.id, { name: r.name, code: r.code })
+    }
+    return map
+  }, [regionsData?.items])
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -47,26 +64,63 @@ export const TripsTable: React.FC<TripsTableProps> = ({
   }
 
   return (
-    <div data-testid="trips-list" className="space-y-4">
+    <div data-testid="trips-list" className="@container space-y-4">
       {trips.map((trip) => {
         const isUnassigned = trip.status === 'UNASSIGNED'
         const isStarted = trip.status === 'STARTED'
         const isCompleted = trip.status === 'COMPLETED'
+        const tripRegion = trip.pickupRegionId ? regionMap.get(trip.pickupRegionId) : undefined
 
         return (
           <div
             key={trip.id}
             data-testid={`trip-card-${trip.id}`}
-            className="w-full bg-surface border border-border rounded-2xl p-5 sm:p-6 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+            className="grid gap-4 rounded-2xl border border-border bg-surface p-4 @min-[32rem]:p-5 @min-[72rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1fr)_16rem] @min-[72rem]:gap-5"
           >
             {/* Grid of Essential Trip Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 items-center">
+            <div className="grid gap-4 @min-[32rem]:grid-cols-2 @min-[72rem]:contents">
               {/* 1. Trip Identifier & Client */}
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
                     {trip.tripCode}
                   </span>
+
+                  {trip.entityType === 'B2C' ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 uppercase tracking-wider">
+                      B2C {trip.b2cType === 'ROUND_TRIP' ? '• Round Trip' : '• One Way'}
+                    </span>
+                  ) : trip.category ? (
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${
+                        trip.category === 'RETURN'
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : trip.category === 'VEHICLE_CHANGE'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : trip.category === 'OTHER_WORKS'
+                              ? 'bg-teal-50 text-teal-700 border-teal-200'
+                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                      }`}
+                    >
+                      {trip.category === 'VEHICLE_CHANGE'
+                        ? 'Veh. Change'
+                        : trip.category === 'OTHER_WORKS'
+                          ? 'Other Works'
+                          : trip.category}
+                    </span>
+                  ) : null}
+
+                  {trip.isBackdated && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wider">
+                      Offline
+                    </span>
+                  )}
+
+                  {trip.isDashboardDelayed && (
+                    <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                      Delayed
+                    </span>
+                  )}
 
                   {isUnassigned ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 uppercase tracking-wider inline-flex items-center gap-1">
@@ -94,9 +148,15 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 <div className="font-bold text-text text-base truncate mt-2">
                   {trip.clientName}
                 </div>
-                <span className="text-text-muted text-xs font-mono block mt-0.5">
+                <span className="text-text-muted text-xs font-mono block mt-0.5 wrap-anywhere">
                   {trip.contactPersonName} • {formatPhoneNumber(trip.contactPersonPhone)}
                 </span>
+                {tripRegion && (
+                  <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-page border border-border text-[10px] font-semibold text-text-muted">
+                    <MapPin className="w-3 h-3 text-primary shrink-0" />
+                    {tripRegion.name}
+                  </span>
+                )}
               </div>
 
               {/* 2. Pickup & Drop Locations */}
@@ -115,13 +175,10 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                     </span>
                   </div>
                 </div>
-                <span className="text-[11px] text-text-muted block mt-1 font-mono">
-                  Coordinates: [{trip.pickupLatitude.toFixed(2)}, {trip.pickupLongitude.toFixed(2)}]
-                </span>
               </div>
 
               {/* 3. Assigned Driver & Vehicle */}
-              <div>
+              <div className="min-w-0 wrap-anywhere">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                   Assigned Driver
                 </span>
@@ -148,7 +205,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
               </div>
 
               {/* 4. Fare & Commercials */}
-              <div>
+              <div className="min-w-0 wrap-anywhere">
                 <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
                   Agreed Fare & Payout
                 </span>
@@ -156,18 +213,18 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   <MaskedAmount amount={trip.tripAmount} showLockIcon />
                 </div>
                 <span className="text-text-muted text-xs block mt-0.5">
-                  Driver Share: <strong className="text-emerald-700"><MaskedAmount amount={trip.driverShareAmount} /></strong> ({trip.driverSplitPercent}%)
+                  Driver Payout: <strong className="text-emerald-700"><MaskedAmount amount={trip.outsourcedAmount ?? trip.driverShareAmount} /></strong>
                 </span>
               </div>
             </div>
 
             {/* Right: Action Buttons */}
-            <div className="flex items-center justify-end gap-2.5 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border">
+            <div className="flex flex-wrap items-center justify-end gap-2 self-center border-t border-border pt-3 @min-[72rem]:border-t-0 @min-[72rem]:pt-0">
               {isUnassigned && (
                 <Button
                   size="sm"
                   onClick={() => onAssignDriver(trip)}
-                  className="bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="h-8 whitespace-nowrap bg-primary hover:bg-primary-dark text-white font-semibold"
                 >
                   Assign Driver
                 </Button>
@@ -178,10 +235,25 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => onAssignDriver(trip)}
-                  className="text-xs font-semibold border-purple-200 text-primary hover:bg-purple-50 cursor-pointer shadow-xs"
+                  className="h-8 whitespace-nowrap font-semibold border-purple-200 text-primary hover:bg-purple-50"
                 >
-                  <UserCog className="w-3.5 h-3.5 mr-1" />
+                  <UserCog className="w-3.5 h-3.5" />
                   Reassign Driver
+                </Button>
+              )}
+
+              {(trip.isEditable ?? trip.status === 'ASSIGNED') && canEditPreStart && onEditTrip && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEditTrip(trip)}
+                  aria-label={`Edit trip ${trip.tripCode}`}
+                  title="Edit Trip Pre-Start Details"
+                  className="h-8 font-semibold hover:bg-purple-50 hover:text-primary"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit
                 </Button>
               )}
 
@@ -190,7 +262,7 @@ export const TripsTable: React.FC<TripsTableProps> = ({
                 onClick={() => onSelectTrip(trip)}
                 aria-label={`View details for trip ${trip.tripCode}`}
                 title="View Trip Details"
-                className="w-8 h-8 rounded-xl border border-border bg-surface hover:bg-purple-50 hover:border-purple-300 text-text-muted hover:text-primary flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+                className="size-8 shrink-0 rounded-xl border border-border bg-surface hover:bg-purple-50 hover:border-purple-300 text-text-muted hover:text-primary flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
               >
                 <Eye className="w-4 h-4" />
               </button>

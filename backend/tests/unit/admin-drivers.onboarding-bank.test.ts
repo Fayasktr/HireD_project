@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
-import { AdminDriverEntity, DriverStatus, DriverDocumentSide, DriverDocumentStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
+import { AdminDriverEntity, DriverStatus, DriverDocumentSide, DriverDocumentStatus } from '../../src/modules/admin-drivers/types/admin-drivers.types';
 
 const driverId = randomUUID();
 const bankAccount = {
@@ -40,6 +40,24 @@ function setup() {
 }
 
 describe('Admin onboarding bank inspection', () => {
+  it('returns all saved preferred zone names in the onboarding detail', async () => {
+    const { driver } = setup();
+    const findUnique = vi.fn().mockResolvedValue({
+      ...driver,
+      zone: 'Kochi',
+      region: { name: 'Kochi' },
+      assignedRegions: [{ region: { name: 'Alappuzha' } }, { region: { name: 'Kochi' } }],
+    });
+    const repository = new PrismaAdminDriversRepository({ driver: { findUnique } } as any);
+
+    const result = await new AdminDriversService(repository).getOnboardingDocuments(driverId);
+
+    expect(findUnique.mock.calls[0][0].include.assignedRegions.select).toEqual({
+      region: { select: { name: true } },
+    });
+    expect(result.driver.preferredZones).toEqual(['Kochi', 'Alappuzha']);
+  });
+
   it('returns bank details and a signed passbook URL without exposing the storage key', async () => {
     const { driver, repository, service, createDownloadUrl } = setup();
     vi.spyOn(repository, 'findDriverWithAllDocuments').mockResolvedValue({ driver, documents: [], bankAccount, bankDocument: passbook } as any);

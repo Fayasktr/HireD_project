@@ -35,20 +35,21 @@ class OnboardingStrings {
       'which fuel and gear options you handle — HireD uses this to match trips.';
 
   static const String vehicleTypeLabel = 'Vehicle types';
-  static const String vehicleTypeHint =
-      'You can select more than one.';
+  static const String vehicleTypeHint = 'You can select more than one.';
   static const String fuelTypeLabel = 'Fuel type';
-  static const String fuelTypeHint =
-      'Select electric, fuel, or both.';
+  static const String fuelTypeHint = 'Select electric, fuel, or both.';
   static const String gearTypeLabel = 'Gear type';
-  static const String gearTypeHint =
-      'Select manual, automatic, or both.';
+  static const String gearTypeHint = 'Select manual, automatic, or both.';
   static const String vehicleNumberLabel = 'Vehicle number';
   static const String vehicleNumberHint = 'KL-07-AB-1234';
   static const String vehicleNumberHelper =
       'As shown on your registration certificate.';
   static const String vehicleModelLabel = 'Vehicle model';
   static const String vehicleModelHint = 'Toyota Innova Crysta';
+  static const String vehicleWhyTitle = 'Why do we need this?';
+  static const String vehicleWhyMessage =
+      'HireD owns the fleet. Knowing what you can drive lets admins assign '
+      'the right trips to you.';
   static const String vehicleCapabilitiesRequired =
       'Please select at least one option in every section before continuing.';
 
@@ -67,6 +68,10 @@ class OnboardingStrings {
   static const String pincodeHelper = '6 digits';
   static const String localityLabel = 'Area / locality (optional)';
   static const String localityHint = 'e.g. Kakkanad';
+  static const String locationWhyTitle = 'Why do we ask?';
+  static const String locationWhyMessage =
+      'These are not your home address. They are the HireD office areas where '
+      'you prefer to work so admins can assign nearby trips.';
   static const String selectDistrictTitle = 'Select district';
   static const String searchDistrictHint = 'Search district';
   static const String officeZoneRequired =
@@ -74,6 +79,32 @@ class OnboardingStrings {
   static const String officeZonesLoadFailed =
       'Could not load operating locations. Please try again.';
   static String regionsSelectedCount(int count) => '$count regions selected';
+
+  // Home address (FR-302 / FR-303 — permanent + current)
+  static const String addressTitle = 'Where do you live?';
+  static const String addressSubtitle =
+      'Add your permanent address and current address so HireD can verify '
+      'your profile.';
+  static const String addressWhyWeNeedThis =
+      'We collect a basic home address for KYC and driver records. '
+      'Landmarks and extra location details are not required.';
+  static const String permanentAddressSection = 'Permanent address';
+  static const String currentAddressSection = 'Current address';
+  static const String sameAsPermanentLabel =
+      'My current address is the same as my permanent address';
+  static const String houseNameLabel = 'House / flat name';
+  static const String houseNameHint = 'e.g. Rose Villa, Flat 2B';
+  static const String addressLineLabel = 'Street / area';
+  static const String addressLineHint = 'e.g. MG Road, Kakkanad';
+  static const String addressDistrictLabel = 'District';
+  static const String addressDistrictHint = 'e.g. Ernakulam';
+  static const String addressStateLabel = 'State';
+  static const String addressStateHint = 'e.g. Kerala';
+  static const String addressPinLabel = 'PIN code';
+  static const String addressPinHint = '682030';
+  static const String addressRequiredBeforeContinue =
+      'Please fill every required address field before continuing.';
+  static const String addressInvalidPin = 'Enter a valid 6-digit PIN code.';
 
   // Profile picture
   static const String profilePictureTitle = 'Add a profile photo';
@@ -102,11 +133,34 @@ class OnboardingStrings {
   // Upload slot
   static const String removeImage = 'Remove image';
 
-  // Consent
-  static const String consentTitle = 'Before we submit';
+  // Document info + consent (shown before the document uploads)
+  static const String consentTitle = 'Documents you will need';
   static const String consentSubtitle =
-      'Please review how HireD will use your documents.';
-  static const String documentsSharingTitle = 'Documents you are sharing';
+      'Keep these documents ready. You will upload each one in the '
+      'next steps, and each upload is saved right away.';
+  static const String documentsSharingTitle = 'Documents you will need';
+  static const String documentInfoWhyTitle = 'Why we collect these';
+  static const String documentInfoWhyBody =
+      'HireD uses your documents to verify who you are and that you '
+      'are allowed to drive. Only authorised HireD admins can view '
+      'them, and they are stored securely.';
+  static String documentSidesHint(DocumentType type) {
+    switch (type) {
+      case DocumentType.drivingLicence:
+        return 'Front and back';
+      case DocumentType.aadhaar:
+        return 'Front and back';
+      case DocumentType.pan:
+        return 'Front only';
+      case DocumentType.policeClearance:
+        return 'Certificate photo';
+    }
+  }
+
+  static const String uploadAndContinueLabel = 'Upload and continue';
+  static const String submitForReviewLabel = 'Submit for review';
+  static const String privacyPolicyUrl =
+      'https://sites.google.com/view/hired-privacy-policy/home';
   static const String documentUploaded = 'Uploaded';
   static const String documentReady = 'Ready';
   static const String documentUploading = 'Uploading…';
@@ -131,7 +185,8 @@ class OnboardingStrings {
   static const String bankAppBarTitle = 'Bank details';
   static const String bankTitle = 'Payment settlement account';
   static const String bankSubtitle =
-      'Add the bank account where HireD should send your trip payouts.';
+      'Add the bank account where HireD should send your trip payouts. '
+      'This step is optional — you can also add it later from Profile.';
   static const String bankWhyWeNeedThis =
       'Under India’s DPDP Act, we collect your passbook photo and account '
       'details only to settle your HireD earnings to the right bank account. '
@@ -147,6 +202,10 @@ class OnboardingStrings {
   static const String bankIfscLabel = 'IFSC code';
   static const String bankIfscHint = 'e.g. SBIN0001234';
   static const String bankContinueLabel = 'Save and continue';
+  static const String bankSkipLabel = 'Skip for now';
+  static const String bankSkipHint =
+      'Bank details are optional. You can add them later from Profile '
+      'before your first payout.';
   static const String bankRequiredBeforeContinue =
       'Please upload your passbook and fill every account field.';
   static const String bankAccountMismatch =

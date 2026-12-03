@@ -1,45 +1,20 @@
-export type DriverStatus =
-  | 'PENDING_ONBOARDING'
-  | 'PENDING_REVIEW'
-  | 'ACTIVE'
-  | 'SUSPENDED'
+import type {
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverStatus,
+  DriverType,
+  DriverVerificationStage,
+} from '../Constants/DriversConstants'
 
-export type DriverType =
-  | 'SALARIED'
-  | 'COMMISSION_FULL_TIME'
-  | 'COMMISSION_PART_TIME'
-  | 'OUTSOURCED'
-
-export type DriverVerificationStage =
-  | 'SUBMITTED'
-  | 'UNDER_REVIEW'
-  | 'VERIFIED'
-  | 'REJECTED'
-  | 'APPROVED'
-  | 'ACTIVE'
-
-export type DriverDocumentType =
-  | 'PCC'
-  | 'PAN'
-  | 'AADHAAR'
-  | 'DRIVING_LICENCE'
-  | 'PASSBOOK'
-
-export type DriverDocumentSide =
-  | 'SINGLE'
-  | 'FRONT'
-  | 'BACK'
-
-export type DriverDocumentStatus =
-  | 'PENDING_UPLOAD'
-  | 'UPLOADED'
-  | 'PENDING_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'MISSING'
-  | 'NOT_UPLOADED'
-  | 'RE_UPLOADED'
-  | 'UNDER_REVIEW'
+export type {
+  DriverDocumentSide,
+  DriverDocumentStatus,
+  DriverDocumentType,
+  DriverStatus,
+  DriverType,
+  DriverVerificationStage,
+}
 
 export interface DriverDocumentItem {
   id: string
@@ -102,6 +77,7 @@ export interface Driver {
   district?: string | null
   zone?: string | null
   preferredZone?: string | null
+  preferredZones?: string[]
   pincode?: string | null
   locality?: string | null
   profileImageUrl?: string | null
@@ -110,6 +86,8 @@ export interface Driver {
   vehicleModel?: string | null
   rating?: number
   totalTrips?: number
+  completedTrips?: number
+  ongoingTrips?: number
   walletBalance?: number
   isOnline?: boolean
   bankAccountNumber?: string | null
@@ -125,7 +103,8 @@ export interface Driver {
   suspendedAt?: string | null
   driverType?: DriverType | string | null
   salaryPercentageOverride?: number | null
-  monthlySalary?: number | null
+  monthlySalary?: string | number | null
+  salaryPayoutPercent?: string | number | null
   verificationStage?: DriverVerificationStage | null
   assignedRegions?: string[]
   regionId?: string | null
@@ -145,6 +124,7 @@ export interface LeaveRequestRecord {
   reviewReason?: string | null
   promptSentAt?: string | null
   escalatedAt?: string | null
+  slaDueAt?: string | null
   createdAt: string
   updatedAt: string
   driver?: {

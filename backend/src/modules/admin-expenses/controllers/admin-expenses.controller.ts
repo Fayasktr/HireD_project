@@ -1,3 +1,4 @@
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 /**
  * ==============================================================================
  * Admin Expenses HTTP Controller (ADM-023 / US-055)
@@ -14,9 +15,9 @@ import {
   IAdminExpensesService,
   ListExpensesQueryDto,
   ReviewExpenseDto,
-} from '../types/admin-expenses.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
+} from '../types/admin-expenses.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
 
 export class AdminExpensesController implements IAdminExpensesController {
   constructor(private readonly service: IAdminExpensesService) {}
@@ -38,7 +39,9 @@ export class AdminExpensesController implements IAdminExpensesController {
    */
   public async listExpenses(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.listExpenses(req.query as unknown as ListExpensesQueryDto);
+      const actor = res.locals.user;
+      const regionIds = actor?.role === 'LEAD_HEAD' ? resolveRegionScope(actor).regionIds : undefined;
+      const result = await this.service.listExpenses({ ...(req.query as unknown as ListExpensesQueryDto), ...(regionIds ? { regionIds } : {}) });
       sendSuccess(res, result, 'Trip expenses fetched successfully', 200);
     } catch (error) {
       next(error);
@@ -50,7 +53,9 @@ export class AdminExpensesController implements IAdminExpensesController {
    */
   public async getExpenseById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getExpenseById(req.params.id);
+      const actor = res.locals.user;
+      const regionIds = actor?.role === 'LEAD_HEAD' ? resolveRegionScope(actor).regionIds : undefined;
+      const result = await this.service.getExpenseById(req.params.id, regionIds);
       sendSuccess(res, result, 'Trip expense details fetched successfully', 200);
     } catch (error) {
       next(error);

@@ -3,14 +3,14 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { DriverType, DriverVerificationStage } from '@prisma/client';
-import { env } from '../../src/config/env.config.js';
-import { createApp } from '../../src/app.js';
-import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { env } from '../../src/config/env.config';
+import { createApp } from '../../src/app';
+import { createAdminDriversModule } from '../../src/modules/admin-drivers/index';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   DriverStatus,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
 
 function signStaffToken(payload: {
   sub?: string;
@@ -234,7 +234,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       })
       .expect(400);
 
-    // 200 for LEAD_HEAD within assigned region
+    // 403 for direct LEAD_HEAD contract edits even within an assigned region
     const leadToken = signStaffToken({
       role: 'LEAD_HEAD',
       regionIds: [regionKochi],
@@ -243,7 +243,7 @@ describe('Staff Driver Profile & Contract Configuration Routes', () => {
       .patch(`/api/v1/staff/drivers/${driver.id}/profile`)
       .set('Authorization', `Bearer ${leadToken}`)
       .send({ driverType: 'OUTSOURCED' })
-      .expect(200);
+      .expect(403);
   });
 
   it('rejects invalid payloads with 400 and unknown drivers with 404', async () => {

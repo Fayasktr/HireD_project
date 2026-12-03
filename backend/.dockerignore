@@ -1,0 +1,16 @@
+node_modules
+dist
+logs
+coverage
+secrets
+tests
+graphify-out
+.env
+.env.*
+!.env.example
+*.log
+*.md
+.git
+.gitignore
+Dockerfile
+.dockerignore

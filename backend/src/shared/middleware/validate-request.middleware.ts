@@ -5,7 +5,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { ZodSchema, ZodError } from 'zod';
-import { sendError } from '../utils/response.util.js';
+import { sendError } from '../utils/response.util';
 
 export type ValidateMessageMode = 'generic' | 'firstIssue';
 

@@ -3,7 +3,7 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Brand earnings card: trip total, or salaried salary + trip breakdown.
 class WalletSummaryCard extends StatelessWidget {
@@ -15,38 +15,16 @@ class WalletSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppDimensions.sheetTopRadius),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
         child: DecoratedBox(
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.primary,
-                AppColors.brandAubergine,
-                AppColors.primaryDark,
-              ],
-            ),
+            gradient: AppColors.walletCardGradient,
           ),
-          child: Stack(
-            children: [
-              const Positioned(
-                right: -AppDimensions.space32,
-                top: -AppDimensions.space24,
-                child: _Ring(diameter: 140),
-              ),
-              const Positioned(
-                right: AppDimensions.space24,
-                bottom: -AppDimensions.space32,
-                child: _Ring(diameter: 96),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(AppDimensions.space20),
-                child: summary.showSalaryBreakdown
-                    ? _SalariedBody(summary: summary)
-                    : _TripBody(summary: summary),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.space24),
+            child: summary.showSalaryBreakdown
+                ? _SalariedBody(summary: summary)
+                : _TripBody(summary: summary),
           ),
         ),
       ),
@@ -122,27 +100,6 @@ class _SalariedBody extends StatelessWidget {
         const SizedBox(height: AppDimensions.space16),
         _TotalsRow(summary: summary),
       ],
-    );
-  }
-}
-
-class _Ring extends StatelessWidget {
-  const _Ring({required this.diameter});
-
-  final double diameter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: diameter,
-      height: diameter,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.onPrimary.withValues(alpha: 0.14),
-          width: 1.5,
-        ),
-      ),
     );
   }
 }

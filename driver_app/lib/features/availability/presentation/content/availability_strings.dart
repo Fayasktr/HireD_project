@@ -4,7 +4,8 @@ class AvailabilityStrings {
 
   static const String title = 'Availability';
   static const String subtitle =
-      'Your leave and trip days. Respond to the daily prompt to mark tomorrow.';
+      'View leave and trip days. Use the daily prompt to confirm tomorrow — '
+      'the calendar is read-only.';
 
   static const String previousMonth = 'Previous month';
   static const String nextMonth = 'Next month';
@@ -14,22 +15,18 @@ class AvailabilityStrings {
   static const String leavePending = 'Leave pending';
   static const String leaveRejected = 'Leave rejected';
   static const String tripAssigned = 'Trip assigned';
+  static const String available = 'Available';
 
-  /// Legacy — kept so old references fail loudly in tests that expect removal.
-  static const String selected = 'Selected';
-  static const String discard = 'Discard';
-  static const String saveChanges = 'Save changes';
+  static String tomorrowCtaTitle(bool isToday) => 'Available ${isToday? 'Today' : 'Tomorrow'}?';
+  static String tomorrowCtaSubtitle(bool isToday) =>
+      'Tell HireD if you can take trips ${isToday? 'today': 'tomorrow'}.';
+  static String tomorrowStatusYes(bool isToday) => 'Marked available for ${isToday? 'today': 'tomorrow'}';
+  static String tomorrowStatusPending(bool isToday) => 'Leave pending for ${isToday? 'today': 'tomorrow'}';
+  static String tomorrowStatusUnavailable(bool isToday) => 'Unavailable ${isToday? 'today': 'tomorrow'}';
 
-  static const String tomorrowCtaTitle = 'Available tomorrow?';
-  static const String tomorrowCtaSubtitle =
-      'Tell HireD if you can take trips tomorrow.';
-  static const String tomorrowStatusYes = 'Marked available for tomorrow';
-  static const String tomorrowStatusPending = 'Leave pending for tomorrow';
-  static const String tomorrowStatusUnavailable = 'Unavailable tomorrow';
-
-  static const String promptTitle = 'Available tomorrow?';
-  static const String promptBody =
-      'Confirm if you can take trips on the next working day.';
+  static String promptTitle(bool isToday) => 'Available ${isToday? 'today': 'tomorrow'}?';
+  static String promptBody(bool isToday) =>
+      'Confirm if you can take trips ${isToday? 'today': 'on the next working day.'}';
   static const String promptYes = 'Yes';
   static const String promptNo = 'No';
   static const String closePrompt = 'Close';

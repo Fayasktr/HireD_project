@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import { DRIVER_DOCUMENT_SIDES } from '../../../shared/driver-documents/index.js';
-import { driverPhoneSchema } from '../../driver-auth/validations/driver-auth.validation.js';
+import { DRIVER_DOCUMENT_SIDES } from '../../../shared/driver-documents/index';
+import { upsertDriverAddressSchema } from '../../../shared/driver-address/index';
+import { driverPhoneSchema } from '../../driver-auth/validations/driver-auth.validation';
+
+export { upsertDriverAddressSchema };
 
 export const updateBankDetailsSchema = z.object({
   accountHolderName: z.string().trim().min(1).max(150),

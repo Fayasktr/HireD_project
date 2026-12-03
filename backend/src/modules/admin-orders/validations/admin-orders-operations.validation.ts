@@ -1,5 +1,6 @@
+import { B2cTripType, TripCategory, TripEntityType } from '@prisma/client';
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
+import { phoneSchema } from '@shared/validation/phone';
 
 export const customChecklistConfigItemSchema = z.object({
   id: z.string().trim().min(1).max(100),
@@ -8,9 +9,9 @@ export const customChecklistConfigItemSchema = z.object({
 }).strict();
 
 export const tripClassificationFields = {
-  entityType: z.enum(['B2B', 'B2C']).optional().default('B2B'),
-  category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS']).optional().default('DELIVERY'),
-  b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional().nullable(),
+  entityType: z.nativeEnum(TripEntityType).optional().default(TripEntityType.B2B),
+  category: z.enum([TripCategory.DELIVERY, TripCategory.RETURN, TripCategory.VEHICLE_CHANGE, TripCategory.OTHER_WORKS]).optional().default(TripCategory.DELIVERY),
+  b2cType: z.nativeEnum(B2cTripType).optional().nullable(),
   otpRequired: z.boolean().optional().default(true),
   customChecklistConfig: z.array(customChecklistConfigItemSchema).max(50).optional().nullable(),
 };
@@ -27,6 +28,14 @@ export const dispatchAdminOrderSchema = z
       })
       .optional(),
     opsOverrideConfirm: z.boolean().optional().default(false),
+    amount: z
+      .number({ invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional()
+      .nullable(),
+    note: z.string().trim().max(500, 'note must not exceed 500 characters').optional().nullable(),
   })
   .strict();
 
@@ -131,6 +140,7 @@ export const createDirectTripSchema = z
       .string({ required_error: 'driverId is required for direct trip dispatch' })
       .uuid('driverId must be a valid UUID'),
     companyId: z.string().uuid().optional().nullable(),
+    pickupRegionId: z.string().uuid('pickupRegionId must be a valid UUID').nullish(),
     opsOverrideConfirm: z.boolean().optional().default(false),
     isBackdated: z.boolean().optional(),
     manualEvidence: z.boolean().optional(),

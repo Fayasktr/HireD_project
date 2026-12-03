@@ -15,6 +15,7 @@ import type {
   VerifyStatementInput,
   PublishStatementInput,
   SettleBankPaymentInput,
+  StatementAdjustmentInput,
 } from '../Types'
 
 export function resetLocalStatements(): void {
@@ -59,14 +60,14 @@ export function calculateSummary(statements: Statement[]): StatementsSummary {
   const verifiedOrPublished = statements.filter(
     (s) => s.status === 'VERIFIED' || s.status === 'PUBLISHED' || s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + (Number(s.totalTripAmount) || 0), 0)
+  const totalBilled = verifiedOrPublished.reduce((acc, s) => acc + (Number(s.invoiceTotal ?? s.totalTripAmount) || 0), 0)
   const rejectedStatements = statements.filter(
     (s) => s.status === 'REJECTED' || (s.status === 'DRAFT' && Boolean(s.rejectionReason))
   )
   const settledStatements = statements.filter(
     (s) => s.status === 'PAID' || s.status === 'SETTLED'
   )
-  const settledAmount = settledStatements.reduce((acc, s) => acc + (Number(s.amountPaid) || Number(s.totalTripAmount) || 0), 0)
+  const settledAmount = settledStatements.reduce((acc, s) => acc + (Number(s.amountPaid) || Number(s.invoiceTotal ?? s.totalTripAmount) || 0), 0)
 
   return {
     totalBilledAmount: totalBilled,
@@ -214,6 +215,15 @@ export const statementApi = {
       return data as Statement
     } catch (err) {
       throw toApiError(err)
+    }
+  },
+
+  adjustStatement: async (id: string, input: StatementAdjustmentInput): Promise<Statement> => {
+    try {
+      const response = await httpClient.post(`${STATEMENT_ENDPOINTS.BY_ID(id)}/adjustments`, input)
+      return response.data.data
+    } catch (error) {
+      throw toApiError(error)
     }
   },
 

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   User,
   KeyRound,
@@ -9,10 +9,10 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type { AuthAdmin } from '@/Features/Auth/Types'
-import { ROLE_PROFILES_METADATA, normalizeRole } from '@/Features/Auth/Utils/Permissions'
-import { PendingApprovalsQueue } from '@/Features/Approvals/Components/PendingApprovalsQueue'
+import { ROLE_PROFILES_METADATA, hasPermission, normalizeRole } from '@/Features/Auth/Utils/Permissions'
 import { NotificationDropdown } from '@/Features/Notifications/Components/NotificationDropdown'
 import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
+import { APPROVALS, DRIVERS } from '@/Lib/Constants'
 
 interface TopNavbarProps {
   admin?: AuthAdmin | null
@@ -32,15 +32,15 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onToggleMobileSidebar,
 }) => {
   const location = useLocation()
-  const [isAccountOpen, setIsAccountOpen] = useState(false)
-  const [isApprovalsOpen, setIsApprovalsOpen] = useState(false)
-  const { count: pendingCount } = usePendingApprovalsCount()
-
-  const accountRef = useRef<HTMLDivElement>(null)
-
+  const navigate = useNavigate()
   const isSuperAdmin = Boolean(
     admin?.isSuperAdmin || admin?.role === 'SUPER_ADMIN' || admin?.role === 'super_admin',
   )
+  const canActOnApprovals = isSuperAdmin || hasPermission(admin?.role, 'approvals:act')
+  const [isAccountOpen, setIsAccountOpen] = useState(false)
+  const { count: pendingCount } = usePendingApprovalsCount({ enabled: canActOnApprovals })
+
+  const accountRef = useRef<HTMLDivElement>(null)
   const roleProfile = React.useMemo(() => {
     if (isSuperAdmin) return ROLE_PROFILES_METADATA.SUPER_ADMIN
     const normalized = normalizeRole(admin?.role)
@@ -60,11 +60,11 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   const getPageTitle = (): string => {
     const p = location.pathname
-    if (p.startsWith('/concerns') || p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
-      return 'Concern Handling Desk'
+    if (p.startsWith('/trips/live') || p.startsWith('/live-monitor')) {
+      return 'Live Monitor'
     }
     if (p.startsWith('/orders')) {
-      return 'Orders Inbox'
+      return 'Company Orders'
     }
     if (p.startsWith('/trips')) {
       return 'Trips Management'
@@ -72,29 +72,38 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     if (p.startsWith('/driver-onboarding')) {
       return 'Driver Onboarding Desk'
     }
-    if (p.startsWith('/drivers')) {
-      return 'Driver Fleet Directory'
+    if (p.startsWith(`${DRIVERS}/`) && p !== `${DRIVERS}/`) {
+      return 'Driver Details'
+    }
+    if (p === DRIVERS || p === `${DRIVERS}/`) {
+      return 'Drivers'
     }
     if (p.startsWith('/companies') || p.startsWith('/b2b-accounts')) {
       return 'Companies'
     }
     if (p.startsWith('/user-management')) {
-      return 'User Management'
+      return 'Staff & Roles'
     }
     if (p.startsWith('/admin-management') || p.startsWith('/admins')) {
       return 'Admin Management'
     }
+    if (p.startsWith('/payroll/monthly')) {
+      return 'Driver Monthly Payout'
+    }
     if (p.startsWith('/payroll')) {
-      return 'Commercial Payroll & Driver Settlement Desk'
+      return 'Driver Payroll & Settlements'
     }
     if (p.startsWith('/invoices')) {
-      return 'Invoices & Statements Desk'
+      return 'Company Invoices'
     }
     if (p.startsWith('/profile')) {
       return 'Super Admin Profile'
     }
+    if (p.startsWith('/approvals')) {
+      return 'Action Center'
+    }
     if (p.startsWith('/reports')) {
-      return 'Operational Reports & Analytics'
+      return 'Revenue & Reports'
     }
     return 'Dashboard'
   }
@@ -108,39 +117,41 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   }
 
   return (
-    <header className="h-16 border-b border-border bg-surface px-3.5 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none">
+    <header className="h-14 border-b border-border bg-surface/95 backdrop-blur-xs px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none">
       {/* Left: Mobile Menu Trigger & Route Title */}
-      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onToggleMobileSidebar}
           aria-label="Open mobile navigation menu"
-          className="lg:hidden p-2 -ml-1 rounded-xl text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+          className="lg:hidden p-1.5 -ml-1 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[160px] xs:max-w-[220px] sm:max-w-xs md:max-w-md lg:max-w-none">
+        <h1 className="font-semibold text-sm text-foreground tracking-tight truncate max-w-[180px] sm:max-w-xs md:max-w-md lg:max-w-none">
           {pageTitle}
         </h1>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        {/* Pending Maker-Checker Approvals */}
-        <button
-          type="button"
-          onClick={() => setIsApprovalsOpen(true)}
-          aria-label="Pending Approvals"
-          title="Pending Maker-Checker Approvals"
-          className="p-2 rounded-xl border border-border text-foreground-muted hover:text-foreground hover:bg-surface-muted transition-colors relative cursor-pointer"
-        >
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          {pendingCount > 0 && (
-            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold">
-              {pendingCount > 99 ? '99+' : pendingCount}
-            </span>
-          )}
-        </button>
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Pending Maker-Checker Approvals (Admin, Lead/Head, Super Admin) */}
+        {canActOnApprovals && (
+          <button
+            type="button"
+            onClick={() => navigate(APPROVALS)}
+            aria-label="Pending Approvals"
+            title="Pending Maker-Checker Approvals"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-border/80 text-foreground-muted hover:text-foreground hover:bg-slate-50 transition-colors relative cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 text-primary" />
+            {pendingCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] text-center px-1 py-0.2 rounded-full bg-primary text-white text-[9px] font-bold tabular-nums">
+                {pendingCount > 99 ? '99+' : pendingCount}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* Notifications Dropdown */}
         <NotificationDropdown />
@@ -151,19 +162,14 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             type="button"
             onClick={() => setIsAccountOpen((prev) => !prev)}
             aria-label="Account menu"
-            className="flex items-center gap-2.5 p-1.5 pr-2.5 rounded-xl border border-border hover:bg-surface-muted transition-colors cursor-pointer"
+            className="flex items-center gap-2 h-9 px-2 rounded-lg border border-border/80 hover:bg-slate-50 transition-colors cursor-pointer"
           >
-            <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+            <div className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center font-bold text-[11px]">
               {admin?.name?.charAt(0).toUpperCase() || 'A'}
             </div>
-            <div className="text-left hidden sm:block">
-              <span className="text-xs font-bold text-foreground block leading-tight">
-                {admin?.name || 'Administrator'}
-              </span>
-              <span className="text-[10px] text-foreground-muted block leading-tight">
-                {roleProfile.label}
-              </span>
-            </div>
+            <span className="text-xs font-semibold text-foreground hidden sm:inline">
+              {admin?.name || 'Administrator'}
+            </span>
             <ChevronDown className="w-3.5 h-3.5 text-foreground-muted" />
           </button>
 
@@ -227,11 +233,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </div>
       </div>
 
-      {/* Pending Approvals Slide-Over Queue */}
-      <PendingApprovalsQueue
-        isOpen={isApprovalsOpen}
-        onClose={() => setIsApprovalsOpen(false)}
-      />
     </header>
   )
 }

@@ -8,25 +8,25 @@
 
 import { Router, RequestHandler } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
 import {
   IAdminReportsRepository,
   IAdminReportsService,
   IAdminReportsController,
-} from './types/admin-reports.types.js';
-import { PrismaAdminReportsRepository } from './repositories/admin-reports.repository.js';
-import { AdminReportsService } from './services/admin-reports.service.js';
-import { AdminReportsController } from './controllers/admin-reports.controller.js';
-import { createAdminReportsRouter } from './routes/admin-reports.routes.js';
+} from './types/admin-reports.types';
+import { PrismaAdminReportsRepository } from './repositories/admin-reports.repository';
+import { AdminReportsService } from './services/admin-reports.service';
+import { AdminReportsController } from './controllers/admin-reports.controller';
+import { createAdminReportsRouter } from './routes/admin-reports.routes';
 
-export * from './types/admin-reports.types.js';
-export * from './validations/admin-reports.validation.js';
-export * from './middlewares/admin-reports.middleware.js';
-export * from './repositories/admin-reports.repository.js';
-export * from './services/admin-reports.service.js';
-export * from './services/reports/index.js';
-export * from './controllers/admin-reports.controller.js';
-export * from './routes/admin-reports.routes.js';
+export * from './types/admin-reports.types';
+export * from './validations/admin-reports.validation';
+export * from './middlewares/admin-reports.middleware';
+export * from './repositories/admin-reports.repository';
+export * from './services/admin-reports.service';
+export * from './services/reports/index';
+export * from './controllers/admin-reports.controller';
+export * from './routes/admin-reports.routes';
 
 
 export interface AdminReportsModule {

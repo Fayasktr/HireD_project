@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | Enterprise Identity, Authentication, and Role Partitioning Model |
 | **Target Audience** | Security Engineers, Backend Architects, Full-Stack Developers, QA Engineers, Compliance Auditors |
-| **Primary Code Models** | [`User`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L40), [`Admin`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L60), [`Driver`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L110), [`Company`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L418) |
-| **Primary Modules** | [`auth`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth), [`company-auth`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth), [`driver-auth`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth) |
+| **Primary Code Models** | [`User`](../../../backend/prisma/schema.prisma#L40), [`Admin`](../../../backend/prisma/schema.prisma#L60), [`Driver`](../../../backend/prisma/schema.prisma#L110), [`Company`](../../../backend/prisma/schema.prisma#L418) |
+| **Primary Modules** | [`auth`](../../../backend/src/modules/auth), [`company-auth`](../../../backend/src/modules/company-auth), [`driver-auth`](../../../backend/src/modules/driver-auth) |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
 
@@ -22,7 +22,7 @@ In early digital platforms, systems often fragmented their users into separate t
 - Inability to enforce unified token revocation across devices.
 - Difficult audit trails when tracking which human identity performed an action.
 
-HireD solves this with a **Polymorphic Identity Architecture**: every human actor in the ecosystem has exactly one root identity in the PostgreSQL [`users`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L40) table. Specific business capabilities are attached as **1:1 Role Specialization Profiles** (`admins`, `drivers`, or `companies`).
+HireD solves this with a **Polymorphic Identity Architecture**: every human actor in the ecosystem has exactly one root identity in the PostgreSQL [`users`](../../../backend/prisma/schema.prisma#L40) table. Specific business capabilities are attached as **1:1 Role Specialization Profiles** (`admins`, `drivers`, or `companies`).
 
 > **Real-World Analogy: The Single Citizen Passport & Security Badges**  
 > Imagine an international commercial airport. Every person entering the facility—whether an air traffic controller, an airline pilot, or an executive cargo logistics manager—carries a single government-issued **National Passport** (`users` table). The passport establishes their fundamental legal identity: legal name, verified email, phone number, and cryptographic signature.  
@@ -36,7 +36,7 @@ HireD solves this with a **Polymorphic Identity Architecture**: every human acto
 
 ## 2. Visual Architecture: The Identity & Role Specialization Hub
 
-The following diagram illustrates how the central [`User`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L40) entity anchors all three operational profiles, as well as auxiliary session tokens and author reviews:
+The following diagram illustrates how the central [`User`](../../../backend/prisma/schema.prisma#L40) entity anchors all three operational profiles, as well as auxiliary session tokens and author reviews:
 
 ```mermaid
 flowchart TD
@@ -86,7 +86,7 @@ flowchart TD
 
 ## 3. Universal Authentication & Token Issuance Sequence
 
-The authentication flow validates user identity against the central [`users`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L40) table, inspects the associated role profile, and issues short-lived JWT access tokens alongside cryptographically hashed refresh tokens:
+The authentication flow validates user identity against the central [`users`](../../../backend/prisma/schema.prisma#L40) table, inspects the associated role profile, and issues short-lived JWT access tokens alongside cryptographically hashed refresh tokens:
 
 ```mermaid
 sequenceDiagram
@@ -96,7 +96,7 @@ sequenceDiagram
     participant RateLimiter as Ingress Guard & Rate Limiter
     participant AuthController as Auth Controller (POST /api/v1/auth/login)
     participant AuthService as AuthService
-    participant DB as PostgreSQL 15 (users & role tables)
+    participant DB as PostgreSQL 18 (users & role tables)
 
     ClientUser->>UI: Enters login credentials (email/phone & password/PIN)
     UI->>RateLimiter: POST /api/v1/auth/login { identifier, password }
@@ -180,7 +180,7 @@ flowchart TD
 
 ## 5. UserStatus Lifecycle State Machine
 
-The root [`UserStatus`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L25) enum dictates whether a user can authenticate and perform operational tasks:
+The root [`UserStatus`](../../../backend/prisma/schema.prisma#L25) enum dictates whether a user can authenticate and perform operational tasks:
 
 ```mermaid
 stateDiagram-v2

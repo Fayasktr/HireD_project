@@ -3,7 +3,7 @@ import type { AuthAdmin, AuthStatus, Session } from '@/Features/Auth/Types'
 import { getJwtExpiry, decodeJwtAdmin } from '@/Features/Auth/Utils/Jwt'
 
 export const ADMIN_STORAGE_KEY = 'hired_admin_user'
-export const SESSION_ACTIVE_KEY = '__hired_mock_session_active'
+export const SESSION_ACTIVE_KEY = 'hired_session_active'
 export const EXPLICIT_LOGOUT_KEY = 'hired_explicit_logout'
 
 export function isExplicitlyLoggedOut(): boolean {
@@ -80,6 +80,7 @@ export function extractMinimalAdmin(admin: AuthAdmin | null | undefined): AuthAd
     regions: admin.regions,
     regionIds: admin.regionIds,
     canViewPrices: Boolean(admin.canViewPrices),
+    leadHeadApprovals: admin.leadHeadApprovals,
   }
 }
 

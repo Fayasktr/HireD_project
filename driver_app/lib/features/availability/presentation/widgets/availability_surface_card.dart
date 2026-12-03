@@ -1,8 +1,7 @@
-import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// White rounded surface used by the calendar and the marked-date list.
+/// Availability card surface — delegates to [AppSurfaceCard].
 class AvailabilitySurfaceCard extends StatelessWidget {
   const AvailabilitySurfaceCard({super.key, required this.child});
 
@@ -10,12 +9,6 @@ class AvailabilitySurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: Material(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        child: child,
-      ),
-    );
+    return AppSurfaceCard(padding: EdgeInsets.zero, child: child);
   }
 }

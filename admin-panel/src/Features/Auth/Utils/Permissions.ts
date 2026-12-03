@@ -4,14 +4,9 @@
  * Strictly adheres to Single Responsibility (SRP) and Open/Closed (OCP).
  */
 
-export type AdminRole =
-  | 'SUPER_ADMIN'
-  | 'ADMIN'
-  | 'OPERATIONS_EXECUTIVE'
-  | 'OPS_EXECUTIVE'
-  | 'HR'
-  | 'ACCOUNTS'
-  | 'LEAD_HEAD'
+import type { StaffRoleConstant } from '@/Lib/Constants'
+
+export type AdminRole = StaffRoleConstant
 
 export type Permission =
   // Orders & Trips (Operations)
@@ -20,6 +15,7 @@ export type Permission =
   | 'trips:view'
   | 'trips:manage'
   | 'trips:edit_amount'
+  | 'trip_logs:view'
   | 'live_monitor:view'
   // Drivers & Fleet (HR & Ops)
   | 'drivers:view'
@@ -105,6 +101,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'trips:view',
     'trips:manage',
     'trips:edit_amount',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'drivers:onboard',
@@ -128,6 +125,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'trips:view',
     'trips:manage',
     'trips:edit_amount',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'drivers:onboard',
@@ -148,6 +146,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'orders:manage',
     'trips:view',
     'trips:manage',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'companies:view',
@@ -157,6 +156,7 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'orders:manage',
     'trips:view',
     'trips:manage',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'companies:view',
@@ -165,12 +165,10 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'drivers:view',
     'drivers:onboard',
     'drivers:availability',
-    'reports:view',
   ],
   ACCOUNTS: [
-    'orders:view',
-    'trips:view',
     'trips:edit_amount',
+    'trip_logs:view',
     'companies:view',
     'financials:view',
     'invoices:view',
@@ -179,11 +177,11 @@ export const ROLE_PERMISSIONS_MAP: Record<AdminRole, readonly Permission[]> = {
     'payroll:manage',
     'reports:view',
     'approvals:view',
-    'approvals:act',
   ],
   LEAD_HEAD: [
     'orders:view',
     'trips:view',
+    'trip_logs:view',
     'live_monitor:view',
     'drivers:view',
     'companies:view',

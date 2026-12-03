@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { createCompanyAuthMiddleware, validateBody, validateParams, validateQuery } from '../../company-auth/middlewares/company-auth.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { CompanyVehiclesController } from '../controllers/company-vehicles.controller.js';
-import { createCompanyVehicleSchema, listCompanyVehiclesSchema, updateCompanyVehicleSchema, vehicleIdParamSchema } from '../validations/company-vehicles.validation.js';
+import { createCompanyAuthMiddleware, validateBody, validateParams, validateQuery } from '../../company-auth/middlewares/company-auth.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { CompanyVehiclesController } from '../controllers/company-vehicles.controller';
+import { createCompanyVehicleSchema, listCompanyVehiclesSchema, updateCompanyVehicleSchema, vehicleIdParamSchema } from '../validations/company-vehicles.validation';
 
 export function createCompanyVehiclesRouter(controller: CompanyVehiclesController): Router {
   const router = Router();

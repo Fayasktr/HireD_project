@@ -7,19 +7,19 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   ConflictError,
   NotFoundError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
   StatementDetailWithRelations,
   SettleBankPaymentDto,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
 
 describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -57,8 +57,8 @@ describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)
     ...overrides,
   });
 
-  const setupPublishedStatement = async (): Promise<StatementDetailWithRelations> => {
-    repository.seedTrips([createSampleTrip()]);
+  const setupPublishedStatement = async (overrides: Partial<EligibleTripEntity> = {}): Promise<StatementDetailWithRelations> => {
+    repository.seedTrips([createSampleTrip(overrides)]);
     const draft = await service.generateStatementDraft(creatorAdminId, {
       companyId: testCompanyId,
       month: testMonth,
@@ -185,18 +185,28 @@ describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)
   // ----------------------------------------------------------------------------
   // INVARIANT 3: Exact Penny Conservation & Billed Amount Match
   // ----------------------------------------------------------------------------
-  it('INV-3: throws BadRequestError when amountPaid is less than total statement amount', async () => {
-    const published = await setupPublishedStatement(); // total amount = 1000.00
+  it('bills approved expenses and records two bank receipts against the invoice', async () => {
+    const published = await setupPublishedStatement({
+      tripAmount: '1500.00',
+      expenses: [
+        { id: 'approved', type: 'TOLL', amount: '220', approvedAmount: '200', status: 'APPROVED' },
+        { id: 'pending', type: 'FUEL', amount: '100', status: 'SUBMITTED' },
+      ],
+    });
+    expect(published.invoiceTotal).toBe('1700.00');
     const dto: SettleBankPaymentDto = {
       utrNumber: 'HDFC202610230001',
       paymentDate: '2026-10-23T10:00:00.000Z',
       bankName: 'HDFC Bank',
-      amountPaid: 999.99, // Underpayment by 1 paisa
+      amountPaid: 1000,
     };
-
-    await expect(service.settleBankPayment(published.id, settlerAdminId, dto)).rejects.toThrowError(
-      'Amount paid (₹999.99) must exactly equal the total statement amount (₹1000.00)'
-    );
+    await expect(service.settleBankPayment(published.id, settlerAdminId, dto))
+      .resolves.toMatchObject({ status: 'PUBLISHED', invoiceTotal: 1700, amountPaid: 1000 });
+    await expect(service.settleBankPayment(published.id, settlerAdminId, { ...dto, amountPaid: 700 }))
+      .rejects.toThrow(ConflictError);
+    await expect(service.settleBankPayment(published.id, settlerAdminId, {
+      ...dto, utrNumber: 'HDFC202610230002', amountPaid: 700,
+    })).resolves.toMatchObject({ status: 'PAID', amountPaid: 1700 });
   });
 
   it('INV-3: throws BadRequestError when amountPaid exceeds total statement amount', async () => {
@@ -209,7 +219,7 @@ describe('AdminStatementsService.settleBankPayment Unit Tests (ADM-033 / US-073)
     };
 
     await expect(service.settleBankPayment(published.id, settlerAdminId, dto)).rejects.toThrowError(
-      'Amount paid (₹1000.01) must exactly equal the total statement amount (₹1000.00)'
+      'Payment must be positive and at most the outstanding balance (₹1000.00)'
     );
   });
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DRIVER_DOCUMENT_TYPES } from './types.js';
+import { DRIVER_DOCUMENT_TYPES } from './types';
 
 export const documentTypeSchema = z.enum(DRIVER_DOCUMENT_TYPES);
 

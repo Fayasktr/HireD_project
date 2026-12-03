@@ -12,7 +12,8 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_d
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -155,8 +156,8 @@ void main() {
       await tester.tap(find.text(ProfileStrings.bankUpdateCta));
       await tester.pumpAndSettle();
 
-      final cta = tester.widget<FilledButton>(find.byType(FilledButton).last);
-      expect(cta.onPressed, isNull);
+      final cta = tester.widget<AppButton>(find.byType(AppButton).last);
+      expect(cta.enabled, isFalse);
 
       await tester.enterText(find.byType(TextFormField).at(0), 'Ravi Kumar');
       await tester.enterText(find.byType(TextFormField).at(1), '123456789012');
@@ -165,8 +166,8 @@ void main() {
       await tester.pump();
 
       final enabled =
-          tester.widget<FilledButton>(find.byType(FilledButton).last);
-      expect(enabled.onPressed, isNotNull);
+          tester.widget<AppButton>(find.byType(AppButton).last);
+      expect(enabled.enabled, isTrue);
     });
 
     testWidgets('should show Not provided when passbook URL is missing',
@@ -181,14 +182,52 @@ void main() {
       expect(find.text(ProfileStrings.bankViewPassbookCta), findsNothing);
     });
 
-    testWidgets('should show bank-not-found copy on 404', (tester) async {
+    testWidgets('should open the add-bank form on 404', (tester) async {
       repository.bankResult = const Left(NotFoundFailure());
 
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(ProfileStrings.bankNotFoundTitle), findsOneWidget);
       expect(find.text(ProfileStrings.bankNotFoundBody), findsOneWidget);
+      expect(find.text(ProfileStrings.labelAccountHolder), findsOneWidget);
+      expect(find.text(ProfileStrings.bankSaveAccountLabel), findsOneWidget);
+    });
+
+    testWidgets('back from the add-bank form returns to the previous screen',
+        (tester) async {
+      repository.bankResult = const Left(NotFoundFailure());
+
+      tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BankDetailsScreen(controller: controller),
+                  ),
+                ),
+                child: const Text('open bank'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open bank'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BankDetailsScreen), findsOneWidget);
+      expect(controller.isAdding, isTrue);
+
+      // Add mode must not trap the driver — back leaves without saving.
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BankDetailsScreen), findsNothing);
+      expect(find.text('open bank'), findsOneWidget);
     });
   });
 }

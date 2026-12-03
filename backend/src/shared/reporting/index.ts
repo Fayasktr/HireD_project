@@ -8,6 +8,7 @@ export {
   calculatePercentage,
   paginate,
   parseDateRange,
+  resolveEffectiveRegions,
   type ReportDateRangeFilter,
   type ReportPaginationMeta,
-} from './reporting.helpers.js';
+} from './reporting.helpers';

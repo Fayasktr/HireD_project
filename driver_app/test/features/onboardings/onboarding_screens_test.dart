@@ -1,16 +1,15 @@
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/error/failures.dart';
-import 'package:driver_app/features/onboardings/domain/entities/document_slot.dart';
 import 'package:driver_app/features/onboardings/domain/entities/document_type.dart';
-import 'package:driver_app/features/onboardings/domain/entities/image_pick_source.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/consent_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_upload_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/cancel_onboarding_button.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -28,8 +27,8 @@ Future<void> _pumpScreen(WidgetTester tester, Widget screen) async {
   await tester.pump();
 }
 
-FilledButton _ctaButton(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byType(FilledButton));
+AppButton _ctaButton(WidgetTester tester) =>
+    tester.widget<AppButton>(find.byType(AppButton));
 
 void main() {
   late DocumentOnboardingController controller;
@@ -61,7 +60,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Tap to upload'), findsNWidgets(type.sides.length));
-        expect(_ctaButton(tester).onPressed, isNull);
+        expect(_ctaButton(tester).enabled, isFalse);
       });
     }
 
@@ -76,10 +75,10 @@ void main() {
       );
 
       await _chooseGallery(tester, find.text('Front side'));
-      expect(_ctaButton(tester).onPressed, isNull);
+      expect(_ctaButton(tester).enabled, isFalse);
 
       await _chooseGallery(tester, find.text('Back side'));
-      expect(_ctaButton(tester).onPressed, isNotNull);
+      expect(_ctaButton(tester).enabled, isTrue);
     });
 
     testWidgets('single-sided document enables Continue after one pick',
@@ -91,7 +90,7 @@ void main() {
 
       await _chooseGallery(tester, find.text('PAN card (front)'));
 
-      expect(_ctaButton(tester).onPressed, isNotNull);
+      expect(_ctaButton(tester).enabled, isTrue);
     });
 
     testWidgets('shows an error snackbar when picking fails', (tester) async {
@@ -108,10 +107,10 @@ void main() {
       await _chooseGallery(tester, find.text('PAN card (front)'));
 
       expect(find.text('Only JPG or PNG images are supported'), findsOneWidget);
-      expect(_ctaButton(tester).onPressed, isNull);
+      expect(_ctaButton(tester).enabled, isFalse);
     });
 
-    testWidgets('Continue walks through every step to the consent screen',
+    testWidgets('Continue uploads each document and ends at bank details',
         (tester) async {
       await _pumpScreen(
         tester,
@@ -126,63 +125,63 @@ void main() {
         for (final label in _slotLabels(type)) {
           await _chooseGallery(tester, find.text(label));
         }
-        await tester.tap(find.byType(FilledButton));
+        await tester.tap(find.byType(AppButton));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         type = type.next;
       }
 
-      expect(find.text('Your consent'), findsOneWidget);
-      expect(find.text('Before we submit'), findsOneWidget);
+      expect(find.text('Bank details'), findsOneWidget);
+      expect(find.text('Skip for now'), findsOneWidget);
     });
   });
 
-  group('ConsentScreen', () {
+  group('DocumentInfoConsentScreen', () {
     testWidgets('renders without layout errors', (tester) async {
-      await _pumpScreen(tester, ConsentScreen(controller: controller));
+      await _pumpScreen(
+        tester,
+        DocumentInfoConsentScreen(controller: controller),
+      );
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Accept and submit'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Documents you will need'), findsWidgets);
       expect(find.byType(CancelOnboardingButton), findsOneWidget);
       expect(
         find.text(
           OnboardingStrings.stepLabel(
-            OnboardingSteps.consent,
+            OnboardingSteps.documentInfo,
             OnboardingSteps.total,
           ),
         ),
         findsOneWidget,
       );
-      expect(_ctaButton(tester).onPressed, isNull);
+      expect(_ctaButton(tester).enabled, isFalse);
     });
 
-    testWidgets('Accept stays disabled until documents and consent are done',
+    testWidgets('Continue stays disabled until consent is accepted',
         (tester) async {
-      for (final type in DocumentType.values) {
-        for (final side in type.sides) {
-          await controller.pickImage(
-            DocumentSlot(type, side),
-            ImagePickSource.gallery,
-          );
-        }
-      }
-      await _pumpScreen(tester, ConsentScreen(controller: controller));
-      expect(find.text('Ready'), findsNWidgets(DocumentType.values.length));
-      expect(_ctaButton(tester).onPressed, isNull);
+      await _pumpScreen(
+        tester,
+        DocumentInfoConsentScreen(controller: controller),
+      );
+      expect(_ctaButton(tester).enabled, isFalse);
 
       await _tickConsent(tester);
 
-      expect(_ctaButton(tester).onPressed, isNotNull);
+      expect(_ctaButton(tester).enabled, isTrue);
     });
 
-    testWidgets('Accept stays disabled when a document is missing',
+    testWidgets('shows what each document needs before upload',
         (tester) async {
-      await _pumpScreen(tester, ConsentScreen(controller: controller));
+      await _pumpScreen(
+        tester,
+        DocumentInfoConsentScreen(controller: controller),
+      );
 
-      await _tickConsent(tester);
-
-      expect(find.text('Missing'), findsNWidgets(DocumentType.values.length));
-      expect(_ctaButton(tester).onPressed, isNull);
+      expect(find.text('Front and back'), findsNWidgets(2));
+      expect(find.text('Front only'), findsOneWidget);
+      expect(find.text('Certificate photo'), findsOneWidget);
     });
   });
 }

@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_theme.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/widgets/home_load_error_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _pump(

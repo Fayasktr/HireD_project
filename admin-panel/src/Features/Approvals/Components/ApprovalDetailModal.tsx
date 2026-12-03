@@ -1,8 +1,10 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import { ShieldCheck, Clock, User, Calendar, FileText, CheckCircle2, XCircle, AlertCircle } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { ApprovalBadge } from './ApprovalBadge'
 import { useApprovalDetail } from '../Hooks/UseApprovalsQueries'
-import { mapApprovalRecordToItem, type ApprovalItem } from '../Types'
+import { formatRoleLabel, mapApprovalRecordToItem, type ApprovalItem } from '../Types'
+import { formatPayloadLabel, formatPayloadEntry } from '../Utils/FormatPayload'
 
 export interface ApprovalDetailModalProps {
   isOpen: boolean
@@ -13,63 +15,6 @@ export interface ApprovalDetailModalProps {
   isMaker?: boolean
 }
 
-const CURRENCY_KEY_RE = /(fare|amount|salary|limit|rate|price|charge|fee|share)/i
-const PERCENT_KEY_RE = /percent/i
-const KM_KEY_RE = /(distance|km)$/i
-
-// convert camelCase or snake_case payload keys to readable labels
-function formatPayloadLabel(key: string): string {
-  return key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase())
-}
-
-// format scalar payload values with currency, percent, or distance units
-function formatScalarValue(key: string, value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (typeof value === 'number') {
-    if (PERCENT_KEY_RE.test(key)) return `${value}%`
-    if (/perKmRate|ratePerKm/i.test(key)) return `₹${value.toLocaleString('en-IN')}/km`
-    if (KM_KEY_RE.test(key)) return `${value.toLocaleString('en-IN')} km`
-    if (CURRENCY_KEY_RE.test(key)) return `₹${value.toLocaleString('en-IN')}`
-    return value.toLocaleString('en-IN')
-  }
-  return String(value)
-}
-
-// format array or nested object entries without raw JSON syntax
-function formatPayloadEntry(key: string, value: unknown): string {
-  if (Array.isArray(value)) {
-    if (value.length === 0) return 'None'
-    return value
-      .map((entry, idx) => {
-        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-          const rec = entry as Record<string, unknown>
-          if ('minDistanceKm' in rec) {
-            const range = `${rec.minDistanceKm}–${rec.maxDistanceKm ?? '∞'} km`
-            const parts = Object.entries(rec)
-              .filter(([k]) => k !== 'minDistanceKm' && k !== 'maxDistanceKm')
-              .map(([k, v]) => `${formatPayloadLabel(k)}: ${formatScalarValue(k, v)}`)
-            return `${range} (${parts.join(', ')})`
-          }
-          return Object.entries(rec)
-            .map(([k, v]) => `${formatPayloadLabel(k)}: ${formatScalarValue(k, v)}`)
-            .join(', ')
-        }
-        return formatScalarValue(`${key}_${idx}`, entry)
-      })
-      .join(' • ')
-  }
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-    if (entries.length === 0) return 'None'
-    return entries.map(([k, v]) => `${formatPayloadLabel(k)}: ${formatScalarValue(k, v)}`).join(' • ')
-  }
-  return formatScalarValue(key, value)
-}
-
 export function ApprovalDetailModal({
   isOpen,
   onClose,
@@ -78,6 +23,7 @@ export function ApprovalDetailModal({
   canReview = false,
   isMaker = false,
 }: ApprovalDetailModalProps) {
+  const { isSuperAdmin } = usePermission()
   const { data: record, isLoading, isError, error } = useApprovalDetail(approvalId || '')
 
   if (!isOpen || !approvalId) return null
@@ -90,7 +36,7 @@ export function ApprovalDetailModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Approval Request Audit Details"
-      description="Two-person dual-control verification audit record."
+      description="Review history and request details."
     >
       <div className="space-y-4">
         {isLoading ? (
@@ -108,16 +54,24 @@ export function ApprovalDetailModal({
           </Alert>
         ) : record && item ? (
           <>
+            {record.confirmedAt && (
+              <p className="text-xs text-text-muted">
+                Admin confirmation recorded on {new Intl.DateTimeFormat('en-IN', {
+                  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+                }).format(new Date(record.confirmedAt))}
+              </p>
+            )}
             {/* Header Status & Reference */}
             <div className="p-3.5 bg-surface-muted/60 border border-border rounded-xl space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[10px] font-mono font-bold text-primary block">
+                  <span className="text-[11px] font-bold text-primary block">
                     {item.entityReference}
                   </span>
                   <h3 className="text-sm font-bold text-text mt-0.5">{item.title}</h3>
                 </div>
                 <ApprovalBadge status={item.status} />
+
               </div>
               <p className="text-xs text-text-muted">{item.description}</p>
             </div>
@@ -143,7 +97,10 @@ export function ApprovalDetailModal({
                   <span>Initiated By (Maker)</span>
                 </div>
                 <p className="font-semibold text-text">{item.makerName}</p>
-                <p className="text-[10px] text-text-muted font-mono">{record.requestedById}</p>
+                <p className="text-[10px] text-text-muted">
+                  {formatRoleLabel(item.makerRole)}
+                  {item.makerEmail && item.makerEmail !== item.makerName ? ` · ${item.makerEmail}` : ''}
+                </p>
               </div>
 
               <div className="p-2.5 bg-surface border border-border rounded-xl space-y-1">
@@ -152,10 +109,13 @@ export function ApprovalDetailModal({
                   <span>Audited By (Checker)</span>
                 </div>
                 <p className="font-semibold text-text">
-                  {record.reviewedById ? item.checkerName || record.reviewedById : 'Pending Audit'}
+                  {record.reviewedById ? item.checkerName || 'Reviewer' : 'Pending Audit'}
                 </p>
                 {record.reviewedById && (
-                  <p className="text-[10px] text-text-muted font-mono">{record.reviewedById}</p>
+                  <p className="text-[10px] text-text-muted">
+                    {formatRoleLabel(item.checkerRole)}
+                    {item.checkerEmail && item.checkerEmail !== item.checkerName ? ` · ${item.checkerEmail}` : ''}
+                  </p>
                 )}
               </div>
 
@@ -165,7 +125,7 @@ export function ApprovalDetailModal({
                   <span>Created Timestamp</span>
                 </div>
                 <p className="font-medium text-text text-[11px]">
-                  {new Date(record.createdAt).toLocaleString('en-IN')}
+                  {new Date(record.createdAt).toLocaleString('en-IN', { hour12: true })}
                 </p>
               </div>
 
@@ -175,7 +135,7 @@ export function ApprovalDetailModal({
                   <span>Decision Timestamp</span>
                 </div>
                 <p className="font-medium text-text text-[11px]">
-                  {record.reviewedAt ? new Date(record.reviewedAt).toLocaleString('en-IN') : 'Awaiting Review'}
+                  {record.reviewedAt ? new Date(record.reviewedAt).toLocaleString('en-IN', { hour12: true }) : 'Awaiting Review'}
                 </p>
               </div>
             </div>
@@ -184,16 +144,30 @@ export function ApprovalDetailModal({
             <div className="p-3 bg-surface border border-border rounded-xl text-xs space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-text-muted">Target Entity:</span>
-                <span className="font-semibold text-text">{record.targetType}</span>
+                <span className="font-semibold text-text">{item.targetTypeLabel}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-text-muted">Target Identifier:</span>
-                <span className="font-mono text-text">{record.targetId}</span>
+                <span className="text-text-muted">Target:</span>
+                <span className="font-semibold text-text">{item.entityReference}</span>
               </div>
+              {item.region && (
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">Region:</span>
+                  <span className="font-semibold text-text">{item.region}</span>
+                </div>
+              )}
+              {record.slaEscalatedAt && (
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">SLA Escalated:</span>
+                  <span className="font-semibold text-amber-800">
+                    {new Date(record.slaEscalatedAt).toLocaleString('en-IN', { hour12: true })}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-text-muted">Request Type:</span>
-                <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold">
-                  {record.requestType}
+                <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider">
+                  {record.requestType.replace(/_/g, ' ')}
                 </span>
               </div>
             </div>
@@ -222,6 +196,13 @@ export function ApprovalDetailModal({
               </div>
             </div>
 
+            {isSuperAdmin && record.status === 'PENDING' && record.reviewStage === 'LEAD_HEAD_SIGN_OFF' && (
+              <Alert variant="info">
+                Final sign-off requires an eligible Lead/Head in {record.regionName || 'the pickup region'}.
+                Assign a reviewer in Staff Management if the region has none.
+              </Alert>
+            )}
+
             {/* Actions */}
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
               <Button type="button" variant="ghost" onClick={onClose}>
@@ -233,7 +214,7 @@ export function ApprovalDetailModal({
                     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                       Awaiting 2nd Reviewer
                     </span>
-                  ) : canReview ? (
+                  ) : (record.allowedActions?.includes('APPROVE') ?? canReview) ? (
                     <Button
                       type="button"
                       variant="primary"

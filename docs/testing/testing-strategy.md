@@ -65,7 +65,7 @@ The backend test suite executes with **100% pass rate and zero regressions**:
 | **Total Automated Tests** | >= 2,300 | **2,757 tests passed** |
 | **Pass Rate** | 100% | **100%** |
 | **Prisma Error Leaks (`prisma:error`)** | 0 | **0** |
-| **TypeScript Compilation** | 0 errors | **0 errors** (`tsc --noEmit` & `tsc -p tsconfig.build.json`) |
+| **TypeScript Compilation** | 0 errors | **0 errors** (`npm run typecheck` and `npm run build`) |
 
 ---
 
@@ -170,6 +170,6 @@ Handling currency requires zero tolerance for floating-point calculation errors.
 
 Every pull request and merge to `develop` executes the test gate via GitHub Actions (`.github/workflows/deploy.yml`):
 
-1. **Compilation Check**: `npm run build` (`tsc -p tsconfig.build.json`) must pass with 0 errors.
+1. **Compilation Check**: `npm run build` must emit Node-compatible ESM with 0 errors.
 2. **Automated Test Run**: `npm test -- --run` must achieve 100% pass rate.
 3. If any test fails, the CI pipeline halts and prevents deployment to the AWS EC2 instance.

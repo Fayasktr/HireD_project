@@ -63,13 +63,7 @@ export function useUpdateDriverProfile() {
         salaryPayoutPercent?: number | string
       }
     }) => driverApi.updateDriverProfile(driverId, payload),
-    onSuccess: (updatedDriver, { driverId }) => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.detail(driverId) })
-      if (updatedDriver?.id) {
-        queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
-      }
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 
@@ -85,10 +79,7 @@ export function useApproveDocument() {
       documentType: string
       side: string
     }) => driverApi.approveDocument(driverId, documentType, side),
-    onSuccess: (updatedDriver) => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 
@@ -96,10 +87,7 @@ export function useRejectDocument() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: RejectDocumentInput) => driverApi.rejectDocument(payload),
-    onSuccess: (updatedDriver) => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 
@@ -118,10 +106,7 @@ export function useSuspendDriver() {
   return useMutation({
     mutationFn: ({ driverId, payload }: { driverId: string; payload: SuspendDriverInput }) =>
       driverApi.suspendDriver(driverId, payload),
-    onSuccess: (updatedDriver) => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 
@@ -129,10 +114,7 @@ export function useReactivateDriver() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (driverId: string) => driverApi.reactivateDriver(driverId),
-    onSuccess: (updatedDriver) => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-      queryClient.setQueryData(DRIVER_QUERY_KEYS.detail(updatedDriver.id), updatedDriver)
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 
@@ -178,9 +160,7 @@ export function useSubmitBatchReview() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: BatchReviewSubmitInput) => driverApi.submitBatchReview(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all })
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.all }),
   })
 }
 

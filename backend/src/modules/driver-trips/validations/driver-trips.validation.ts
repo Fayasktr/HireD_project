@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { BadRequestError } from '@shared/errors/app.error';
 import {
   AddTripExpenseDto,
+  ClosureEvidenceDto,
   CloseTripDto,
-  CreateDriverConcernDto,
-  RaiseTripConcernDto,
+  StagedCloseTripDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
@@ -13,7 +13,7 @@ import {
   SubmitDiscrepancyExplanationDto,
   TripHistoryQuery,
   VerifyCloseSelfieDto,
-} from '../types/driver-trips.types.js';
+} from '../types/driver-trips.types';
 
 const coordinatesSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
@@ -38,13 +38,23 @@ const handoverChecklistSchema = z.object({
 }).strict();
 
 const customChecklistItemSchema = z.object({
-  id: z.string().trim().min(1).max(100),
+  id: z.string().trim().max(100),
   label: z.string().trim().min(1).max(255),
+  type: z.enum(['checkbox', 'photo', 'number', 'text']).optional(),
   completed: z.boolean(),
+  value: z.union([z.string().trim().max(500), z.number().finite()]).nullish(),
+  photoPath: z.string().trim().min(1).max(512).nullish(),
 }).strict();
 
+const updateChecklistItemSchema = customChecklistItemSchema
+  .omit({ type: true })
+  .partial({ id: true, label: true })
+  .refine(({ id, label }) => Boolean(id || label), 'Provide an item id or legacy label');
+
+const legIndexSchema = z.union([z.literal(1), z.literal(2)]).optional();
+
 const startTripSchema = z.object({
-  selfiePath: z.string().trim().min(1).max(512).nullish(),
+  selfiePath: z.string().trim().min(1).max(512),
   startOdometerReading: twoDecimalNonNegativeSchema,
   startOdometerPhotoPath: z.string().trim().min(1).max(512),
   vehiclePhotos: vehicleAnglePhotosSchema.optional(),
@@ -52,18 +62,23 @@ const startTripSchema = z.object({
   handoverChecklist: handoverChecklistSchema.optional(),
   customChecklistItems: z.array(customChecklistItemSchema).max(50).optional(),
   location: coordinatesSchema.nullish(),
+  legIndex: legIndexSchema,
 }).strict();
 
-const closeTripSchema = z.object({
-  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish(),
+const closureEvidenceSchema = z.object({
   endOdometerReading: twoDecimalNonNegativeSchema,
   endOdometerPhotoPath: z.string().trim().min(1).max(512),
+  vehiclePhotos: vehicleAnglePhotosSchema.optional(),
   gpsDistanceKm: twoDecimalNonNegativeSchema.nullish(),
   gpsSignalPoor: z.boolean().optional(),
   driverExplanation: z.string().trim().min(10).max(1000).nullish(),
-  confirmZeroExpenses: z.boolean().optional(),
   location: coordinatesSchema.nullish(),
+  legIndex: legIndexSchema,
 }).strict();
+const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits').nullish();
+const legacyCloseTripSchema = closureEvidenceSchema.extend({ otp: otpSchema, confirmZeroExpenses: z.boolean().optional() });
+const stagedCloseTripSchema = z.object({ otp: otpSchema, legIndex: legIndexSchema }).strict();
+const emptyBodySchema = z.object({}).strict();
 
 const submitDiscrepancyExplanationSchema = z.object({
   driverExplanation: z
@@ -85,6 +100,7 @@ const requestTripEvidenceUploadSchema = z.object({
     'SECONDARY_VEHICLE_BACK',
     'SECONDARY_VEHICLE_LEFT',
     'SECONDARY_VEHICLE_RIGHT',
+    'CUSTOM_STEP',
   ]),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
@@ -109,6 +125,7 @@ const requestCloseSelfieUploadSchema = z.object({
 }).strict();
 const verifyCloseSelfieSchema = z.object({
   selfiePath: z.string().trim().min(1).max(512),
+  deferOtpEmail: z.boolean().optional(),
 }).strict();
 const amountSchema = z.number().finite().positive().max(9_999_999_999.99).refine(
   (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < Number.EPSILON,
@@ -123,36 +140,27 @@ const addTripExpenseSchema = z.object({
 const requestExpenseReceiptUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
 }).strict();
-const raiseTripConcernSchema = z.object({
-  reason: z.enum(['scheduleConflict', 'familyEmergency', 'vehicleIssue', 'unableToReachPickup', 'other']),
-  description: z.string().trim().min(1).max(2000).nullable(),
-}).strict().superRefine((value, context) => {
-  if (value.reason === 'other' && value.description === null) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['description'], message: 'Description is required when reason is other' });
-  }
-});
-const createDriverConcernSchema = z.object({
-  type: z.enum(['PRE_TRIP', 'EMERGENCY']),
-  reason: z.enum([
-    'SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP',
-    'ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER',
-  ]),
-  description: z.string().trim().min(10).max(300),
-  location: coordinatesSchema.optional(),
-}).strict().superRefine((value, context) => {
-  const preTripReasons = new Set(['SCHEDULE_CONFLICT', 'FAMILY_EMERGENCY', 'VEHICLE_ISSUE', 'UNABLE_TO_REACH_PICKUP', 'OTHER']);
-  const emergencyReasons = new Set(['ACCIDENT', 'FLAT_TIRE', 'VEHICLE_BREAKDOWN', 'MEDICAL_EMERGENCY', 'POLICE_ISSUE', 'OTHER']);
-  const allowed = value.type === 'PRE_TRIP' ? preTripReasons : emergencyReasons;
-  if (!allowed.has(value.reason)) context.addIssue({ code: z.ZodIssueCode.custom, path: ['reason'], message: 'Reason does not belong to the selected concern type' });
-  if (value.type === 'PRE_TRIP' && value.location) context.addIssue({ code: z.ZodIssueCode.custom, path: ['location'], message: 'Location is only supported for emergency concerns' });
-});
-
 export function parseStartTripRequest(tripId: string, body: unknown): { tripId: string; dto: StartTripDto } {
   return parseTripRequest(tripId, body, startTripSchema);
 }
 
-export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto } {
-  return parseTripRequest(tripId, body, closeTripSchema);
+export function parseCloseTripRequest(tripId: string, body: unknown): { tripId: string; dto: CloseTripDto | StagedCloseTripDto } {
+  if (body === undefined || (body && typeof body === 'object' && Object.keys(body).every(key => key === 'otp' || key === 'legIndex'))) {
+    return parseTripRequest(tripId, body ?? {}, stagedCloseTripSchema);
+  }
+  return parseTripRequest(tripId, body, legacyCloseTripSchema);
+}
+
+export function parseClosureEvidenceRequest(tripId: string, body: unknown): { tripId: string; dto: ClosureEvidenceDto } {
+  return parseTripRequest(tripId, body, closureEvidenceSchema);
+}
+
+export function parseUpdateChecklistItemRequest(tripId: string, body: unknown) {
+  return parseTripRequest(tripId, body, updateChecklistItemSchema);
+}
+
+export function parseEmptyTripRequest(tripId: string, body: unknown): string {
+  return parseTripRequest(tripId, body === undefined ? {} : body, emptyBodySchema).tripId;
 }
 
 export function parseSubmitDiscrepancyExplanationRequest(
@@ -206,12 +214,12 @@ export function parseAddTripExpenseRequest(tripId: string, body: unknown): { tri
   return parseTripRequest(tripId, body, addTripExpenseSchema);
 }
 
-export function parseRaiseTripConcernRequest(tripId: string, body: unknown): { tripId: string; dto: RaiseTripConcernDto } {
-  return parseTripRequest(tripId, body, raiseTripConcernSchema);
-}
-
-export function parseCreateDriverConcernRequest(tripId: string, body: unknown): { tripId: string; dto: CreateDriverConcernDto } {
-  return parseTripRequest(tripId, body, createDriverConcernSchema);
+export function parseTripId(tripId: unknown): string {
+  const result = tripIdSchema.safeParse(tripId);
+  if (!result.success) {
+    throw new BadRequestError('Invalid trip ID', result.error.errors.map((issue) => ({ field: issue.path.join('.'), message: issue.message })));
+  }
+  return result.data;
 }
 
 export function parseConcernId(concernId: unknown): string {

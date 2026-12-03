@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma, AdminRole as PrismaAdminRole, UserStatus as PrismaUserStatus } from '@prisma/client';
-import { PrismaAdminManagementRepository } from '../../src/modules/super-admin-management/repositories/super-admin-management.repository.js';
-import { DuplicateError } from '../../src/shared/errors/app.error.js';
-import { UserStatus } from '../../src/modules/auth/types/auth.types.js';
+import { PrismaAdminManagementRepository } from '../../src/modules/super-admin-management/repositories/super-admin-management.repository';
+import { DuplicateError } from '../../src/shared/errors/app.error';
+import { UserStatus } from '../../src/modules/auth/types/auth.types';
 
 const now = new Date('2026-10-26T00:00:00.000Z');
 const regionA = { id: 'b1111111-1111-1111-1111-111111111111', name: 'Kochi', code: 'COK' };
@@ -19,6 +19,7 @@ function makeRawAdmin(overrides: Partial<Record<string, unknown>> = {}) {
       email: 'ops@example.com',
       phone: '+919999999999',
       status: PrismaUserStatus.ACTIVE,
+      refreshTokens: [],
       createdAt: now,
       updatedAt: now,
     },
@@ -55,6 +56,7 @@ describe('PrismaAdminManagementRepository', () => {
       regionIds: [regionA.id],
       regions: [regionA],
       status: UserStatus.ACTIVE,
+      hasSignedIn: false,
       createdAt: now,
       updatedAt: now,
     });

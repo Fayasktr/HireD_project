@@ -8,10 +8,10 @@
 
 import {
   IAdminTelemetryRepository,
-  LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
-} from '../../src/modules/admin-telemetry/types/admin-telemetry.types.js';
+  LiveTripsSummaryDto,
+} from '../../src/modules/admin-telemetry/types/admin-telemetry.types';
 
 export class InMemoryAdminTelemetryRepository implements IAdminTelemetryRepository {
   public store = new Map<string, LiveTripRecord>();
@@ -45,35 +45,42 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
-    delayInputs: LiveTripDelayInput[];
+    summary: LiveTripsSummaryDto;
   }> {
     let allRecords = Array.from(this.store.values());
 
     // Calculate global active summaries
     const totalOngoing = allRecords.filter((r) => r.status === 'ONGOING').length;
     const totalAssigned = allRecords.filter((r) => r.status === 'ASSIGNED').length;
-    const totalWithConcerns = allRecords.filter(
-      (r) => (r.status === 'ONGOING' || r.status === 'ASSIGNED') && r.concernPending === true
+    const now = Date.now();
+    const totalDelayed = allRecords.filter((r) =>
+      (r.status === 'ASSIGNED' && r.scheduledAt.getTime() < now)
+      || (r.status === 'ONGOING' && r.startedAt
+        && Math.floor((now - r.startedAt.getTime()) / 60_000) > r.etaMinutes),
     ).length;
 
-    const delayInputs: LiveTripDelayInput[] = allRecords
-      .filter((r) => r.status === 'ONGOING' || r.status === 'ASSIGNED')
-      .map((r) => ({
-        status: r.status,
-        startedAt: r.startedAt,
-        scheduledAt: r.scheduledAt,
-        etaMinutes: r.etaMinutes,
-      }));
-
     // Status filtering
-    if (query.status === 'ASSIGNED') {
-      allRecords = allRecords.filter((r) => r.status === 'ASSIGNED');
+    if (query.status === 'CLOSED') {
+      allRecords = allRecords.filter((r) => r.status === 'CLOSED');
+    } else if (query.status === 'CANCELLED') {
+      allRecords = allRecords.filter((r) => r.status === 'CANCELLED');
+    } else if (query.status === 'UNASSIGNED') {
+      allRecords = [];
+    } else if (query.status === 'ASSIGNED') {
+      allRecords = allRecords.filter((r) =>
+        query.includeCompleted ? r.status === 'ASSIGNED' || r.status === 'CLOSED' : r.status === 'ASSIGNED'
+      );
     } else if (query.status === 'ALL_ACTIVE') {
-      allRecords = allRecords.filter((r) => r.status === 'ONGOING' || r.status === 'ASSIGNED');
+      allRecords = allRecords.filter((r) =>
+        query.includeCompleted
+          ? r.status === 'ONGOING' || r.status === 'ASSIGNED' || r.status === 'CLOSED'
+          : r.status === 'ONGOING' || r.status === 'ASSIGNED'
+      );
     } else {
       // Default to ONGOING
-      allRecords = allRecords.filter((r) => r.status === 'ONGOING');
+      allRecords = allRecords.filter((r) =>
+        query.includeCompleted ? r.status === 'ONGOING' || r.status === 'CLOSED' : r.status === 'ONGOING'
+      );
     }
 
     // Company filter
@@ -84,11 +91,6 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
     // Driver filter
     if (query.driverId) {
       allRecords = allRecords.filter((r) => r.driverId === query.driverId);
-    }
-
-    // Concern pending filter
-    if (typeof query.hasConcern === 'boolean') {
-      allRecords = allRecords.filter((r) => r.concernPending === query.hasConcern);
     }
 
     // Search filter
@@ -138,9 +140,8 @@ export class InMemoryAdminTelemetryRepository implements IAdminTelemetryReposito
       summary: {
         totalOngoing,
         totalAssigned,
-        totalWithConcerns,
+        totalDelayed,
       },
-      delayInputs,
     };
   }
 

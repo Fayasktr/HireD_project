@@ -12,7 +12,7 @@ import 'package:driver_app/features/availability/presentation/widgets/availabili
 import 'package:driver_app/features/availability/presentation/widgets/availability_status_views.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_tomorrow_banner.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Availability tab. Read-only calendar + tomorrow check-in CTA.
 class AvailabilityScreen extends StatefulWidget {
@@ -54,8 +54,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   }
 
   void _onChanged() {
-    if (!mounted) return;
-    setState(() {});
+    // Body rebuilds via ListenableBuilder — only snackbar side-effects here.
   }
 
   void _onActionStoreChanged() {
@@ -116,18 +115,24 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         bottom: false,
-        child: switch (_controller.status) {
-          AvailabilityLoadStatus.loading => const AvailabilityLoadingView(),
-          AvailabilityLoadStatus.ready => _AvailabilityContent(
-              controller: _controller,
-              onRefresh: _onRefresh,
-              onYes: _onYes,
-              onNo: _onNo,
-            ),
-        },
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            return switch (_controller.status) {
+              AvailabilityLoadStatus.loading =>
+                const AvailabilityLoadingView(),
+              AvailabilityLoadStatus.ready => _AvailabilityContent(
+                  controller: _controller,
+                  onRefresh: _onRefresh,
+                  onYes: _onYes,
+                  onNo: _onNo,
+                ),
+            };
+          },
+        ),
       ),
     );
   }
@@ -151,10 +156,10 @@ class _AvailabilityContent extends StatelessWidget {
     return AppRefreshView(
       onRefresh: onRefresh,
       padding: const EdgeInsets.fromLTRB(
-        AppDimensions.space12,
+        AppDimensions.screenPaddingH,
         AppDimensions.space16,
-        AppDimensions.space12,
-        AppDimensions.space16,
+        AppDimensions.screenPaddingH,
+        AppDimensions.screenPaddingBottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_circle_button.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trip contact with a prominent one-tap call button.
 class TripContactCard extends StatelessWidget {
@@ -14,12 +14,16 @@ class TripContactCard extends StatelessWidget {
     required this.companyLabel,
     required this.initials,
     required this.onCall,
+    this.phone = '',
+    this.email = '',
   });
 
   final String name;
   final String companyLabel;
   final String initials;
   final VoidCallback onCall;
+  final String phone;
+  final String email;
 
   @override
   Widget build(BuildContext context) {
@@ -36,16 +40,12 @@ class TripContactCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.brandLight, AppColors.primaryFixed],
-              ),
+              color: AppColors.surfaceAlt,
             ),
             child: Text(
               initials,
               style: AppTextStyles.titleSmall(
-                color: AppColors.primaryDark,
+                color: AppColors.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -73,6 +73,28 @@ class TripContactCard extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (phone.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    phone.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySmall(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                if (email.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    email.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySmall(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

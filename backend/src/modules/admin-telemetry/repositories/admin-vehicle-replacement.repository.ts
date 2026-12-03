@@ -6,14 +6,16 @@
  * ==============================================================================
  */
 
-import { PrismaClient } from '@prisma/client';
+import { ConflictError } from '@shared/errors/app.error';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
+import { Prisma, PrismaClient } from '@prisma/client';
 import {
   IAdminVehicleReplacementRepository,
   TripForReplacementRecord,
   VehicleForReplacementRecord,
   ReplaceVehicleTxInput,
   ReplaceVehicleTxResult,
-} from '../types/admin-vehicle-replacement.types.js';
+} from '../types/admin-vehicle-replacement.types';
 
 export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleReplacementRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -105,6 +107,18 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
   /**
    * Retrieves candidate replacement vehicle by ID
    */
+  async listReplacementVehicles(companyId: string, currentVehicleId: string | null) {
+    return this.prisma.companyVehicle.findMany({
+      where: {
+        companyId,
+        ...availableVehicleFilter,
+        ...(currentVehicleId && { id: { not: currentVehicleId } }),
+      },
+      select: { id: true, registrationNumber: true, makeAndModel: true },
+      orderBy: { registrationNumber: 'asc' },
+    });
+  }
+
   public async findVehicleById(vehicleId: string): Promise<VehicleForReplacementRecord | null> {
     const record = await this.prisma.companyVehicle.findUnique({
       where: { id: vehicleId },
@@ -149,6 +163,18 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
    */
   public async executeVehicleReplacement(input: ReplaceVehicleTxInput): Promise<ReplaceVehicleTxResult> {
     return this.prisma.$transaction(async (tx) => {
+      const current = await tx.orderVehicleRequirement.findUnique({
+        where: { orderId: input.orderId },
+        select: { vehicleId: true },
+      });
+      const available = await tx.companyVehicle.findFirst({
+        where: { id: input.newVehicleId, companyId: input.expectedCompanyId, ...availableVehicleFilter },
+        select: { id: true },
+      });
+      if ((current?.vehicleId ?? null) !== input.expectedVehicleId || !available) {
+        throw new ConflictError('The vehicle assignment changed. Refresh and choose an available vehicle.');
+      }
+
       const updatedRequirement = await tx.orderVehicleRequirement.upsert({
         where: { orderId: input.orderId },
         create: {
@@ -174,7 +200,7 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
       });
 
       const updatedTrip = await tx.trip.update({
-        where: { id: input.tripId },
+        where: { id: input.tripId, status: 'ONGOING', orderId: input.orderId },
         data: {
           notes: input.auditNote,
         },
@@ -206,6 +232,22 @@ export class PrismaAdminVehicleReplacementRepository implements IAdminVehicleRep
           vehicleId: updatedRequirement.vehicleId,
         },
       };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2025', 'P2034'].includes(error.code)) {
+        throw new ConflictError('The trip or vehicle assignment changed. Refresh and try again.');
+      }
+      throw error;
     });
   }
 }
+
+const availableVehicleFilter = {
+  isAvailable: true,
+  deletedAt: null,
+  orderVehicleRequirements: {
+    none: { order: { trip: { status: { in: ACTIVE_TRIP_STATUSES } } } },
+  },
+  secondaryOrderVehicleRequirements: {
+    none: { order: { trip: { status: { in: ACTIVE_TRIP_STATUSES } } } },
+  },
+} satisfies Prisma.CompanyVehicleWhereInput;

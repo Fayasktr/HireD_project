@@ -1,13 +1,13 @@
 import { Router, RequestHandler } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import {
   authenticateAdmin,
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/admin-statements.middleware.js';
-import { IAdminStatementsController } from '../types/admin-statements.types.js';
+} from '../middlewares/admin-statements.middleware';
+import { IAdminStatementsController } from '../types/admin-statements.types';
 import {
   exportSingleStatementQuerySchema,
   exportStatementsQuerySchema,
@@ -16,21 +16,24 @@ import {
   listStatementsQuerySchema,
   publishStatementSchema,
   settleBankPaymentSchema,
+  adjustStatementSchema,
   signOffStatementSchema,
   statementIdParamSchema,
   verifyStatementSchema,
-} from '../validations/admin-statements.validation.js';
+} from '../validations/admin-statements.validation';
 
 export function createAdminStatementsRouter(
   controller: IAdminStatementsController,
-  authMiddleware: RequestHandler = authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
+  middleware?: RequestHandler
 ): Router {
   const router = Router();
+  const authMiddleware = middleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE });
+  const writeAuth = middleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
 
   // generate monthly statement draft
   router.post(
     '/generate',
-    authMiddleware,
+    writeAuth,
     honeypotTrap,
     validateBody(generateStatementDraftSchema),
     (req, res, next) => controller.generateDraft(req, res, next)
@@ -90,7 +93,7 @@ export function createAdminStatementsRouter(
   // first admin sign-off
   router.post(
     '/:id/sign-off',
-    authMiddleware,
+    writeAuth,
     honeypotTrap,
     validateParams(statementIdParamSchema),
     validateBody(signOffStatementSchema),
@@ -100,7 +103,7 @@ export function createAdminStatementsRouter(
   // two-person verification
   router.post(
     '/:id/verify',
-    authMiddleware,
+    writeAuth,
     honeypotTrap,
     validateParams(statementIdParamSchema),
     validateBody(verifyStatementSchema),
@@ -110,17 +113,26 @@ export function createAdminStatementsRouter(
   // publish verified statement
   router.post(
     '/:id/publish',
-    authMiddleware,
+    writeAuth,
     honeypotTrap,
     validateParams(statementIdParamSchema),
     validateBody(publishStatementSchema),
     (req, res, next) => controller.publishStatement(req, res, next)
   );
 
+  router.post(
+    '/:id/adjustments',
+    writeAuth,
+    honeypotTrap,
+    validateParams(statementIdParamSchema),
+    validateBody(adjustStatementSchema),
+    (req, res, next) => controller.adjustStatement(req, res, next)
+  );
+
   // settle bank payment
   router.post(
     '/:id/settle-bank-payment',
-    authMiddleware,
+    writeAuth,
     honeypotTrap,
     validateParams(statementIdParamSchema),
     validateBody(settleBankPaymentSchema),

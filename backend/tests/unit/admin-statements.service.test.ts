@@ -7,20 +7,20 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { AdminStatementsService } from '../../src/modules/admin-statements/services/admin-statements.service';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   DuplicateError,
   BadRequestError,
   ForbiddenError,
   ConflictError,
   NotFoundError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
 
 describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -307,7 +307,7 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     // Simulate Brevo throwing timeout/network error
     vi.mocked(mockEmailService.sendEmail).mockRejectedValueOnce(new Error('Brevo REST API Connection Timeout'));
 
-    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types.js').PublishStatementResultDto;
+    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types').PublishStatementResultDto;
 
     // State MUST be PUBLISHED despite email failure
     expect(result.status).toBe('PUBLISHED');
@@ -325,7 +325,7 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     });
     await service.signOffStatement(draft.id, creatorAdminId, {});
 
-    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types.js').PublishStatementResultDto;
+    const result = await service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' }) as import('../../src/modules/admin-statements/types/admin-statements.types').PublishStatementResultDto;
 
     expect(result.status).toBe('PUBLISHED');
     expect(result.emailDispatched).toBe(true);
@@ -376,16 +376,14 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     await expect(service.verifyStatement(invalidId, verifierAdminId, { action: 'APPROVE' })).rejects.toThrowError(NotFoundError);
     await expect(service.publishStatement(invalidId, verifierAdminId, {})).rejects.toThrowError(NotFoundError);
   });
-  it('records any first approver and allows the creator to provide the distinct second approval', async () => {
+  it('blocks the creator from verifying even when another admin signed off', async () => {
     repository.seedTrips([createSampleTrip()]);
     const draft = await service.generateStatementDraft(creatorAdminId, { companyId: testCompanyId, month: testMonth });
     const pending = await service.signOffStatement(draft.id, verifierAdminId, {});
     expect(pending.firstApproverAdminId).toBe(verifierAdminId);
     await expect(service.verifyStatement(draft.id, verifierAdminId, { action: 'APPROVE' })).rejects.toThrow(ForbiddenError);
-    const published = await service.verifyStatement(draft.id, creatorAdminId, { action: 'APPROVE' });
-    expect(published.status).toBe('PUBLISHED');
-    expect(published.publishedAt).toBeTruthy();
-    expect(published.verifierAdminId).toBe(creatorAdminId);
+    await expect(service.verifyStatement(draft.id, creatorAdminId, { action: 'APPROVE' })).rejects.toThrow(ForbiddenError);
+    expect((await service.getStatementById(draft.id)).status).toBe('PENDING_VERIFICATION');
   });
 
   it('requires a rejection reason and resets both approvals before another review', async () => {
@@ -422,4 +420,29 @@ describe('AdminStatementsService Unit Tests (EPIC-16: ADM-035 to ADM-039)', () =
     expect(draft.drivers[0].expenseAmount).toBe(8.25);
   });
 
+  it('enforces region-wise billing access in getStatementById when regionIds are provided', async () => {
+    repository.seedTrips([createSampleTrip()]);
+    const draft = await service.generateStatementDraft(creatorAdminId, {
+      companyId: testCompanyId,
+      month: testMonth,
+    });
+
+    (repository as any).companyHasRegionAccess = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    await expect(service.getStatementById(draft.id, ['region-other'])).rejects.toThrow(ForbiddenError);
+    const allowed = await service.getStatementById(draft.id, ['region-allowed']);
+    expect(allowed.id).toBe(draft.id);
+  });
+
+  it('auto-submits an Accounts draft for verification', async () => {
+    repository.seedTrips([createSampleTrip()]);
+    const created = await service.generateStatementDraft(
+      creatorAdminId,
+      { companyId: testCompanyId, month: testMonth },
+      'ACCOUNTS'
+    );
+
+    expect(created.status).toBe('PENDING_VERIFICATION');
+    expect(created.firstApproverAdminId).toBe(creatorAdminId);
+  });
 });

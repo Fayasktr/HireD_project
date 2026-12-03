@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Domain:** Commercial Driver Mobile App  
 > **OpenAPI Reference Tag:** `Driver Mobile - Profile & Bank`  
-> **Endpoints Documented:** 20
+> **Endpoints Documented:** 22
 
 ## Overview
 
@@ -15,6 +15,8 @@ Provides authenticated drivers with profile inspection, IFSC and account number 
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/driver/uploads/failures` | Report Driver S3 Upload Failure | `N/A` |
 | `GET` | `/api/v1/driver/me/personal-info` | Get Personal Profile & Driver Code | `N/A` |
+| `GET` | `/api/v1/driver/me/address` | Get Active Driver Residential Address | `N/A` |
+| `PUT` | `/api/v1/driver/me/address` | Update Active Driver Residential Address | `N/A` |
 | `GET` | `/api/v1/driver/me/vehicle` | Get Registered Vehicle & Territory | `N/A` |
 | `GET` | `/api/v1/driver/me/vehicle-capabilities` | Get Approved Vehicle Qualifications | `N/A` |
 | `PATCH` | `/api/v1/driver/me/vehicle-capabilities` | Update Vehicle Qualifications | `N/A` |
@@ -109,6 +111,96 @@ Content-Type: `application/json`
   "data": {}
 }
 ```
+
+---
+
+### GET `/api/v1/driver/me/address`
+
+**Operation ID:** `N/A`  
+**Summary:** Get Active Driver Residential Address  
+
+> **Description:** Retrieves saved permanent and current residential address for an active driver.
+
+**Authentication:** DriverBearerAuth
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Found | `DriverAddressResponse` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions | `ErrorEnvelope` |
+| `404` | Residential address not found for this driver | `ErrorEnvelope` |
+| `409` | Driver account is not active | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
+
+**Example Success Response (`200`):**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Residential address retrieved",
+  "data": {
+    "sameAsPermanent": false,
+    "permanent": {
+      "houseName": "Rose Villa, Flat 2B",
+      "addressLine": "MG Road, Kakkanad",
+      "district": "Ernakulam",
+      "state": "Kerala",
+      "pinCode": "682030"
+    },
+    "current": {
+      "houseName": "Green Nest",
+      "addressLine": "Infopark Phase 1",
+      "district": "Ernakulam",
+      "state": "Kerala",
+      "pinCode": "682042"
+    },
+    "updatedAt": "2026-11-27T14:30:00.000Z"
+  }
+}
+```
+
+---
+
+### PUT `/api/v1/driver/me/address`
+
+**Operation ID:** `N/A`  
+**Summary:** Update Active Driver Residential Address  
+
+> **Description:** Full replace of permanent and current residential address for an active driver. When `sameAsPermanent` is `true`, `current` is optional and the server persists `current = permanent`. Suspended or non-active drivers are rejected with `409`.
+
+**Authentication:** DriverBearerAuth
+
+#### Request Body
+
+Content-Type: `application/json`
+
+```json
+{
+  "sameAsPermanent": true,
+  "permanent": {
+    "houseName": "New House",
+    "addressLine": "Updated Street",
+    "district": "Thrissur",
+    "state": "Kerala",
+    "pinCode": "680001"
+  }
+}
+```
+
+#### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Updated | `DriverAddressResponse` |
+| `400` | Validation error (e.g. invalid 6-digit PIN or missing current address) | `ErrorEnvelope` |
+| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
+| `403` | Insufficient role permissions | `ErrorEnvelope` |
+| `404` | Driver profile not found | `ErrorEnvelope` |
+| `409` | Suspended drivers cannot update residential address / Driver account is not active | `ErrorEnvelope` |
+| `500` | Internal server error | `ErrorEnvelope` |
 
 ---
 

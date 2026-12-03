@@ -6,10 +6,12 @@ import type { ApiError } from '@/Lib/Http/Errors'
 import { ALL_ROLES, ROLE_PROFILES_METADATA, type AdminRole } from '@/Features/Auth/Utils/Permissions'
 import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 
-const ROLE_OPTIONS: SelectOption<AdminRole>[] = ALL_ROLES.map((r) => ({
-  value: r,
-  label: ROLE_PROFILES_METADATA[r]?.label || r,
-}))
+const ROLE_OPTIONS: SelectOption<AdminRole>[] = ALL_ROLES
+  .filter((r) => r !== 'SUPER_ADMIN')
+  .map((r) => ({
+    value: r,
+    label: ROLE_PROFILES_METADATA[r]?.label || r,
+  }))
 
 export interface CreateAdminModalProps {
   isOpen: boolean
@@ -82,9 +84,17 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       hasError = true
     }
 
-    if (trimmedPhone && !/^[+0-9\s\-()]{7,20}$/.test(trimmedPhone)) {
+    if (!trimmedPhone) {
+      setPhoneError('Phone number is required')
+      hasError = true
+    } else if (!/^[+0-9\s\-()]{7,20}$/.test(trimmedPhone)) {
       setPhoneError('Please enter a valid phone number')
       hasError = true
+    }
+
+    if (role === 'LEAD_HEAD' && !selectedRegionIds.length) {
+      setGeneralError('Assign at least one region to Lead/Head.')
+      return
     }
 
     if (hasError) {
@@ -92,9 +102,7 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
       return
     }
 
-    const finalPhone = trimmedPhone
-      ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`)
-      : undefined
+    const finalPhone = trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`
 
     createAdminMutation.mutate(
       {
@@ -191,11 +199,12 @@ export function CreateAdminModal({ isOpen, onClose }: CreateAdminModalProps) {
           />
 
           <PhoneInput
-            label="Phone Number (Optional)"
+            label="Phone Number"
+            required
             placeholder="e.g. 98765 43210"
             countryCode={countryCode}
-            countryCodeWidth="w-24"
             onCountryCodeChange={setCountryCode}
+            disableCountryValidation
             value={phone}
             onChange={(e) => {
               setPhone(e.target.value)

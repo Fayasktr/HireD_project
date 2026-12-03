@@ -1,24 +1,31 @@
-import { randomInt } from 'node:crypto';
+import { Prisma, TripCategory } from '@prisma/client';
 import {
-  checkCreditAvailability,
-  estimateClientCharge,
-  notifyCreditHoldAdmins,
-} from '@shared/credit/revolving-credit.helper.js';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import {
+  BadRequestError,
   ERROR_MESSAGES,
   NotFoundError,
   VehicleNotFoundError,
   VehicleUnavailableTodayError,
-} from '@shared/errors/app.error.js';
-import { formatLocalDate } from '@shared/utils/schedule-date.util.js';
-import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository.js';
+} from '@shared/errors/app.error';
+import {
+  HaversineRouteDistanceProvider,
+  IRouteDistanceProvider,
+} from '@shared/routing/route-distance.provider';
+import { logger } from '@shared/utils/logger.util';
+import { generateSixDigitOtp, resolveExistingB2bOtp } from '@shared/utils/otp.util';
+import { formatLocalDate } from '@shared/utils/schedule-date.util';
+import { ICompanyVehicleLookupRepository } from '@modules/company-vehicles/repositories/company-vehicles.repository';
+import type {
+  CompanyVehicleRecord,
+  InlineCompanyVehicleDto,
+} from '@modules/company-vehicles/types/company-vehicles.types';
 import {
   ICompanyTripRequestsRepository,
-  PrismaCompanyTripRequestsRepository,
-} from '../repositories/company-trip-requests.repository.js';
+} from '../repositories/company-trip-requests.repository';
 import {
+  B2BTripCategory,
   CancelOrderRepoInput,
+  CompanyCreditEvaluation,
+  CompanyCreditGuardPort,
   CompanyTripRequestEntity,
   CompanyTripRequestStatusCounts,
   CreateCompanyTripRequestDto,
@@ -29,22 +36,34 @@ import {
   OrderTrackingDetails,
   SaveCompanyTripRequestDraftDto,
   UpdateCompanyTripRequestDto,
-} from '../types/company-trip-requests.types.js';
-import { CancelCompanyOrderDto } from '../validations/company-trip-requests.validation.js';
+} from '../types/company-trip-requests.types';
+import { CancelCompanyOrderDto } from '../validations/company-trip-requests.validation';
 import {
   buildCreateDraftInput,
   buildCreateTripRequestInput,
+  buildDraftVehicleUpdatePatch,
   buildSubmitDraftUpdateInput,
   buildTripRequestUpdateInput,
+  normalizeCategoryFields,
+  resolveAuthoritativeTransit,
+  resolveUpdatedAuthoritativeTransit,
   resolveUpdatedSchedule,
   validateDraftSubmissionPayload,
-} from './company-trip-requests.helper.js';
-import { IOrderCodeGenerator } from './order-code.service.js';
+} from './company-trip-requests.helper';
+import { IOrderCodeGenerator } from './order-code.service';
 import {
   TripRequestMutationPolicy,
   tripRequestMutationPolicy,
-} from './trip-request-mutation.policy.js';
-import { ITripRequestSchedule } from './trip-request-schedule.service.js';
+} from './trip-request-mutation.policy';
+import { ITripRequestSchedule } from './trip-request-schedule.service';
+
+export interface WorkTypeTemplatePort {
+  findActiveByName(name: string): Promise<{
+    checklistItems: Array<{ id: string; label: string; required: boolean }>;
+    otpRequired: boolean;
+    yardRuleRequired: boolean;
+  } | null>;
+}
 
 export class CompanyTripRequestsService {
   constructor(
@@ -52,63 +71,319 @@ export class CompanyTripRequestsService {
     private readonly vehicleLookupRepository: ICompanyVehicleLookupRepository,
     private readonly scheduleService: ITripRequestSchedule,
     private readonly orderCodeService: IOrderCodeGenerator,
-    private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy
+    private readonly mutationPolicy: TripRequestMutationPolicy = tripRequestMutationPolicy,
+    private readonly creditGuard?: CompanyCreditGuardPort,
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider(),
+    private readonly workTypeTemplates?: WorkTypeTemplatePort
   ) {}
 
-  private async getCompanyVehicle(companyId: string, vehicleId: string, scheduledAt?: Date) {
-    const vehicle = this.vehicleLookupRepository.findById
-      ? await this.vehicleLookupRepository.findById(companyId, vehicleId)
-      : await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId);
+  private async applyWorkTypeTemplate<T extends { category?: string | null; workType?: string | null; otpRequired?: boolean | null; yardRuleRequired?: boolean | null; customChecklistConfig?: unknown }>(
+    dto: T
+  ): Promise<T> {
+    if (dto.category !== TripCategory.OTHER_WORKS || !dto.workType?.trim() || !this.workTypeTemplates) {
+      return dto;
+    }
+    const template = await this.workTypeTemplates.findActiveByName(dto.workType);
+    if (!template) return dto;
+    return {
+      ...dto,
+      otpRequired: dto.otpRequired ?? template.otpRequired,
+      yardRuleRequired: dto.yardRuleRequired ?? template.yardRuleRequired,
+      customChecklistConfig:
+        dto.customChecklistConfig !== undefined ? dto.customChecklistConfig : template.checklistItems,
+    };
+  }
 
-    if (!vehicle) throw new VehicleNotFoundError(ERROR_MESSAGES.VEHICLE_NOT_FOUND);
-
+  private assertVehicleAvailableToday(
+    vehicle: CompanyVehicleRecord,
+    scheduledAt?: Date | null
+  ): void {
     const isUnavailable = scheduledAt
       ? formatLocalDate(scheduledAt) === formatLocalDate(new Date()) && !vehicle.isAvailable
       : !vehicle.isAvailable;
     if (isUnavailable) {
       throw new VehicleUnavailableTodayError(ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY);
     }
+  }
+
+  private async getCompanyVehicle(
+    companyId: string,
+    vehicleId: string,
+    scheduledAt?: Date,
+    tx?: Prisma.TransactionClient
+  ) {
+    const vehicle = this.vehicleLookupRepository.findById
+      ? await this.vehicleLookupRepository.findById(companyId, vehicleId, tx)
+      : await this.vehicleLookupRepository.findAvailableById(companyId, vehicleId, tx);
+
+    if (!vehicle) throw new VehicleNotFoundError(ERROR_MESSAGES.VEHICLE_NOT_FOUND);
+
+    this.assertVehicleAvailableToday(vehicle, scheduledAt);
+    return vehicle;
+  }
+
+  // resolve saved or inline vehicle with deduplication and schedule check
+  private async resolveSubmittedVehicle(
+    companyId: string,
+    selection: { vehicleId?: string | null; newVehicle?: InlineCompanyVehicleDto | null },
+    scheduledAt?: Date | null,
+    excludeOrderId?: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyVehicleRecord | null> {
+    let vehicle: CompanyVehicleRecord | null = null;
+
+    if (selection.vehicleId) {
+      vehicle = await this.getCompanyVehicle(
+        companyId,
+        selection.vehicleId,
+        scheduledAt ?? undefined,
+        tx
+      );
+    } else if (selection.newVehicle) {
+      const result = await this.vehicleLookupRepository.findOrCreateByRegistration(
+        companyId,
+        selection.newVehicle,
+        tx
+      );
+      vehicle = result.vehicle;
+      this.assertVehicleAvailableToday(vehicle, scheduledAt);
+    }
+
+    if (vehicle && scheduledAt) {
+      await this.scheduleService.ensureVehicleIsAvailable(
+        companyId,
+        vehicle.id,
+        scheduledAt,
+        excludeOrderId,
+        tx
+      );
+    }
 
     return vehicle;
+  }
+
+  private async evaluateCreditHold(
+    companyId: string,
+    distanceKm: number | null | undefined,
+    target: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    },
+    wasCreditHeld = false,
+    clientEstimatedAmount?: number | null
+  ): Promise<CompanyCreditEvaluation | null> {
+    if (!this.creditGuard) return null;
+    const credit = await this.creditGuard.checkOrderCreditHold(companyId, distanceKm);
+    if (credit.estimatedCharge > 0) {
+      if (
+        clientEstimatedAmount !== undefined &&
+        clientEstimatedAmount !== null &&
+        Math.abs(credit.estimatedCharge - clientEstimatedAmount) > 0.01
+      ) {
+        logger.warn(
+          {
+            companyId,
+            distanceKm,
+            clientEstimatedAmount,
+            serverEstimatedAmount: credit.estimatedCharge,
+          },
+          'Client estimatedAmount differs from server rate-card estimate'
+        );
+      }
+      target.estimatedAmount = credit.estimatedCharge;
+    } else if (clientEstimatedAmount !== undefined) {
+      target.estimatedAmount =
+        clientEstimatedAmount !== null
+          ? Math.round(clientEstimatedAmount)
+          : null;
+    }
+    if (credit.exceedsCredit) {
+      target.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+      target.isCreditHeld = true;
+      target.creditHeldReason = 'Order exceeds available revolving credit limit';
+      return credit;
+    }
+    if (wasCreditHeld) {
+      target.status = OrderStatus.RECEIVED;
+      target.isCreditHeld = false;
+      target.creditHeldReason = null;
+    }
+    return null;
+  }
+
+  private async dispatchCreditHoldNotification(
+    companyId: string,
+    orderCode: string,
+    creditHoldMeta: CompanyCreditEvaluation | null
+  ): Promise<void> {
+    if (!creditHoldMeta || !this.creditGuard) return;
+    try {
+      await this.creditGuard.notifyCreditHold(
+        companyId,
+        orderCode,
+        creditHoldMeta.estimatedCharge,
+        creditHoldMeta.availableCredit
+      );
+    } catch (error) {
+      logger.warn(
+        { companyId, orderCode, error: error instanceof Error ? error.message : String(error) },
+        'Failed to notify admins of credit-held company order'
+      );
+    }
+  }
+
+  private async resolvePickupRegionId(
+    companyId: string,
+    requestedRegionId: string | null | undefined,
+    isDraft: boolean
+  ): Promise<string | null | undefined> {
+    const assignedRegionIds = await this.repository.findCompanyActiveRegionIds(companyId);
+
+    if (assignedRegionIds.length === 1) {
+      const singleRegionId = assignedRegionIds[0];
+      if (requestedRegionId && requestedRegionId !== singleRegionId) {
+        throw new BadRequestError('Selected pickup region is not assigned to your company');
+      }
+      return singleRegionId;
+    }
+
+    if (assignedRegionIds.length > 1) {
+      if (!isDraft && !requestedRegionId) {
+        throw new BadRequestError('Pickup region is required for multi-region companies');
+      }
+      if (requestedRegionId && !assignedRegionIds.includes(requestedRegionId)) {
+        throw new BadRequestError('Selected pickup region is not assigned to your company');
+      }
+      return requestedRegionId ?? null;
+    }
+
+    if (requestedRegionId) {
+      const active = await this.repository.isRegionActive(requestedRegionId);
+      if (!active) {
+        throw new BadRequestError('Selected pickup region is invalid or inactive');
+      }
+    }
+
+    return requestedRegionId ?? null;
   }
 
   public async createTripRequest(
     companyId: string,
     dto: CreateCompanyTripRequestDto
   ): Promise<CompanyTripRequestEntity> {
+    const resolvedPickupRegionId = await this.resolvePickupRegionId(companyId, dto.pickupRegionId, false);
     const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
-    const vehicle = dto.vehicleId
-      ? await this.getCompanyVehicle(companyId, dto.vehicleId, scheduledAt)
-      : null;
-    if (vehicle) {
-      await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt);
+
+    if (dto.category === TripCategory.VEHICLE_CHANGE && !dto.secondaryVehicleId && !dto.newSecondaryVehicle) {
+      throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
     }
 
-    const input = buildCreateTripRequestInput(companyId, dto, vehicle, scheduledAt);
-    let creditHoldMeta: { estimatedCharge: number; availableCredit: number } | null = null;
+    const resolvedDto = await this.applyWorkTypeTemplate(dto);
+    const transit = await resolveAuthoritativeTransit(
+      this.routeDistanceProvider,
+      {
+        pickupLatitude: dto.pickupLatitude,
+        pickupLongitude: dto.pickupLongitude,
+        dropLatitude: dto.dropLatitude,
+        dropLongitude: dto.dropLongitude,
+      },
+      { companyId, clientDistanceKm: dto.distance }
+    );
 
-    if (this.repository instanceof PrismaCompanyTripRequestsRepository) {
-      const estimatedCharge = await estimateClientCharge(defaultPrisma, companyId, input.distanceKm);
-      const credit = await checkCreditAvailability(defaultPrisma, companyId, estimatedCharge);
-      if (credit.exceedsCredit) {
-        input.status = OrderStatus.HELD_FOR_CREDIT_APPROVAL;
-        input.isCreditHeld = true;
-        input.creditHeldReason = 'Order exceeds available revolving credit limit';
-        creditHoldMeta = { estimatedCharge, availableCredit: credit.availableCredit };
+    const creditTarget: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    } = {};
+    const creditHoldMeta = await this.evaluateCreditHold(
+      companyId,
+      transit.distanceKm,
+      creditTarget,
+      false,
+      dto.estimatedAmount
+    );
+
+    const created = await this.repository.runInTransaction(async (tx) => {
+      const primaryVehicle = await this.resolveSubmittedVehicle(
+        companyId,
+        { vehicleId: dto.vehicleId, newVehicle: dto.newVehicle },
+        scheduledAt,
+        undefined,
+        tx
+      );
+
+      let secondaryVehicle: CompanyVehicleRecord | null = null;
+      if (dto.category === TripCategory.VEHICLE_CHANGE) {
+        secondaryVehicle = await this.resolveSubmittedVehicle(
+          companyId,
+          { vehicleId: dto.secondaryVehicleId, newVehicle: dto.newSecondaryVehicle },
+          scheduledAt,
+          undefined,
+          tx
+        );
+        if (primaryVehicle && secondaryVehicle && secondaryVehicle.id === primaryVehicle.id) {
+          throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+        }
+      }
+
+      const input = buildCreateTripRequestInput(
+        companyId,
+        {
+          ...resolvedDto,
+          ...(dto.category === TripCategory.VEHICLE_CHANGE
+            ? { secondaryVehicleId: secondaryVehicle?.id ?? null }
+            : {}),
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        primaryVehicle,
+        scheduledAt
+      );
+      input.distanceKm = transit.distanceKm;
+      input.etaMinutes = transit.etaMinutes;
+      Object.assign(input, creditTarget);
+
+      return this.orderCodeService.createWithUniqueCode(input, tx);
+    });
+
+    await this.dispatchCreditHoldNotification(companyId, created.code, creditHoldMeta);
+    return created;
+  }
+
+  // fill missing estimated amounts from active price chart
+  private async enrichEstimatedAmounts(
+    companyId: string,
+    items: CompanyTripRequestEntity[]
+  ): Promise<CompanyTripRequestEntity[]> {
+    if (!this.creditGuard || items.length === 0) {
+      return items;
+    }
+
+    const missingIndices: number[] = [];
+    const missingDistances: number[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item.estimatedAmount === null && item.distanceKm !== null && item.distanceKm > 0) {
+        missingIndices.push(i);
+        missingDistances.push(item.distanceKm);
       }
     }
 
-    const created = await this.orderCodeService.createWithUniqueCode(input);
-    if (creditHoldMeta) {
-      await notifyCreditHoldAdmins(
-        defaultPrisma,
-        companyId,
-        created.code,
-        creditHoldMeta.estimatedCharge,
-        creditHoldMeta.availableCredit,
-      ).catch(() => {});
+    if (missingIndices.length === 0) {
+      return items;
     }
-    return created;
+
+    const estimates = await this.creditGuard.estimateChargesForDistances(companyId, missingDistances);
+    const enriched = [...items];
+    for (let i = 0; i < missingIndices.length; i += 1) {
+      const amount = estimates[i];
+      if (amount !== null && amount !== undefined && amount > 0) {
+        enriched[missingIndices[i]] = enriched[missingIndices[i]].withEstimatedAmount(amount);
+      }
+    }
+    return enriched;
   }
 
   public async listTripRequests(
@@ -129,12 +404,13 @@ export class CompanyTripRequestsService {
       page,
       limit,
     });
+    const enrichedItems = await this.enrichEstimatedAmounts(companyId, items);
     const filteredTotal = query.status
-      ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? items.length)
+      ? (statusCounts[query.status as keyof CompanyTripRequestStatusCounts] ?? enrichedItems.length)
       : total;
 
     return {
-      items,
+      items: enrichedItems,
       total,
       page,
       limit,
@@ -146,22 +422,33 @@ export class CompanyTripRequestsService {
   public async getTripRequestById(companyId: string, id: string): Promise<CompanyTripRequestEntity> {
     const request = await this.repository.findByIdAndCompanyId(id, companyId);
     if (!request) throw new NotFoundError('TripRequest', id);
-    return request;
+    const [enriched] = await this.enrichEstimatedAmounts(companyId, [request]);
+    return enriched;
   }
 
   public async listActiveTrips(companyId: string): Promise<CompanyTripRequestEntity[]> {
-    return this.repository.findActiveByCompanyId(companyId);
+    const activeTrips = await this.repository.findActiveByCompanyId(companyId);
+    return this.enrichEstimatedAmounts(companyId, activeTrips);
   }
 
   public async createDraft(
     companyId: string,
     dto: SaveCompanyTripRequestDraftDto
   ): Promise<CompanyTripRequestEntity> {
+    const resolvedPickupRegionId = await this.resolvePickupRegionId(companyId, dto.pickupRegionId, true);
     const vehicle = dto.vehicleId ? await this.getCompanyVehicle(companyId, dto.vehicleId) : null;
+    if (dto.secondaryVehicleId) {
+      await this.getCompanyVehicle(companyId, dto.secondaryVehicleId);
+    }
     const scheduledAt = dto.date ? this.scheduleService.parse(dto.date, dto.time || '00:00') : null;
 
     return this.orderCodeService.createWithUniqueCode(
-      buildCreateDraftInput(companyId, dto, vehicle, scheduledAt)
+      buildCreateDraftInput(
+        companyId,
+        { ...dto, ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}) },
+        vehicle,
+        scheduledAt
+      )
     );
   }
 
@@ -169,7 +456,8 @@ export class CompanyTripRequestsService {
     const draft = await this.repository.findByIdAndCompanyId(id, companyId);
     if (!draft) throw new NotFoundError('Draft', id);
     this.mutationPolicy.assertIsDraft(draft, 'Requested item is not a draft');
-    return draft;
+    const [enriched] = await this.enrichEstimatedAmounts(companyId, [draft]);
+    return enriched;
   }
 
   public async updateDraft(
@@ -182,14 +470,29 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be updated');
 
     const vehicle = dto.vehicleId ? await this.getCompanyVehicle(companyId, dto.vehicleId) : null;
+    if (dto.secondaryVehicleId) {
+      await this.getCompanyVehicle(companyId, dto.secondaryVehicleId);
+    }
     const scheduledAt = dto.date
       ? this.scheduleService.parse(dto.date, dto.time || '00:00')
       : existing.scheduledAt;
+    const resolvedPickupRegionId =
+      dto.pickupRegionId !== undefined
+        ? await this.resolvePickupRegionId(companyId, dto.pickupRegionId, true)
+        : undefined;
 
-    return this.repository.update(
-      id,
-      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt)
-    );
+    return this.repository.update(id, {
+      ...buildTripRequestUpdateInput(
+        {
+          ...dto,
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        vehicle,
+        scheduledAt,
+        existing.scheduledAt
+      ),
+      ...buildDraftVehicleUpdatePatch(existing, dto),
+    });
   }
 
   public async submitDraft(
@@ -202,18 +505,89 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertIsDraft(existing, 'Only draft trip requests can be submitted');
 
     const validData = validateDraftSubmissionPayload(existing, payload);
+    const resolvedPickupRegionId = await this.resolvePickupRegionId(
+      companyId,
+      validData.pickupRegionId,
+      false
+    );
     const scheduledAt = this.scheduleService.parse(validData.date, validData.time);
-    const vehicle = validData.vehicleId
-      ? await this.getCompanyVehicle(companyId, validData.vehicleId, scheduledAt)
-      : null;
-    if (vehicle) {
-      await this.scheduleService.ensureVehicleIsAvailable(companyId, vehicle.id, scheduledAt, id);
+
+    if (
+      validData.category === TripCategory.VEHICLE_CHANGE &&
+      !validData.secondaryVehicleId &&
+      !validData.newSecondaryVehicle
+    ) {
+      throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
     }
 
-    return this.repository.update(
-      id,
-      buildSubmitDraftUpdateInput(validData, vehicle, scheduledAt)
+    const transit = await resolveAuthoritativeTransit(
+      this.routeDistanceProvider,
+      {
+        pickupLatitude: validData.pickupLatitude,
+        pickupLongitude: validData.pickupLongitude,
+        dropLatitude: validData.dropLatitude,
+        dropLongitude: validData.dropLongitude,
+      },
+      { companyId, clientDistanceKm: validData.distance }
     );
+
+    const creditTarget: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    } = {};
+    const creditHoldMeta = await this.evaluateCreditHold(
+      companyId,
+      transit.distanceKm,
+      creditTarget,
+      false,
+      validData.estimatedAmount
+    );
+
+    const submitted = await this.repository.runInTransaction(async (tx) => {
+      const primaryVehicle = await this.resolveSubmittedVehicle(
+        companyId,
+        { vehicleId: validData.vehicleId, newVehicle: validData.newVehicle },
+        scheduledAt,
+        id,
+        tx
+      );
+
+      let secondaryVehicle: CompanyVehicleRecord | null = null;
+      if (validData.category === TripCategory.VEHICLE_CHANGE) {
+        secondaryVehicle = await this.resolveSubmittedVehicle(
+          companyId,
+          { vehicleId: validData.secondaryVehicleId, newVehicle: validData.newSecondaryVehicle },
+          scheduledAt,
+          id,
+          tx
+        );
+        if (primaryVehicle && secondaryVehicle && secondaryVehicle.id === primaryVehicle.id) {
+          throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+        }
+      }
+
+      const updateInput = buildSubmitDraftUpdateInput(
+        {
+          ...validData,
+          ...(validData.category === TripCategory.VEHICLE_CHANGE
+            ? { secondaryVehicleId: secondaryVehicle?.id ?? null }
+            : {}),
+          ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+        },
+        primaryVehicle,
+        scheduledAt
+      );
+      updateInput.distanceKm = transit.distanceKm;
+      updateInput.etaMinutes = transit.etaMinutes;
+      Object.assign(updateInput, creditTarget);
+
+      return this.repository.update(id, updateInput, tx);
+    });
+
+    await this.dispatchCreditHoldNotification(companyId, submitted.code, creditHoldMeta);
+    return submitted;
   }
 
   public async deleteDraft(companyId: string, id: string): Promise<boolean> {
@@ -235,20 +609,60 @@ export class CompanyTripRequestsService {
 
     this.mutationPolicy.assertDeliveryOtpAvailable(order.status, order.trip);
 
-    let deliveryOtp = order.trip?.dropOtp;
-    if (!deliveryOtp) {
-      deliveryOtp = String(randomInt(1000, 10000));
+    const category = order.trip?.category ?? order.category ?? TripCategory.DELIVERY;
+    const otpRequired = order.trip?.otpRequired ?? order.otpRequired ?? true;
+    const resolved = resolveExistingB2bOtp({
+      category,
+      otpRequired,
+      dropOtp: order.trip?.dropOtp,
+      yardReceiverOtp: order.trip?.yardReceiverOtp,
+      orderDeliveryOtp: order.deliveryOtp,
+      orderYardReceiverOtp: order.yardReceiverOtp,
+    });
+
+    if (!resolved.otpRequired) {
+      return {
+        orderId: order.id,
+        orderCode: order.code,
+        category,
+        otpRequired: false,
+        otpChannel: 'NONE',
+        deliveryOtp: null,
+        instructions: 'OTP closure is not required for this work order.',
+      };
+    }
+
+    const otpChannel = resolved.otpChannel;
+    const isReturn = otpChannel === 'YARD_RECEIVER_OTP';
+    const rawStoredOtp = isReturn
+      ? (order.trip?.yardReceiverOtp ?? order.yardReceiverOtp ?? order.trip?.dropOtp ?? order.deliveryOtp)
+      : (order.trip?.dropOtp ?? order.deliveryOtp);
+
+    const deliveryOtp = resolved.otp ?? generateSixDigitOtp();
+    if (!rawStoredOtp || rawStoredOtp !== deliveryOtp) {
       if (order.trip?.id) {
-        await this.repository.updateTripDropOtp(order.trip.id, deliveryOtp);
+        await this.repository.updateTripOtp(order.trip.id, isReturn ? 'yardReceiverOtp' : 'dropOtp', deliveryOtp);
+      } else {
+        await this.repository.updateOrderOtp(
+          order.id,
+          isReturn ? 'yardReceiverOtp' : 'deliveryOtp',
+          deliveryOtp
+        );
       }
     }
+
+    const instructions = isReturn
+      ? 'Provide this 6-digit Yard Receiver OTP to verify vehicle return handover. The driver must enter this OTP to complete return closure.'
+      : 'Provide this 6-digit OTP to the receiving consignee. The driver must enter this OTP to complete delivery verification.';
 
     return {
       orderId: order.id,
       orderCode: order.code,
+      category,
+      otpRequired: true,
+      otpChannel,
       deliveryOtp,
-      instructions:
-        'Provide this 4-digit OTP to the receiving consignee. The driver must enter this OTP to complete delivery verification.',
+      instructions,
     };
   }
 
@@ -284,19 +698,136 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertCanModifySubmitted(existing);
 
     const scheduledAt = resolveUpdatedSchedule(this.scheduleService, existing.scheduledAt, dto);
-    const targetVehicleId = dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId;
-    let vehicle = null;
-    if (targetVehicleId) {
-      vehicle = await this.getCompanyVehicle(companyId, targetVehicleId, scheduledAt || undefined);
-      if (scheduledAt) {
-        await this.scheduleService.ensureVehicleIsAvailable(companyId, targetVehicleId, scheduledAt, id);
+    const effectiveCategory = (dto.category ?? existing.category ?? TripCategory.DELIVERY) as B2BTripCategory;
+    const switchedCategory =
+      dto.category !== undefined && dto.category !== null && dto.category !== existing.category;
+
+    const effectiveWorkType =
+      effectiveCategory === TripCategory.OTHER_WORKS
+        ? (dto.workType !== undefined ? dto.workType : existing.workType)
+        : null;
+    const effectiveOtpRequired =
+      effectiveCategory === TripCategory.OTHER_WORKS
+        ? (dto.otpRequired !== undefined && dto.otpRequired !== null ? dto.otpRequired : existing.otpRequired)
+        : true;
+    const effectiveYardRuleRequired =
+      dto.yardRuleRequired !== undefined && dto.yardRuleRequired !== null
+        ? dto.yardRuleRequired
+        : switchedCategory
+          ? effectiveCategory !== TripCategory.OTHER_WORKS
+          : existing.yardRuleRequired;
+    const effectiveChecklist =
+      effectiveCategory === TripCategory.OTHER_WORKS
+        ? (dto.customChecklistConfig !== undefined ? dto.customChecklistConfig : existing.customChecklistConfig)
+        : null;
+
+    if (effectiveCategory === TripCategory.VEHICLE_CHANGE) {
+      const hasSecondarySelection = Boolean(
+        dto.newSecondaryVehicle ||
+          (dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId)
+      );
+      if (!hasSecondarySelection) {
+        throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
+      }
+    }
+    if (effectiveCategory !== TripCategory.OTHER_WORKS) {
+      if (dto.otpRequired === false) {
+        throw new BadRequestError('Closure OTP is required for this trip category');
+      }
+      if (dto.customChecklistConfig && dto.customChecklistConfig.length > 0) {
+        throw new BadRequestError('Custom checklist is only supported for other works requests');
       }
     }
 
-    return this.repository.update(
-      id,
-      buildTripRequestUpdateInput(dto, vehicle, scheduledAt, existing.scheduledAt)
-    );
+    const transit = await resolveUpdatedAuthoritativeTransit(this.routeDistanceProvider, existing, dto);
+    const resolvedPickupRegionId =
+      dto.pickupRegionId !== undefined || existing.pickupRegionId == null
+        ? await this.resolvePickupRegionId(
+            companyId,
+            dto.pickupRegionId !== undefined ? dto.pickupRegionId : existing.pickupRegionId,
+            false
+          )
+        : undefined;
+
+    const creditTarget: {
+      status?: OrderStatus;
+      isCreditHeld?: boolean;
+      creditHeldReason?: string | null;
+      estimatedAmount?: number | null;
+    } = {};
+    const canEvaluateHold =
+      existing.status === OrderStatus.RECEIVED ||
+      existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL;
+    const creditHoldMeta = canEvaluateHold
+      ? await this.evaluateCreditHold(
+          companyId,
+          transit.distanceKm,
+          creditTarget,
+          existing.status === OrderStatus.HELD_FOR_CREDIT_APPROVAL,
+          dto.estimatedAmount
+        )
+      : null;
+
+    const updated = await this.repository.runInTransaction(async (tx) => {
+      const primarySelection = dto.newVehicle
+        ? { newVehicle: dto.newVehicle }
+        : { vehicleId: dto.vehicleId !== undefined ? dto.vehicleId : existing.vehicleId };
+      const primaryVehicle =
+        primarySelection.vehicleId || primarySelection.newVehicle
+          ? await this.resolveSubmittedVehicle(companyId, primarySelection, scheduledAt, id, tx)
+          : null;
+
+      let secondaryVehicle: CompanyVehicleRecord | null = null;
+      if (effectiveCategory === TripCategory.VEHICLE_CHANGE) {
+        const secondarySelection = dto.newSecondaryVehicle
+          ? { newVehicle: dto.newSecondaryVehicle }
+          : {
+              vehicleId:
+                dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId,
+            };
+        secondaryVehicle = await this.resolveSubmittedVehicle(
+          companyId,
+          secondarySelection,
+          scheduledAt,
+          id,
+          tx
+        );
+        if (!secondaryVehicle) {
+          throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
+        }
+        if (primaryVehicle && secondaryVehicle.id === primaryVehicle.id) {
+          throw new BadRequestError('Secondary vehicle must differ from primary vehicle');
+        }
+      }
+
+      const updateInput = {
+        ...buildTripRequestUpdateInput(
+          {
+            ...dto,
+            ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
+          },
+          primaryVehicle,
+          scheduledAt,
+          existing.scheduledAt
+        ),
+        ...normalizeCategoryFields({
+          category: effectiveCategory,
+          secondaryVehicleId: effectiveCategory === TripCategory.VEHICLE_CHANGE ? (secondaryVehicle?.id ?? null) : null,
+          workType: effectiveWorkType,
+          otpRequired: effectiveOtpRequired,
+          yardRuleRequired: effectiveYardRuleRequired,
+          customChecklistConfig: effectiveChecklist,
+        }),
+        distanceKm: transit.distanceKm,
+        etaMinutes: transit.etaMinutes,
+        ...creditTarget,
+      };
+
+      return this.repository.update(id, updateInput, tx);
+    });
+
+    await this.dispatchCreditHoldNotification(companyId, updated.code, creditHoldMeta);
+    return updated;
   }
 
   public async deleteTripRequest(companyId: string, id: string): Promise<CompanyTripRequestEntity> {

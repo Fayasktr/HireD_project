@@ -12,10 +12,10 @@ export {
   type DriverDocumentRecord,
   type CompletePassbookUploadDto,
   type UploadUrlResult,
-} from './types.js';
+} from './types';
 
 export {
   documentTypeSchema,
   passbookUploadUrlSchema,
   completePassbookUploadSchema,
-} from './passbook.validation.js';
+} from './passbook.validation';

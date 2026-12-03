@@ -5,10 +5,13 @@ import {
   OnboardingDirectoryQueryDto,
   IAdminDriversController,
   IAdminDriversService,
-} from '../types/admin-drivers.types.js';
-import { sendSuccess, sendError } from '@shared/utils/response.util.js';
-import { AppError, UnauthorizedError } from '@shared/errors/app.error.js';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+} from '../types/admin-drivers.types';
+import { sendSuccess, sendError } from '@shared/utils/response.util';
+import { AppError, ERROR_MESSAGES, UnauthorizedError } from '@shared/errors/app.error';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { ERROR_CODES } from '@shared/constants/error-codes';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { ADMIN_DRIVERS_MESSAGES } from '../constants/admin-drivers.constants';
 
 export class AdminDriversController implements IAdminDriversController {
   constructor(private readonly service: IAdminDriversService) {}
@@ -21,7 +24,7 @@ export class AdminDriversController implements IAdminDriversController {
     if (next) {
       next(error);
     } else {
-      sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error occurred.', 500);
+      sendError(res, ERROR_CODES.INTERNAL_SERVER_ERROR, ERROR_MESSAGES.INTERNAL_SERVER_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
     }
   }
 
@@ -29,7 +32,7 @@ export class AdminDriversController implements IAdminDriversController {
   public async createDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.registerDriver(req.body);
-      sendSuccess(res, result, 'Driver registered successfully.', 201);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.REGISTERED, HTTP_STATUS.CREATED);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -39,7 +42,7 @@ export class AdminDriversController implements IAdminDriversController {
   public async getDriverDocuments(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.getDriverDocuments(req.params.id);
-      sendSuccess(res, result, 'Driver KYC documents fetched successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.KYC_DOCS_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -58,7 +61,7 @@ export class AdminDriversController implements IAdminDriversController {
         docType as DriverDocumentType,
         req.body
       );
-      sendSuccess(res, result, 'Document review status updated successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.DOC_REVIEW_UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -72,7 +75,7 @@ export class AdminDriversController implements IAdminDriversController {
   ): Promise<void> {
     try {
       const result = await this.service.getOnboardingDocuments(req.params.id);
-      sendSuccess(res, result, 'Driver onboarding documents fetched successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.ONBOARDING_DOCS_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -86,7 +89,7 @@ export class AdminDriversController implements IAdminDriversController {
   ): Promise<void> {
     try {
       const result = await this.service.batchReviewOnboardingDocuments(req.params.id, req.body);
-      sendSuccess(res, result, result.message, 200);
+      sendSuccess(res, result, result.message, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -96,7 +99,7 @@ export class AdminDriversController implements IAdminDriversController {
   public async updateDriverStatus(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.updateDriverStatus(req.params.id, req.body);
-      sendSuccess(res, result, 'Driver status updated successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.STATUS_UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -109,7 +112,7 @@ export class AdminDriversController implements IAdminDriversController {
       const message = result.reassignmentRequired
         ? `Driver suspended successfully. ${result.impactedTripsCount} upcoming assigned trip(s) flagged for immediate reassignment.`
         : 'Driver suspended successfully.';
-      sendSuccess(res, result, message, 200);
+      sendSuccess(res, result, message, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -119,7 +122,7 @@ export class AdminDriversController implements IAdminDriversController {
   public async activateDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.activateDriver(req.params.id);
-      sendSuccess(res, result, 'Driver activated successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.ACTIVATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -129,7 +132,7 @@ export class AdminDriversController implements IAdminDriversController {
   public async reactivateDriver(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.reactivateDriver(req.params.id);
-      sendSuccess(res, result, 'Driver reactivated successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.REACTIVATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -143,7 +146,7 @@ export class AdminDriversController implements IAdminDriversController {
   ): Promise<void> {
     try {
       const result = await this.service.getDriverBankDetails(req.params.id);
-      sendSuccess(res, result, 'Driver bank details fetched successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.BANK_DETAILS_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -153,7 +156,7 @@ export class AdminDriversController implements IAdminDriversController {
   public async reviewDriverBank(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.reviewDriverBank(req.params.id, req.body);
-      sendSuccess(res, result, 'Driver bank verification updated successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.BANK_VERIFICATION_UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -172,7 +175,7 @@ export class AdminDriversController implements IAdminDriversController {
           }
         : undefined;
       const result = await this.service.getDriverProfile(req.params.id, actor);
-      sendSuccess(res, result, 'Driver profile and fleet audit details fetched successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.PROFILE_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -186,7 +189,7 @@ export class AdminDriversController implements IAdminDriversController {
   ): Promise<void> {
     try {
       const result = await this.service.getDriverAvailability(req.params.id);
-      sendSuccess(res, result, 'Driver availability schedule fetched successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.AVAILABILITY_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -220,8 +223,8 @@ export class AdminDriversController implements IAdminDriversController {
               },
               summary: { pending_verification: 0, on_boardings: 0, 're-uploads': 0 },
             },
-            'Drivers directory retrieved successfully.',
-            200
+            ADMIN_DRIVERS_MESSAGES.DIRECTORY_RETRIEVED,
+            HTTP_STATUS.OK
           );
           return;
         }
@@ -230,7 +233,7 @@ export class AdminDriversController implements IAdminDriversController {
         }
       }
       const result = await this.service.getOnboardingDirectory(query);
-      sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.DIRECTORY_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -264,8 +267,8 @@ export class AdminDriversController implements IAdminDriversController {
               },
               summary: { pending_verification: 0, on_boardings: 0, 're-uploads': 0 },
             },
-            'Drivers directory retrieved successfully.',
-            200
+            ADMIN_DRIVERS_MESSAGES.DIRECTORY_RETRIEVED,
+            HTTP_STATUS.OK
           );
           return;
         }
@@ -274,7 +277,7 @@ export class AdminDriversController implements IAdminDriversController {
         }
       }
       const result = await this.service.getDriversDirectory(query);
-      sendSuccess(res, result, 'Drivers directory retrieved successfully.', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.DIRECTORY_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }
@@ -294,7 +297,7 @@ export class AdminDriversController implements IAdminDriversController {
       }
 
       const result = await this.service.settleDriverPayouts(adminId, req.body);
-      sendSuccess(res, result, 'Driver wallet payout batch settled successfully', 200);
+      sendSuccess(res, result, ADMIN_DRIVERS_MESSAGES.WALLET_BATCH_SETTLED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(error, res, next);
     }

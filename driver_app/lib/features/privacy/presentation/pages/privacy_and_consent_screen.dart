@@ -1,68 +1,100 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/core/widgets/app_circle_button.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
+import 'package:driver_app/features/privacy/presentation/content/privacy_strings.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
+import 'package:driver_app/shared/widgets/app_snack_bar.dart';
+import 'package:driver_app/shared/widgets/app_status_badge.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Privacy and consent information screen matching Image 3 design.
-class PrivacyAndConsentScreen extends StatelessWidget {
+/// Privacy and consent — review consent, data use, and permissions.
+class PrivacyAndConsentScreen extends StatefulWidget {
   const PrivacyAndConsentScreen({super.key});
 
+  @override
+  State<PrivacyAndConsentScreen> createState() =>
+      _PrivacyAndConsentScreenState();
+}
+
+class _PrivacyAndConsentScreenState extends State<PrivacyAndConsentScreen> {
   static const String _privacyPolicyUrl =
       'https://sites.google.com/view/hired-privacy-policy/home';
 
-  Future<void> _openPrivacyPolicy(BuildContext context) async {
+  bool _dataExpanded = false;
+  bool _permissionsExpanded = false;
+
+  Future<void> _openPrivacyPolicy() async {
     final uri = Uri.parse(_privacyPolicyUrl);
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}
   }
 
-  void _showWithdrawConsentDialog(BuildContext context) {
+  Future<void> _openPhoneSettings() async {
+    try {
+      await Geolocator.openAppSettings();
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.error(context, PrivacyStrings.settingsError);
+    }
+  }
+
+  void _showWithdrawDialog() {
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFDE8E8),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.warning_amber_rounded,
-                color: Color(0xFFC62828),
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Delete Account Data',
-                style: AppTextStyles.titleMedium(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
+      barrierColor: AppColors.overlayScrim,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
         ),
-        content: Text(
-          'To withdraw your consent or request permanent deletion of your profile, verification documents, and account data, please contact HireD support at support@hired.in or dial our helpline. Note that active drivers with ongoing trips or unsettled payout records must complete them prior to data erasure.',
-          style: AppTextStyles.bodyMedium(color: AppColors.textSecondary)
-              .copyWith(height: 1.45),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              'Understood',
-              style: AppTextStyles.bodyMedium(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w700,
-              ),
+        backgroundColor: AppColors.surface,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.space24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: AppDimensions.iconHero,
+                  height: AppDimensions.iconHero,
+                  decoration: const BoxDecoration(
+                    color: AppColors.errorLight,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.warning_amber_outlined,
+                    color: AppColors.errorText,
+                    size: AppDimensions.iconMd,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.space16),
+                Text(
+                  PrivacyStrings.withdrawDialogTitle,
+                  style: AppTextStyles.titleMedium(),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppDimensions.space8),
+                Text(
+                  PrivacyStrings.withdrawDialogBody,
+                  style: AppTextStyles.bodyMedium(
+                    color: AppColors.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppDimensions.space24),
+                AppButton(
+                  label: PrivacyStrings.withdrawUnderstood,
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -70,247 +102,199 @@ class PrivacyAndConsentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceCard,
+        backgroundColor: AppColors.bg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          color: AppColors.textPrimary,
-          onPressed: () => Navigator.of(context).pop(),
+        leadingWidth: 64,
+        leading: Center(
+          child: AppCircleButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: PrivacyStrings.backTooltip,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ),
         title: Text(
-          'Privacy and consent',
-          style: AppTextStyles.titleMedium(
+          PrivacyStrings.title,
+          style: AppTextStyles.titleSmall(
             color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.screenPaddingH,
-          vertical: AppDimensions.space16,
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.screenPaddingH,
+          AppDimensions.space16,
+          AppDimensions.screenPaddingH,
+          AppDimensions.space40,
         ),
         children: [
-          RepaintBoundary(child: _buildConsentGivenCard(context)),
-          const SizedBox(height: AppDimensions.space24),
-          _buildSectionHeader('HOW YOUR DATA IS USED'),
-          const SizedBox(height: AppDimensions.space8),
-          RepaintBoundary(child: _buildDataUsageCard()),
-          const SizedBox(height: AppDimensions.space24),
-          _buildSectionHeader('APP PERMISSIONS'),
-          const SizedBox(height: AppDimensions.space8),
-          RepaintBoundary(child: _buildPermissionsCard()),
-          const SizedBox(height: AppDimensions.space12),
-          _buildSettingsLink(),
-          const SizedBox(height: AppDimensions.space24),
-          RepaintBoundary(child: _buildWithdrawCard(context)),
-          const SizedBox(height: AppDimensions.space32),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: AppTextStyles.bodySmall(
-        color: AppColors.textSecondary,
-        fontWeight: FontWeight.w700,
-      ).copyWith(letterSpacing: 0.8),
-    );
-  }
-
-  Widget _buildConsentGivenCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE6F7ED),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.verified_user_outlined,
-                  color: Color(0xFF059669),
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Consent given',
-                      style: AppTextStyles.bodyLarge(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
+          _ConsentSummaryCard(onReadPolicy: _openPrivacyPolicy),
+          const SizedBox(height: AppDimensions.space16),
+          AppSurfaceCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _SectionAccordion(
+                  title: PrivacyStrings.dataUsageTitle,
+                  icon: Icons.shield_outlined,
+                  expanded: _dataExpanded,
+                  onTap: () => setState(() {
+                    _dataExpanded = !_dataExpanded;
+                    if (_dataExpanded) _permissionsExpanded = false;
+                  }),
+                  child: Column(
+                    children: [
+                      _DetailRow(
+                        title: PrivacyStrings.documentsTitle,
+                        body: PrivacyStrings.documentsBody,
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'You agreed to share your documents with HireD for verification.',
-                      style: AppTextStyles.bodySmall(
-                        color: AppColors.textSecondary,
+                      const Divider(
+                        height: 1,
+                        color: AppColors.divider,
+                        indent: 16,
+                        endIndent: 16,
                       ),
-                    ),
-                  ],
+                      _DetailRow(
+                        title: PrivacyStrings.locationTitle,
+                        body: PrivacyStrings.locationBody,
+                      ),
+                      const Divider(
+                        height: 1,
+                        color: AppColors.divider,
+                        indent: 16,
+                        endIndent: 16,
+                      ),
+                      _DetailRow(
+                        title: PrivacyStrings.selfieTitle,
+                        body: PrivacyStrings.selfieBody,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const Divider(
+                  height: 1,
+                  color: AppColors.divider,
+                  indent: 16,
+                  endIndent: 16,
+                ),
+                _SectionAccordion(
+                  title: PrivacyStrings.permissionsTitle,
+                  icon: Icons.phonelink_lock_outlined,
+                  expanded: _permissionsExpanded,
+                  onTap: () => setState(() {
+                    _permissionsExpanded = !_permissionsExpanded;
+                    if (_permissionsExpanded) _dataExpanded = false;
+                  }),
+                  child: Column(
+                    children: [
+                      _PermissionRow(
+                        title: PrivacyStrings.permissionLocation,
+                        subtitle: PrivacyStrings.permissionLocationSubtitle,
+                        allowed: true,
+                      ),
+                      const Divider(
+                        height: 1,
+                        color: AppColors.divider,
+                        indent: 16,
+                        endIndent: 16,
+                      ),
+                      _PermissionRow(
+                        title: PrivacyStrings.permissionCamera,
+                        subtitle: PrivacyStrings.permissionCameraSubtitle,
+                        allowed: true,
+                      ),
+                      const Divider(
+                        height: 1,
+                        color: AppColors.divider,
+                        indent: 16,
+                        endIndent: 16,
+                      ),
+                      _PermissionRow(
+                        title: PrivacyStrings.permissionPhotos,
+                        subtitle: PrivacyStrings.permissionPhotosSubtitle,
+                        allowed: true,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.space16,
+                          AppDimensions.space8,
+                          AppDimensions.space16,
+                          AppDimensions.space16,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: _openPhoneSettings,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.textLink,
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 44),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  PrivacyStrings.openPhoneSettings,
+                                  style: AppTextStyles.bodyMedium(
+                                    color: AppColors.textLink,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: AppDimensions.space4),
+                                const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: AppDimensions.iconXs,
+                                  color: AppColors.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppDimensions.space12),
-          const Divider(height: 1),
-          const SizedBox(height: AppDimensions.space12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Policy version',
-                style: AppTextStyles.bodyMedium(
-                  color: AppColors.textSecondary,
+          const SizedBox(height: AppDimensions.space24),
+          AppSurfaceCard(
+            borderColor: AppColors.errorBorder,
+            onTap: _showWithdrawDialog,
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.errorLight,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.errorText,
+                    size: AppDimensions.iconSm,
+                  ),
                 ),
-              ),
-              Text(
-                'v1.0',
-                style: AppTextStyles.bodyMedium(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.space12),
-          InkWell(
-            onTap: () => _openPrivacyPolicy(context),
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Text(
-                    'Read full Privacy Policy',
+                const SizedBox(width: AppDimensions.space12),
+                Expanded(
+                  child: Text(
+                    PrivacyStrings.withdrawTitle,
                     style: AppTextStyles.bodyMedium(
-                      color: AppColors.primary,
+                      color: AppColors.errorText,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.open_in_new_rounded,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDataUsageCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildDataUsageRow(
-            icon: Icons.description_outlined,
-            title: 'Documents',
-            description:
-                'Your licence, Aadhaar, PAN and police clearance are used to verify you. Only authorised HireD admins can view them.',
-          ),
-          const Divider(height: 1, indent: 68, endIndent: 16),
-          _buildDataUsageRow(
-            icon: Icons.location_on_outlined,
-            title: 'Location',
-            description:
-                'Checked only when you start and close a trip. We do not track you while you drive.',
-          ),
-          const Divider(height: 1, indent: 68, endIndent: 16),
-          _buildDataUsageRow(
-            icon: Icons.camera_alt_outlined,
-            title: 'Selfie',
-            description:
-                'Taken when you start a trip. HireD admins may review it to confirm who is driving.',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDataUsageRow({
-    required IconData icon,
-    required String title,
-    required String description,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3E8FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              icon,
-              color: const Color(0xFF7E22CE),
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: AppDimensions.space12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.bodyMedium(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ).copyWith(height: 1.4),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.errorText,
+                  size: AppDimensions.iconSm,
                 ),
               ],
             ),
@@ -319,53 +303,197 @@ class PrivacyAndConsentScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildPermissionsCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+class _ConsentSummaryCard extends StatelessWidget {
+  const _ConsentSummaryCard({required this.onReadPolicy});
+
+  final VoidCallback onReadPolicy;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSurfaceCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildPermissionRow(
-            icon: Icons.navigation_outlined,
-            title: 'Location',
-            subtitle: 'For tracking active trips',
-            isAllowed: true,
+          const AppStatusBadge(
+            label: PrivacyStrings.consentBadge,
+            tone: AppStatusTone.success,
+            icon: Icons.verified_user_outlined,
           ),
-          const Divider(height: 1, indent: 68, endIndent: 16),
-          _buildPermissionRow(
-            icon: Icons.camera_alt_outlined,
-            title: 'Camera',
-            subtitle: 'For trip selfies and documents',
-            isAllowed: true,
+          const SizedBox(height: AppDimensions.space12),
+          Text(
+            PrivacyStrings.consentTitle,
+            style: AppTextStyles.titleSmall(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const Divider(height: 1, indent: 68, endIndent: 16),
-          _buildPermissionRow(
-            icon: Icons.image_outlined,
-            title: 'Photos and files',
-            subtitle: 'For uploading documents and receipts',
-            isAllowed: true,
+          const SizedBox(height: AppDimensions.space4),
+          Text(
+            PrivacyStrings.consentBody,
+            style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppDimensions.space16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                PrivacyStrings.policyVersionLabel,
+                style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+              ),
+              Text(
+                PrivacyStrings.policyVersionValue,
+                style: AppTextStyles.dataMono(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          TextButton(
+            onPressed: onReadPolicy,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textLink,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  PrivacyStrings.readPolicy,
+                  style: AppTextStyles.bodyMedium(
+                    color: AppColors.textLink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.space4),
+                const Icon(
+                  Icons.open_in_new_rounded,
+                  size: AppDimensions.iconXs,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildPermissionRow({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool isAllowed,
-  }) {
+class _SectionAccordion extends StatelessWidget {
+  const _SectionAccordion({
+    required this.title,
+    required this.icon,
+    required this.expanded,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String title;
+  final IconData icon;
+  final bool expanded;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.space16,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: AppDimensions.iconSm, color: AppColors.primary),
+                  const SizedBox(width: AppDimensions.space12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppTextStyles.bodyMedium(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.textSecondary,
+                      size: AppDimensions.iconMd,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (expanded) child,
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.space16,
+        AppDimensions.space12,
+        AppDimensions.space16,
+        AppDimensions.space12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: AppTextStyles.bodyMedium(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space4),
+          Text(
+            body,
+            style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PermissionRow extends StatelessWidget {
+  const _PermissionRow({
+    required this.title,
+    required this.subtitle,
+    required this.allowed,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool allowed;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.space16,
@@ -373,20 +501,6 @@ class PrivacyAndConsentScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3E8FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              icon,
-              color: const Color(0xFF7E22CE),
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: AppDimensions.space12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,131 +509,27 @@ class PrivacyAndConsentScreen extends StatelessWidget {
                   title,
                   style: AppTextStyles.bodyMedium(
                     color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppDimensions.space4),
                 Text(
                   subtitle,
-                  style: AppTextStyles.bodySmall(
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppTextStyles.bodySmall(color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: isAllowed
-                  ? const Color(0xFFE6F7ED)
-                  : const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: isAllowed
-                        ? const Color(0xFF059669)
-                        : const Color(0xFFD97706),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isAllowed ? 'Allowed' : 'Not allowed',
-                  style: AppTextStyles.bodySmall(
-                    color: isAllowed
-                        ? const Color(0xFF059669)
-                        : const Color(0xFFD97706),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+          AppStatusBadge(
+            label: allowed
+                ? PrivacyStrings.allowed
+                : PrivacyStrings.notAllowed,
+            tone: allowed ? AppStatusTone.success : AppStatusTone.warning,
+            icon: allowed
+                ? Icons.check_circle_outline_rounded
+                : Icons.block_outlined,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSettingsLink() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        children: [
-          Text(
-            'Open phone settings',
-            style: AppTextStyles.bodyMedium(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(width: 4),
-          const Icon(
-            Icons.open_in_new_rounded,
-            size: 16,
-            color: AppColors.primary,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWithdrawCard(BuildContext context) {
-    return InkWell(
-      onTap: () => _showWithdrawConsentDialog(context),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFED7D7)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFDE8E8),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.warning_amber_rounded,
-                color: Color(0xFFC62828),
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: AppDimensions.space12),
-            Expanded(
-              child: Text(
-                'Withdraw consent or delete my data',
-                style: AppTextStyles.bodyMedium(
-                  color: const Color(0xFFC62828),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFFC62828),
-              size: 20,
-            ),
-          ],
-        ),
       ),
     );
   }

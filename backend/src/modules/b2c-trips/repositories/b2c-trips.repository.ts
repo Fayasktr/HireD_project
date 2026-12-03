@@ -9,7 +9,9 @@ import {
   TripEntityType,
   TripStatus,
 } from '@prisma/client';
-import { CreateB2CPackageDto, UpdateB2CPackageDto } from '../types/b2c-trips.types.js';
+import { ConflictError } from '@shared/errors/app.error';
+import { assertDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
+import { B2CInvoiceResponse, CreateB2CPackageDto, UpdateB2CPackageDto } from '../types/b2c-trips.types';
 
 export interface IB2CTripsRepository {
   createPackage(dto: CreateB2CPackageDto): Promise<B2CPackage>;
@@ -28,7 +30,13 @@ export interface IB2CTripsRepository {
     customerEmail?: string;
     extraContactPhone?: string;
     pickupAddress: string;
+    pickupLatitude?: number;
+    pickupLongitude?: number;
     dropAddress: string;
+    destinationLatitude?: number;
+    destinationLongitude?: number;
+    distanceKm?: number;
+    etaMinutes?: number;
     dropOtp: string;
     packageId?: string;
     trackingToken: string;
@@ -48,8 +56,8 @@ export interface IB2CTripsRepository {
     rating: number,
     feedback?: string
   ): Promise<B2CTripDetail>;
-  markTripInvoiced(tripId: string, invoicedAt: Date): Promise<void>;
-  listB2CTrips(params: { page: number; limit: number }): Promise<{ items: any[]; total: number }>;
+  markTripInvoiced(tripId: string, invoice: B2CInvoiceResponse): Promise<B2CInvoiceResponse>;
+  listB2CTrips(params: { page: number; limit: number; regionIds?: string[] }): Promise<{ items: any[]; total: number }>;
 }
 
 export class B2CTripsRepository implements IB2CTripsRepository {
@@ -115,7 +123,13 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     customerEmail?: string;
     extraContactPhone?: string;
     pickupAddress: string;
+    pickupLatitude?: number;
+    pickupLongitude?: number;
     dropAddress: string;
+    destinationLatitude?: number;
+    destinationLongitude?: number;
+    distanceKm?: number;
+    etaMinutes?: number;
     dropOtp: string;
     packageId?: string;
     trackingToken: string;
@@ -129,6 +143,10 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     execution: { dropOtp: string | null } | null;
   }> {
     return this.prisma.$transaction(async (tx) => {
+      await assertDriverTripSchedule(tx, params.driverId, {
+        start: params.scheduledAt,
+        etaMinutes: params.etaMinutes ?? 30,
+      });
       const trip = await tx.trip.create({
         data: {
           code: params.tripCode,
@@ -147,16 +165,16 @@ export class B2CTripsRepository implements IB2CTripsRepository {
       const route = await tx.tripRoute.create({
         data: {
           tripId: trip.id,
-          pickupLatitude: new Prisma.Decimal(9.9816),
-          pickupLongitude: new Prisma.Decimal(76.2999),
-          destinationLatitude: new Prisma.Decimal(10.0159),
-          destinationLongitude: new Prisma.Decimal(76.3419),
+          pickupLatitude: new Prisma.Decimal(params.pickupLatitude ?? 9.9816),
+          pickupLongitude: new Prisma.Decimal(params.pickupLongitude ?? 76.2999),
+          destinationLatitude: new Prisma.Decimal(params.destinationLatitude ?? 10.0159),
+          destinationLongitude: new Prisma.Decimal(params.destinationLongitude ?? 76.3419),
           pickupAddress: params.pickupAddress,
           dropAddress: params.dropAddress,
           routeShortLabel: `${params.pickupAddress.slice(0, 20)} -> ${params.dropAddress.slice(0, 20)}`,
           vehicleNeeded: 'Car',
-          distanceKm: new Prisma.Decimal(10.0),
-          etaMinutes: 30,
+          distanceKm: new Prisma.Decimal(params.distanceKm ?? 10.0),
+          etaMinutes: params.etaMinutes ?? 30,
         },
         select: { pickupAddress: true, dropAddress: true },
       });
@@ -290,17 +308,31 @@ export class B2CTripsRepository implements IB2CTripsRepository {
     });
   }
 
-  async markTripInvoiced(tripId: string, invoicedAt: Date): Promise<void> {
-    await this.prisma.b2CTripDetail.update({
-      where: { tripId },
-      data: { invoicedAt },
+  async markTripInvoiced(tripId: string, invoice: B2CInvoiceResponse): Promise<B2CInvoiceResponse> {
+    const { invoicedAt, ...snapshot } = invoice;
+    const written = await this.prisma.b2CTripDetail.updateMany({
+      where: { tripId, invoicedAt: null },
+      data: { invoicedAt, invoiceSnapshot: snapshot },
     });
+    if (written.count === 1) return invoice;
+    const existing = await this.prisma.b2CTripDetail.findUniqueOrThrow({
+      where: { tripId },
+      select: { invoicedAt: true, invoiceSnapshot: true },
+    });
+    if (!existing.invoicedAt || !existing.invoiceSnapshot) {
+      throw new ConflictError('The invoice snapshot could not be recorded.');
+    }
+    return { ...(existing.invoiceSnapshot as Omit<B2CInvoiceResponse, 'invoicedAt'>), invoicedAt: existing.invoicedAt };
   }
 
-  async listB2CTrips(params: { page: number; limit: number }): Promise<{ items: any[]; total: number }> {
+  async listB2CTrips(params: { page: number; limit: number; regionIds?: string[] }): Promise<{ items: any[]; total: number }> {
     const skip = (params.page - 1) * params.limit;
+    const where: Prisma.B2CTripDetailWhereInput | undefined = params.regionIds
+      ? { trip: { pickupRegionId: { in: params.regionIds } } }
+      : undefined;
     const [items, total] = await Promise.all([
       this.prisma.b2CTripDetail.findMany({
+        where,
         skip,
         take: params.limit,
         orderBy: { createdAt: 'desc' },
@@ -321,9 +353,9 @@ export class B2CTripsRepository implements IB2CTripsRepository {
           },
         },
       }),
-      this.prisma.b2CTripDetail.count(),
+      this.prisma.b2CTripDetail.count({ where }),
     ]);
 
-    return { items, total };
+    return { items: items.map(({ invoiceSnapshot: _snapshot, ...detail }) => detail), total };
   }
 }

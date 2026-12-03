@@ -18,7 +18,7 @@ The system orchestrates corporate clients, commercial drivers, and central opera
    2. Driver Allocation ───────────► Matched by vehicle class & duty status (ASSIGNED)
                │
                ▼
-   3. Trip Execution ──────────────► Pre-trip selfie -> Slide-to-Start -> Live GPS Tracking & Expenses
+   3. Trip Execution ──────────────► Pre-trip selfie -> Slide-to-Start -> Trip Status & Expenses
                │
                ▼
    4. Destination Delivery ────────► Receiving dock submits Drop OTP -> Trip CLOSED -> Wallet Credit
@@ -67,7 +67,7 @@ The system orchestrates corporate clients, commercial drivers, and central opera
 2. **Trip Departure**:
    - Driver drags the horizontal **"Slide to Start Trip"** bar.
    - Trip status updates to `ONGOING` on all dashboards (Admin Panel, B2B Portal, Driver App).
-   - Real-time GPS coordinates and odometer pings begin streaming to central operations.
+   - The trip moves to `ONGOING` and appears in the active trips roster.
 3. **In-Transit Expenses**:
    - Mid-route road expenses (tolls, fuel, parking) are logged directly in the mobile app with amount, category, and receipt photograph.
    - Receipts are stored in the local SQLite queue during cellular dead zones and synchronized automatically once network connectivity is restored.
@@ -85,20 +85,20 @@ The system orchestrates corporate clients, commercial drivers, and central opera
 
 ### 2.4 Workflow 4: Road Incident, Vehicle Replacement & Trip Recovery
 
-1. **Incident Notification**:
-   - If a driver encounters a mechanical breakdown, flat tire, accident, or road closure, they tap **"Report Concern"** on the mobile app.
-   - The alert appears immediately on the Admin Concerns Desk (`/concerns`) with vehicle location, issue description, and driver phone link.
-2. **Triage & Operations Assessment**:
+1. **Incident intake and triage**:
+   - The driver contacts operations through Help & Support for trip issues before departure or during transit.
    - Dispatcher contacts the driver to verify physical safety, cargo integrity, and vehicle condition.
    - If the vehicle is inoperable but cargo is intact, the dispatcher initiates a mid-transit vehicle replacement.
-3. **Mid-Transit Vehicle Replacement & Reassignment**:
-   - **Vehicle Breakdown (Pit-Stop Fleet Swap)**: Dispatcher opens the Vehicle Replacement Desk (`PATCH /api/v1/admin/telemetry/live-trips/:tripId/replace-vehicle`), selects an idle registered fleet vehicle from the corporate partner's inventory, logs the stranded GPS coordinates, and dispatches the replacement vehicle. Cargo is transferred to the new vehicle, and the trip proceeds to destination under the existing Destination Drop OTP.
+2. **Mid-Transit Vehicle Replacement & Reassignment**:
+   - **Vehicle Breakdown (Pit-Stop Fleet Swap)**: Dispatcher opens the Vehicle Replacement Desk (`PATCH /api/v1/staff/trips/:tripId/replace-vehicle`), selects an idle registered fleet vehicle from the corporate partner's inventory, logs the stranded GPS coordinates, and dispatches the replacement vehicle. Cargo is transferred to the new vehicle, and the trip proceeds to destination under the existing Destination Drop OTP.
    - **Driver Incapacitation**: If the driver is unable to continue but the vehicle is operational, the dispatcher reassigns the trip to another certified driver (`POST /api/v1/admin/trips/:id/reassign`).
    - **Trip Recovery Lifecycle**: If the delivery cannot be completed, the dispatcher transitions the trip to `INTERRUPTED` (`POST /api/v1/admin/trips/:id/interrupt`), `FAILED` (`POST /api/v1/admin/trips/:id/fail`), or `CANCELLED` (`POST /api/v1/admin/trips/:id/cancel`).
 
 ---
 
 ### 2.5 Workflow 5: Monthly Billing & Two-Person Verification (Rule INV-4)
+
+See the [two-person invoice approval rule](../business-rules/business-rules-and-use-cases.md#situation-13-dual-admin-month-end-invoicing-creator-sign-off---verifier-co-sign---publish) for policy and exceptions.
 
 1. **Billing Cycle Aggregation**:
    - At calendar month-end, operations administrators access the Billing & Invoicing Workbench (`/invoices`).

@@ -37,7 +37,7 @@ class OnboardingStatusModel {
                 pincode: locationJson['pincode'] as String? ?? '',
                 locality: locationJson['locality'] as String?,
               ),
-        vehicle: vehicleJson == null
+            vehicle: vehicleJson == null
             ? null
             : VehicleDetails(
                 vehicleType: _parseVehicleType(
@@ -46,6 +46,7 @@ class OnboardingStatusModel {
                 vehicleNumber: vehicleJson['vehicleNumber'] as String? ?? '',
                 vehicleModel: vehicleJson['vehicleModel'] as String?,
               ),
+        addressCompleted: data['addressCompleted'] as bool? ?? false,
         documents: docsJson
             .whereType<Map<String, dynamic>>()
             .map(_parseDocument)

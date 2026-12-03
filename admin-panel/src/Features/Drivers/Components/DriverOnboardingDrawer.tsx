@@ -2,22 +2,26 @@ import React, { useState } from 'react'
 import {
   X,
   MapPin,
-  Car,
+  Phone,
+  Mail,
   CheckCircle2,
   XCircle,
-  ExternalLink,
   ShieldCheck,
   AlertTriangle,
   Eye,
   Building2,
   CreditCard,
-  Send,
   RotateCcw,
   Square,
   Clock,
+  Calendar,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { Alert } from '@/Components/Ui/Alert'
+import { Drawer } from '@/Components/Ui/Drawer'
+import { Modal } from '@/Components/Ui/Modal'
+import { Select } from '@/Components/Ui/Select'
+import { formatOnboardingDate, getOnboardingNextAction, REQUIRED_ONBOARDING_DOCUMENTS } from '@/Features/Drivers/Utils/OnboardingReview'
 import {
   useOnboardingDocuments,
   useSubmitBatchReview,
@@ -26,6 +30,7 @@ import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
 import { RejectDocumentDraftModal } from './RejectDocumentDraftModal'
 import { DocumentViewerModal } from './DocumentViewerModal'
+import { FirstWeekAvailabilityModal } from './FirstWeekAvailabilityModal'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import type {
@@ -66,58 +71,12 @@ interface DriverOnboardingDrawerProps {
   driver: Driver | null
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
 }
-
-const REQUIRED_6_DOCUMENTS: Array<{
-  type: 'PCC' | 'PAN' | 'AADHAAR' | 'DRIVING_LICENCE'
-  side: DriverDocumentSide
-  label: string
-  description: string
-}> = [
-  {
-    type: 'PCC',
-    side: 'SINGLE',
-    label: 'Police Clearance Certificate (PCC)',
-    description: 'Official criminal background verification certificate',
-  },
-  {
-    type: 'PAN',
-    side: 'SINGLE',
-    label: 'Permanent Account Number (PAN)',
-    description: 'Income Tax Department PAN identification card',
-  },
-  {
-    type: 'AADHAAR',
-    side: 'FRONT',
-    label: 'Aadhaar Card (Front Face)',
-    description: 'UIDAI government photo identification (front)',
-  },
-  {
-    type: 'AADHAAR',
-    side: 'BACK',
-    label: 'Aadhaar Card (Back / Address)',
-    description: 'UIDAI residential address & QR code verification',
-  },
-  {
-    type: 'DRIVING_LICENCE',
-    side: 'FRONT',
-    label: 'Commercial Driving Licence (Front)',
-    description: 'Valid RTO motor driving licence card (front face)',
-  },
-  {
-    type: 'DRIVING_LICENCE',
-    side: 'BACK',
-    label: 'Commercial Driving Licence (Back)',
-    description: 'RTO vehicle endorsement categories & validity dates',
-  },
-]
 
 export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
   driver,
   isOpen,
   onClose,
-  onSuccess,
 }) => {
   const [actionError, setActionError] = useState<string | null>(null)
   const [viewingDoc, setViewingDoc] = useState<DriverDocumentItem | null>(null)
@@ -135,13 +94,16 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     documentItem?: DriverDocumentItem | null
     isBank?: boolean
   } | null>(null)
+  const [showFirstWeekModal, setShowFirstWeekModal] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [docStatusFilter, setDocStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'MISSING'>('ALL')
 
   const batchReviewMutation = useSubmitBatchReview()
 
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
   const availableRegions = regionsData?.items || []
 
-  const { data: onboardingData, refetch } = useOnboardingDocuments(driver?.id || '', {
+  const { data: onboardingData, isError, isFetching, refetch } = useOnboardingDocuments(driver?.id || '', {
     enabled: isOpen && Boolean(driver?.id),
   })
 
@@ -153,6 +115,12 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     setDraftDecisions({})
     setDraftBankDecision(null)
     setActionError(null)
+    setShowFirstWeekModal(false)
+    setConfirmDiscard(false)
+    setDraftRejectTarget(null)
+    setIsDocModalOpen(false)
+    setViewingDoc(null)
+    setDocStatusFilter('ALL')
   }
 
   if (!isOpen || !driver) return null
@@ -200,7 +168,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
   }
 
   // 6 KYC Document Slots
-  const approvedKycCount = REQUIRED_6_DOCUMENTS.filter((slot) => {
+  const approvedKycCount = REQUIRED_ONBOARDING_DOCUMENTS.filter((slot) => {
     const doc = getDocSlot(slot.type, slot.side)
     const effective = getEffectiveStatus(slot.type, slot.side, doc)
     return effective.status === 'APPROVED'
@@ -215,12 +183,50 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
   const TOTAL_DOCUMENTS_COUNT = onboardingData?.compliance?.totalRequired ?? 7
   const approvedCount = approvedKycCount + (isBankApproved ? 1 : 0)
-  const allApproved = approvedCount === TOTAL_DOCUMENTS_COUNT
-  const canActivate = allApproved || approvedKycCount === 6
+  const progressPercent = TOTAL_DOCUMENTS_COUNT > 0
+    ? Math.min(100, Math.round((approvedCount / TOTAL_DOCUMENTS_COUNT) * 100))
+    : 0
+  const canActivate = approvedKycCount === REQUIRED_ONBOARDING_DOCUMENTS.length &&
+    (activeDriver.status === 'PENDING_ONBOARDING' || activeDriver.status === 'PENDING_REVIEW')
   const isAlreadyActive = activeDriver.status === 'ACTIVE'
-  const hasStagedDecisions =
-    Object.keys(draftDecisions).length > 0 || draftBankDecision !== null
-  const canSubmit = hasStagedDecisions || (canActivate && !isAlreadyActive)
+  const draftCount = Object.keys(draftDecisions).length + Number(Boolean(draftBankDecision))
+  const hasStagedDecisions = draftCount > 0
+  const canSubmit = hasStagedDecisions || canActivate
+  const nextAction = getOnboardingNextAction({ ...activeDriver, documents: activeDocuments })
+
+  const matchesStatusFilter = (status: string) => {
+    if (docStatusFilter === 'ALL') return true
+    if (docStatusFilter === 'MISSING') {
+      return status === 'PENDING_UPLOAD' || status === 'MISSING' || status === 'NOT_UPLOADED'
+    }
+    if (docStatusFilter === 'PENDING') {
+      return (
+        status === 'PENDING_REVIEW' ||
+        status === 'UNDER_REVIEW' ||
+        status === 'UPLOADED' ||
+        status === 'RE_UPLOADED'
+      )
+    }
+    return status === docStatusFilter
+  }
+
+  const filteredChecklistSlots = REQUIRED_ONBOARDING_DOCUMENTS.map((slot, index) => ({
+    slot,
+    itemNumber: index + 1,
+  })).filter(({ slot }) => {
+    const doc = getDocSlot(slot.type, slot.side)
+    const effective = getEffectiveStatus(slot.type, slot.side, doc)
+    return matchesStatusFilter(effective.status)
+  })
+
+  const bankEffectiveStatus = draftBankDecision?.status || bankDocument?.status || 'MISSING'
+  const showBankSection = matchesStatusFilter(bankEffectiveStatus)
+
+  const requestClose = () => {
+    if (batchReviewMutation.isPending || isDocModalOpen || draftRejectTarget || showFirstWeekModal || confirmDiscard) return
+    if (hasStagedDecisions) setConfirmDiscard(true)
+    else onClose()
+  }
 
   // Draft checkbox toggle for approval: Mark as Verified
   const handleToggleApproveDraft = (
@@ -277,7 +283,8 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
   }
 
   // Submit batch review to POST /api/v1/admin/driver-onboarding/:id/submit
-  const handleSubmitBatchReview = async (autoActivate = true) => {
+  const handleSubmitBatchReview = async () => {
+    if (!onboardingData || isError || isFetching || batchReviewMutation.isPending) return
     setActionError(null)
 
     // Build reviews array
@@ -295,7 +302,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
     if (reviews.length === 0 && !draftBankDecision) {
       if (canActivate) {
         // Submit all 6 as approved to ensure activation
-        reviews = REQUIRED_6_DOCUMENTS.map((slot) => ({
+        reviews = REQUIRED_ONBOARDING_DOCUMENTS.map((slot) => ({
           documentType: slot.type,
           side: slot.side,
           status: 'APPROVED',
@@ -317,18 +324,17 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               ...(draftBankDecision.rejectionReason ? { rejectionReason: draftBankDecision.rejectionReason } : {}),
             }
           : undefined,
-        autoActivate,
+        autoActivate: canActivate,
       })
 
-      toast.success(res.message || 'Batch review submitted successfully.')
       setDraftDecisions({})
       setDraftBankDecision(null)
-      refetch()
-      onSuccess?.()
 
       if (res.activated) {
-        toast.success(`Driver ${activeDriver.fullName || activeDriver.driverCode} is now active in fleet.`)
-        onClose()
+        toast.success(res.message || `Driver ${activeDriver.fullName || activeDriver.driverCode} is now active.`)
+        setShowFirstWeekModal(true)
+      } else {
+        toast.success(res.message || 'Review saved.')
       }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to submit batch review.')
@@ -375,28 +381,19 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Drawer Container */}
-      <aside
-        className="fixed top-0 right-0 bottom-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] bg-surface border-l border-border z-50 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200"
-        aria-modal="true"
-        role="dialog"
-      >
-        {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-border flex items-start justify-between bg-surface shrink-0 gap-3">
-          <div className="flex items-start gap-3.5 min-w-0">
+      <Drawer isOpen onClose={requestClose} ariaLabel={`KYC review for ${activeDriver.fullName}`} widthClassName="w-full sm:w-[min(100%,660px)]">
+        <header className="shrink-0 flex items-start justify-between gap-3 border-b border-border bg-gradient-to-br from-info-bg/90 via-surface to-surface p-4 sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-3.5">
             {/* Driver Profile Photo Avatar */}
-            <div
+            <button
+              type="button"
+              disabled={!effectiveProfileImageUrl}
+              aria-label="View profile photo"
               onClick={() => {
                 if (!effectiveProfileImageUrl) return
                 setViewingDoc({
                   id: 'profile-photo',
-                  documentType: 'PASSBOOK' as unknown as DriverDocumentType,
+                  documentType: 'PASSBOOK',
                   side: 'SINGLE',
                   status: 'APPROVED',
                   originalFileName: `${activeDriver.fullName || 'driver'}-profile.jpg`,
@@ -406,7 +403,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                 setIsDocModalOpen(true)
               }}
               title={effectiveProfileImageUrl ? 'Click to inspect profile photo' : undefined}
-              className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-purple-50 border border-purple-200/80 flex items-center justify-center shrink-0 shadow-xs ${
+              className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-gradient-to-br from-info-bg to-primary/15 border border-primary/20 flex items-center justify-center shrink-0 shadow-2xs ${
                 effectiveProfileImageUrl ? 'cursor-pointer hover:ring-2 hover:ring-primary/40 transition-all' : ''
               }`}
             >
@@ -429,74 +426,74 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               >
                 {(activeDriver.fullName?.trim() || 'DR').slice(0, 2).toUpperCase()}
               </span>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-1 rounded-md border border-purple-200">
-                  {activeDriver.driverCode}
-                </span>
-                <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                    activeDriver.status === 'ACTIVE'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : activeDriver.status === 'PENDING_REVIEW'
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                      : 'bg-gray-100 text-gray-700 border border-gray-200'
-                  }`}
-                >
-                  {(activeDriver.status || 'UNKNOWN').replace(/_/g, ' ')}
-                </span>
-                {hasStagedDecisions && (
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-[#6F2794] border border-purple-200 animate-pulse">
-                    Draft Decisions Active ({Object.keys(draftDecisions).length + (draftBankDecision ? 1 : 0)})
+            </button>
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-mono text-xs font-semibold text-primary tracking-wide">{activeDriver.driverCode}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="break-words text-lg font-bold text-text tracking-tight">{activeDriver.fullName}</h2>
+                {nextAction.actor && (
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      nextAction.actor === 'Driver'
+                        ? 'border-warning-border bg-warning-bg text-warning-text'
+                        : 'border-info-border bg-info-bg text-info-text'
+                    }`}
+                  >
+                    {nextAction.actor}
                   </span>
                 )}
               </div>
-              <h2 className="text-xl font-bold text-text mt-1.5 truncate">
-                {activeDriver.fullName || 'Applicant Driver'}
-              </h2>
-              <p className="text-xs text-text-muted mt-0.5">
-                KYC Document Verification Desk • Submitted on{' '}
-                {new Date(activeDriver.createdAt).toLocaleDateString('en-IN')}
+              <p className="flex items-center gap-1.5 text-xs text-text-muted">
+                <Calendar className="size-3.5 text-primary/70 shrink-0" aria-hidden="true" />
+                <span>Submitted on {formatOnboardingDate(driver.createdAt)}</span>
               </p>
             </div>
           </div>
-
-          <button
-            onClick={onClose}
-            className="p-2 text-text-muted hover:text-text hover:bg-page rounded-xl transition-colors cursor-pointer shrink-0"
-            title="Close Drawer"
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Close KYC review"
+            onClick={requestClose}
+            disabled={batchReviewMutation.isPending}
+            className="h-8 w-8 p-0 rounded-xl shrink-0"
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+            <X className="size-4" />
+          </Button>
+        </header>
 
-        {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {actionError && <Alert variant="error">{actionError}</Alert>}
-
-          {/* Quick Summary Strip: Contact & Location */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-gray-50/80 rounded-2xl border border-border text-xs">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-purple-100 text-primary flex items-center justify-center shrink-0">
-                <Car className="w-4 h-4" />
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-page/40 p-4 sm:px-6 sm:py-5">
+          {/* 3-Card Contact & Zone Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                <Phone className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
-                  Contact Information
-                </span>
-                <p className="font-mono text-xs text-text font-bold mt-0.5">{activeDriver.phone}</p>
-                <p className="text-xs text-text-muted truncate">{activeDriver.email || '—'}</p>
+                <span className="text-[11px] font-medium text-text-muted block">Phone</span>
+                <p className="font-mono text-xs font-bold text-text tabular-nums truncate mt-0.5">
+                  {activeDriver.phone || '—'}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100/70 text-emerald-700 flex items-center justify-center shrink-0">
-                <MapPin className="w-4 h-4" />
+            <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                <Mail className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
+                <span className="text-[11px] font-medium text-text-muted block">Email</span>
+                <p className="text-xs font-semibold text-text truncate mt-0.5" title={activeDriver.email || undefined}>
+                  {activeDriver.email || '—'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-info-bg text-primary border border-info-border/70 flex items-center justify-center shrink-0">
+                <MapPin className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] font-medium text-text-muted block">
                   {driverRegions.length > 1 ? 'Operating Regions' : 'Preferred Zone'}
                 </span>
                 {driverRegions.length > 1 ? (
@@ -504,70 +501,107 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                     {driverRegions.map((reg) => (
                       <span
                         key={reg}
-                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                        className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-info-bg text-primary border border-info-border"
                       >
                         {reg}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm font-bold text-text">
+                  <p className="text-xs font-bold text-text truncate mt-0.5">
                     {driverRegions[0] || activeDriver.zone || activeDriver.preferredZone || activeDriver.district || '—'}
-                  </p>
-                )}
-                {activeDriver.locality && (
-                  <p className="text-xs text-text-muted truncate">
-                    {activeDriver.locality}
                   </p>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Verification Progress Bar */}
-          <div className="p-4 bg-purple-50/60 border border-purple-200/80 rounded-2xl">
-            <div className="flex items-center justify-between text-xs mb-2">
-              <span className="font-bold text-primary-dark flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-primary" />
-                Onboarding Verification Checklist
-              </span>
-              <span className="font-bold text-primary">
-                {approvedCount} of {TOTAL_DOCUMENTS_COUNT} Documents Approved
+          {isError && (
+            <Alert variant="error" title="Couldn’t load verification documents">
+              <p>Retry to refresh the documents before saving a review.</p>
+              <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()} className="mt-2">Retry</Button>
+            </Alert>
+          )}
+          {!onboardingData && !isError && (
+            <p role="status" className="text-sm text-text-muted">Loading verification documents…</p>
+          )}
+          {onboardingData && !isError && (
+          <fieldset disabled={batchReviewMutation.isPending} className="min-w-0 space-y-4">
+          <section aria-label="Verification progress" className="rounded-2xl border border-info-border/80 bg-info-bg/35 p-3.5 sm:p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-surface border border-info-border text-primary shadow-2xs">
+                  <ShieldCheck className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <span className="text-[11px] font-medium text-text-muted block">Onboarding Progress</span>
+                  <span className="text-xs sm:text-sm font-bold tabular-nums text-text block truncate">
+                    {approvedCount} of {TOTAL_DOCUMENTS_COUNT} Documents Approved
+                  </span>
+                </div>
+              </div>
+              <span className="text-xs font-bold tabular-nums text-primary shrink-0">
+                {progressPercent}%
               </span>
             </div>
-            <div className="w-full bg-purple-200/50 h-2 rounded-full overflow-hidden">
+            <div
+              role="progressbar"
+              aria-label="Documents approved including passbook"
+              aria-valuemin={0}
+              aria-valuemax={TOTAL_DOCUMENTS_COUNT}
+              aria-valuenow={Math.min(approvedCount, TOTAL_DOCUMENTS_COUNT)}
+              className="h-1.5 overflow-hidden rounded-full bg-primary/10"
+            >
               <div
-                className="bg-primary h-full rounded-full transition-all duration-300"
-                style={{ width: `${(approvedCount / TOTAL_DOCUMENTS_COUNT) * 100}%` }}
+                className={`h-full rounded-full transition-all duration-300 ${
+                  approvedCount >= TOTAL_DOCUMENTS_COUNT
+                    ? 'bg-emerald-500'
+                    : 'bg-gradient-to-r from-primary to-accent'
+                }`}
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
-            {allApproved && !isAlreadyActive && (
-              <p className="text-[11px] text-emerald-700 font-semibold mt-2 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                All 7 document items verified. Ready to submit and activate into fleet.
-              </p>
-            )}
-          </div>
+          </section>
 
-          {/* 7 Documents Checklist Cards */}
+          {/* 7 Documents Checklist */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                Document Inspection Checklist (7 Items)
+                Document Inspection Checklist ({TOTAL_DOCUMENTS_COUNT} Items)
               </h3>
-              {hasStagedDecisions && (
-                <button
-                  type="button"
-                  onClick={handleResetAllDrafts}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-muted hover:text-text cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  Reset Decisions
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {hasStagedDecisions && (
+                  <button
+                    type="button"
+                    onClick={handleResetAllDrafts}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-muted hover:text-text cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset Decisions
+                  </button>
+                )}
+                <div className="w-36">
+                  <Select
+                    size="sm"
+                    value={docStatusFilter}
+                    onChange={(val) =>
+                      setDocStatusFilter(val as 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'MISSING')
+                    }
+                    options={[
+                      { value: 'ALL', label: 'All Status' },
+                      { value: 'PENDING', label: 'Pending' },
+                      { value: 'APPROVED', label: 'Verified' },
+                      { value: 'REJECTED', label: 'Rejected' },
+                      { value: 'MISSING', label: 'Not Uploaded' },
+                    ]}
+                  />
+                </div>
+              </div>
             </div>
 
-            {REQUIRED_6_DOCUMENTS.map((slot, index) => {
+            {filteredChecklistSlots.length > 0 && (
+            <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-2xs">
+            {filteredChecklistSlots.map(({ slot, itemNumber }) => {
               const doc = getDocSlot(slot.type, slot.side)
               const isDocUploaded = isDocumentUploaded(doc)
               const effective = getEffectiveStatus(slot.type, slot.side, doc)
@@ -575,28 +609,56 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
               const isDraft = effective.isDraft
               const isApproved = status === 'APPROVED'
 
+              if (isApproved && !isDraft) {
+                return (
+                  <div
+                    key={`${slot.type}-${slot.side}`}
+                    className="border-b border-border last:border-b-0 px-3.5 py-2.5 sm:px-4 bg-emerald-50/15 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-bold text-[11px] shrink-0 tabular-nums">
+                        {itemNumber}
+                      </span>
+                      <h4 className="text-xs sm:text-sm font-medium text-text truncate">{slot.label}</h4>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {renderDocumentBadge(status, false)}
+                      {isDocUploaded && doc?.viewUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setViewingDoc(doc)
+                            setIsDocModalOpen(true)
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-info-bg hover:bg-primary/15 px-2.5 py-1 rounded-lg border border-info-border transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View File
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              }
+
               return (
                 <div
                   key={`${slot.type}-${slot.side}`}
-                  className={`p-4 rounded-xl border transition-all space-y-3 ${
-                    isDraft
-                      ? isApproved
-                        ? 'border-emerald-300 bg-emerald-50/20 shadow-2xs'
-                        : 'border-rose-300 bg-rose-50/20 shadow-2xs'
-                      : isApproved
-                      ? 'border-emerald-200/80 bg-emerald-50/10'
-                      : 'border-border bg-surface hover:border-gray-300'
+                  className={`border-b border-border last:border-b-0 p-3.5 sm:p-4 transition-colors space-y-2.5 ${
+                    isDraft && isApproved
+                      ? 'bg-emerald-50/25'
+                      : 'hover:bg-page/40'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                        {index + 1}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-page border border-border text-text-muted flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 tabular-nums">
+                        {itemNumber}
                       </div>
-                      <div>
-                        <h4 className="text-sm font-bold text-text">{slot.label}</h4>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-text">{slot.label}</h4>
                         {isDocUploaded && doc?.submittedAt && (
-                          <div className="text-[11px] text-text-muted flex items-center gap-1.5 mt-1">
+                          <div className="text-[11px] text-text-muted flex items-center gap-1.5 mt-0.5">
                             <span>
                               Uploaded:{' '}
                               <strong className="text-text font-medium">
@@ -608,31 +670,23 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                       </div>
                     </div>
 
-                    {/* View Document Action */}
-                    {isDocUploaded && doc?.viewUrl && (
-                      <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Status + View Document Actions */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isDocUploaded && renderDocumentBadge(status, isDraft)}
+                      {isDocUploaded && doc?.viewUrl && (
                         <button
                           type="button"
                           onClick={() => {
                             setViewingDoc(doc)
                             setIsDocModalOpen(true)
                           }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-purple-50 hover:bg-purple-100 px-2.5 py-1.5 rounded-lg border border-purple-200 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-info-bg hover:bg-primary/15 px-2.5 py-1.5 rounded-lg border border-info-border transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           View File
                         </button>
-                        <a
-                          href={doc.viewUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="p-1.5 text-text-muted hover:text-primary hover:bg-page rounded-lg transition-colors"
-                          title="Open original file in new tab"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   {/* Rejection Reason if any */}
@@ -651,118 +705,103 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
-                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="p-2.5 bg-danger-bg border border-danger-border rounded-lg text-xs text-danger-text flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                         <div>
                           <span className="font-bold">
                             {isDraft ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
                           </span>
                           <span>{effective.rejectionReason}</span>
-                          <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
                         </div>
                       </div>
                     )
                   )}
 
-                  {/* Document Decision Actions & Status in Bottom Right */}
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
+                  {/* Document Decision Actions */}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60 flex-wrap">
                     {!isDocUploaded ? (
                       <span className="text-xs text-text-muted italic">Document not uploaded yet</span>
-                    ) : isApproved && !isDraft ? (
-                      <>
-                        <div />
-                        <div className="ml-auto">
-                          {renderDocumentBadge(status, false)}
-                        </div>
-                      </>
                     ) : isDraft && isApproved ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleStageReset(slot.type, slot.side)}
-                          className="text-text-muted hover:text-text text-xs cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                          Reset
-                        </Button>
-                        <div className="ml-auto">
-                          {renderDocumentBadge(status, true)}
-                        </div>
-                      </>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleStageReset(slot.type, slot.side)}
+                        className="text-text-muted hover:text-text text-xs cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                        Reset
+                      </Button>
                     ) : (
-                      <>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {/* Left: Mark as Verified Checkbox */}
-                          <label
-                            className="inline-flex items-center gap-2 text-xs font-semibold select-none cursor-pointer px-2.5 py-1.5 rounded-lg transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={false}
-                              onChange={() => handleToggleApproveDraft(slot.type, slot.side, doc)}
-                              className="sr-only"
-                            />
-                            <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                            <span>Mark as Verified</span>
-                          </label>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <label
+                          className="inline-flex items-center gap-2 text-xs font-semibold select-none cursor-pointer px-2.5 py-1.5 rounded-lg transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={false}
+                            onChange={() => handleToggleApproveDraft(slot.type, slot.side, doc)}
+                            className="sr-only"
+                          />
+                          <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                          <span>Mark as Verified</span>
+                        </label>
 
-                          {/* Right: Actions */}
-                          {isDraft && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleStageReset(slot.type, slot.side)}
-                              className="text-text-muted hover:text-text text-xs cursor-pointer"
-                            >
-                              Reset
-                            </Button>
-                          )}
-
+                        {isDraft && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              setDraftRejectTarget({
-                                slot: { type: slot.type, side: slot.side, label: slot.label },
-                                documentItem: doc,
-                              })
-                            }
-                            className={`text-xs font-semibold cursor-pointer ${
-                              status === 'REJECTED'
-                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                : 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
-                            }`}
+                            onClick={() => handleStageReset(slot.type, slot.side)}
+                            className="text-text-muted hover:text-text text-xs cursor-pointer"
                           >
-                            <XCircle className="w-3.5 h-3.5 mr-1" />
-                            {status === 'REJECTED' ? 'Edit Rejection' : 'Reject with Reason'}
+                            Reset
                           </Button>
-                        </div>
-
-                        {/* Status badge in Bottom Right (only when not rejected) */}
-                        {status !== 'REJECTED' && (
-                          <div className="ml-auto">
-                            {renderDocumentBadge(status, isDraft)}
-                          </div>
                         )}
-                      </>
+
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setDraftRejectTarget({
+                              slot: { type: slot.type, side: slot.side, label: slot.label },
+                              documentItem: doc,
+                            })
+                          }
+                          className={`text-xs font-semibold cursor-pointer ${
+                            status === 'REJECTED'
+                              ? 'bg-danger-bg text-danger-text border border-danger-border'
+                              : 'text-danger-hover hover:bg-danger-bg hover:text-danger-text'
+                          }`}
+                        >
+                          <XCircle className="w-3.5 h-3.5 mr-1" />
+                          {status === 'REJECTED' ? 'Edit Rejection' : 'Reject with Reason'}
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </div>
               )
             })}
+            </div>
+            )}
+
+            {filteredChecklistSlots.length === 0 && !showBankSection && (
+              <div className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center text-xs text-text-muted">
+                No documents match the selected status.
+              </div>
+            )}
           </div>
 
           {/* Payout Bank Details Section (Item 7) */}
-          <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3.5 shadow-2xs">
-            <div className="flex items-center justify-between">
+          {showBankSection && (
+          <div className="p-4 rounded-2xl border border-border bg-surface space-y-3.5 shadow-2xs">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-page border border-border text-text-muted flex items-center justify-center font-bold text-xs shrink-0 tabular-nums">
                   7
                 </div>
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-primary" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-text">
                     Payout Bank Account & Passbook
                   </h3>
                 </div>
@@ -809,23 +848,28 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                       </span>
                     </div>
 
-                    {isBankDocUploaded && bankDocument?.viewUrl && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setViewingDoc(bankDocument as unknown as DriverDocumentItem)
-                          setIsDocModalOpen(true)
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-purple-50 px-2.5 py-1.5 rounded-lg border border-purple-200 transition-colors cursor-pointer shrink-0"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        View File
-                      </button>
+                    {isBankDocUploaded && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {renderDocumentBadge(bankEffectiveStatus, Boolean(draftBankDecision))}
+                        {bankDocument?.viewUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingDoc(bankDocument as unknown as DriverDocumentItem)
+                              setIsDocModalOpen(true)
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark bg-info-bg hover:bg-primary/15 px-2.5 py-1.5 rounded-lg border border-info-border transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            View File
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
 
                   {!isBankDocUploaded ? (
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                    <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-xs text-text-muted italic">Document not uploaded yet</span>
                     </div>
                   ) : (
@@ -846,30 +890,22 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                             </div>
                           </div>
                         ) : (
-                          <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-start gap-2">
-                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <div className="p-2.5 bg-danger-bg border border-danger-border rounded-lg text-xs text-danger-text flex items-start gap-2">
+                            <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                             <div>
                               <span className="font-bold">
                                 {draftBankDecision ? 'Draft Rejection Reason: ' : 'Rejection Reason: '}
                               </span>
                               <span>{draftBankDecision?.rejectionReason || bankDocument?.rejectionReason}</span>
-                              <p className="text-[11px] text-rose-600 font-medium mt-0.5">Driver must re-upload a valid document.</p>
                             </div>
                           </div>
                         )
                       )}
 
-                      {/* Bottom Actions & Status in Bottom Right */}
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                        {!draftBankDecision && bankDocument?.status === 'APPROVED' ? (
-                          <>
-                            <div />
-                            <div className="ml-auto">
-                              {renderDocumentBadge('APPROVED', false)}
-                            </div>
-                          </>
-                        ) : draftBankDecision?.status === 'APPROVED' ? (
-                          <>
+                      {/* Bottom Actions */}
+                      {(!draftBankDecision && bankDocument?.status === 'APPROVED') ? null : (
+                        <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2 flex-wrap">
+                          {draftBankDecision?.status === 'APPROVED' ? (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -879,15 +915,10 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                               <RotateCcw className="w-3.5 h-3.5 mr-1" />
                               Reset
                             </Button>
-                            <div className="ml-auto">
-                              {renderDocumentBadge('APPROVED', true)}
-                            </div>
-                          </>
-                        ) : (
-                          <>
+                          ) : (
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <label
-                                className="inline-flex items-center gap-1.5 text-xs font-semibold select-none cursor-pointer px-2 py-1 rounded-md transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                className="inline-flex items-center gap-2 text-xs font-semibold select-none cursor-pointer px-2.5 py-1.5 rounded-lg transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                               >
                                 <input
                                   type="checkbox"
@@ -897,7 +928,7 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                                   }}
                                   className="sr-only"
                                 />
-                                <Square className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <Square className="w-4 h-4 text-slate-400 shrink-0" />
                                 <span>Mark as Verified</span>
                               </label>
 
@@ -924,8 +955,8 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                                 }
                                 className={`text-xs font-semibold cursor-pointer ${
                                   (draftBankDecision?.status || bankDocument?.status) === 'REJECTED'
-                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                    : 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
+                                    ? 'bg-danger-bg text-danger-text border border-danger-border'
+                                    : 'text-danger-hover hover:bg-danger-bg hover:text-danger-text'
                                 }`}
                               >
                                 <XCircle className="w-3.5 h-3.5 mr-1" />
@@ -934,54 +965,73 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
                                   : 'Reject with Reason'}
                               </Button>
                             </div>
-
-                            {/* Status badge in Bottom Right (only when not rejected) */}
-                            {(draftBankDecision?.status || bankDocument?.status) !== 'REJECTED' && (
-                              <div className="ml-auto">
-                                {renderDocumentBadge(
-                                  draftBankDecision?.status || bankDocument?.status || 'MISSING',
-                                  Boolean(draftBankDecision)
-                                )}
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
+                          )}
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
               )
             })()}
           </div>
+          )}
+          </fieldset>
+          )}
         </div>
 
-        {/* Footer Actions - Single Horizontal Line */}
-        <div className="p-4 sm:p-5 border-t border-border bg-surface shrink-0 flex items-center justify-between gap-3">
-          <Button variant="secondary" onClick={onClose} className="rounded-xl text-xs font-semibold">
-            Close
-          </Button>
-
-          <div className="flex items-center gap-2">
-            {isAlreadyActive && !hasStagedDecisions && (
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Driver Active
-              </span>
+        <footer className="shrink-0 space-y-2 border-t border-border bg-surface p-4 sm:px-6">
+          {actionError && <Alert variant="error">{actionError}</Alert>}
+          {onboardingData && !isError && (
+            <p role="status" className="text-xs text-text-muted">
+              {canActivate
+                ? 'All required identity documents are approved. Activation gives this driver access to fleet work.'
+                : hasStagedDecisions
+                  ? `${draftCount} unsaved ${draftCount === 1 ? 'decision' : 'decisions'}`
+                  : isAlreadyActive
+                    ? 'Driver is active.'
+                    : 'Review uploaded documents to add decisions.'}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button variant="outline" onClick={requestClose} disabled={batchReviewMutation.isPending}>Close</Button>
+            {isAlreadyActive && !hasStagedDecisions ? (
+              <Button variant="secondary" onClick={() => setShowFirstWeekModal(true)}>
+                <Calendar className="size-4" /> Set First-Week Schedule
+              </Button>
+            ) : (
+              <Button
+                onClick={() => void handleSubmitBatchReview()}
+                disabled={!onboardingData || isError || isFetching || !canSubmit || batchReviewMutation.isPending}
+              >
+                {batchReviewMutation.isPending
+                  ? canActivate ? 'Activating…' : 'Saving review…'
+                  : canActivate
+                    ? hasStagedDecisions ? 'Save review and activate driver' : 'Activate driver'
+                    : 'Save review'}
+              </Button>
             )}
-
-            <Button
-              onClick={() => handleSubmitBatchReview(true)}
-              disabled={!canSubmit || batchReviewMutation.isPending}
-              className="bg-[#6F2794] hover:bg-[#5B1F7A] disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer shadow-xs transition-all flex items-center gap-1.5"
-            >
-              <Send className="w-3.5 h-3.5" />
-              {batchReviewMutation.isPending
-                ? 'Updating Status...'
-                : 'Update Verification Status'}
-            </Button>
           </div>
+        </footer>
+      </Drawer>
+
+      <Modal isOpen={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Discard unsaved decisions?">
+        <p className="text-sm text-text-muted">Closing this review will discard the decisions you’ve staged.</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="danger"
+            className="!bg-danger-hover hover:!bg-danger-text"
+            onClick={onClose}
+          >
+            Discard decisions
+          </Button>
+          <Button
+            className="!bg-primary-hover hover:!bg-primary-dark"
+            onClick={() => setConfirmDiscard(false)}
+          >
+            Keep reviewing
+          </Button>
         </div>
-      </aside>
+      </Modal>
 
       {/* Reject Document Draft Modal */}
       <RejectDocumentDraftModal
@@ -989,6 +1039,15 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         slot={draftRejectTarget?.slot || null}
         documentItem={draftRejectTarget?.documentItem}
         isOpen={Boolean(draftRejectTarget)}
+        initialReason={
+          draftRejectTarget
+            ? draftRejectTarget.isBank
+              ? draftBankDecision?.rejectionReason || ''
+              : draftDecisions[`${draftRejectTarget.slot.type}:${draftRejectTarget.slot.side}`]?.rejectionReason ||
+                draftRejectTarget.documentItem?.rejectionReason ||
+                ''
+            : ''
+        }
         onClose={() => setDraftRejectTarget(null)}
         onConfirm={handleStageRejectConfirm}
       />
@@ -1002,6 +1061,17 @@ export const DriverOnboardingDrawer: React.FC<DriverOnboardingDrawerProps> = ({
         onClose={() => {
           setIsDocModalOpen(false)
           setViewingDoc(null)
+        }}
+      />
+
+      {/* First-Week Schedule Modal (FR-401) */}
+      <FirstWeekAvailabilityModal
+        isOpen={showFirstWeekModal}
+        driverId={driver.id}
+        driverName={activeDriver.fullName || activeDriver.driverCode}
+        onClose={() => {
+          setShowFirstWeekModal(false)
+          onClose()
         }}
       />
     </>

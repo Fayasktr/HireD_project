@@ -12,7 +12,7 @@ import 'package:driver_app/features/history/presentation/pages/widgets/details/h
 import 'package:driver_app/features/history/presentation/pages/widgets/history_error_view.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_error_presentation.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only Trip History details — one screen, conditional cards.
 ///
@@ -68,7 +68,7 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    // Body rebuilds via ListenableBuilder.
   }
 
   @override
@@ -104,9 +104,9 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -121,17 +121,22 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
         ),
         title: Text(
           HistoryStrings.detailsTitle,
-          style: AppTextStyles.titleMedium(
+          style: AppTextStyles.titleSmall(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w600,
-          ).copyWith(fontSize: 18),
+          ),
         ),
       ),
       body: SafeArea(
         top: false,
-        child: AppStateSwitcher(
-          stateKey: _bodyKey(),
-          child: _buildBody(),
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            return AppStateSwitcher(
+              stateKey: _bodyKey(),
+              child: _buildBody(),
+            );
+          },
         ),
       ),
     );

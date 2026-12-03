@@ -1,9 +1,10 @@
+import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DriversTable } from '../DriversTable'
-import { DriverDetailDrawer } from '../DriverDetailDrawer'
-import { DriverOnboardingTable } from '../DriverOnboardingTable'
+import { DriverProfile } from '../DriverProfile'
+import { DriverOnboardingCards } from '../DriverOnboardingCards'
 import { DriverOnboardingDrawer } from '../DriverOnboardingDrawer'
 import { DriverLeadsTable } from '../DriverLeadsTable'
 import { getDriverRegionNames, formatDriverRegions } from '../../Utils/DriverRegionUtils'
@@ -77,6 +78,13 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   }
 
+  const onboardingApplicant: Driver = {
+    ...singleRegionDriver,
+    status: 'PENDING_REVIEW',
+    zone: 'Bengaluru',
+    preferredZones: ['Bengaluru', 'Mysuru'],
+  }
+
   describe('DriverRegionUtils', () => {
     it('resolves multiple region IDs to proper names', () => {
       const names = getDriverRegionNames(multiRegionDriver, mockAvailableRegions)
@@ -101,11 +109,9 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     it('displays multiple operating regions for multi-region driver', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriversTable
-            drivers={[multiRegionDriver]}
-            isLoading={false}
-            onSelectDriver={vi.fn()}
-          />
+          <MemoryRouter>
+            <DriversTable drivers={[multiRegionDriver]} isLoading={false} />
+          </MemoryRouter>
         </QueryClientProvider>
       )
 
@@ -114,30 +120,26 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       expect(screen.getByText('Mumbai')).toBeInTheDocument()
     })
 
-    it('displays single operating area for single-region driver', () => {
+    it('displays operating regions label for single-region driver', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriversTable
-            drivers={[singleRegionDriver]}
-            isLoading={false}
-            onSelectDriver={vi.fn()}
-          />
+          <MemoryRouter>
+            <DriversTable drivers={[singleRegionDriver]} isLoading={false} />
+          </MemoryRouter>
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Operating Area')).toBeInTheDocument()
+      expect(screen.getByText('Operating Regions')).toBeInTheDocument()
       expect(screen.getByText('Bengaluru')).toBeInTheDocument()
     })
   })
 
-  describe('DriverDetailDrawer', () => {
-    it('displays all selected operating regions in detail drawer', () => {
+  describe('DriverProfile', () => {
+    it('displays all selected operating regions in the profile', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriverDetailDrawer
+          <DriverProfile
             driver={multiRegionDriver}
-            isOpen={true}
-            onClose={vi.fn()}
           />
         </QueryClientProvider>
       )
@@ -150,21 +152,18 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
     })
   })
 
-  describe('DriverOnboardingTable', () => {
+  describe('DriverOnboardingCards', () => {
     it('displays multiple operating regions for applicant with multiple regions', () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <DriverOnboardingTable
-            drivers={[multiRegionDriver]}
-            isLoading={false}
+          <DriverOnboardingCards
+            drivers={[onboardingApplicant]}
             onSelectDriver={vi.fn()}
           />
         </QueryClientProvider>
       )
 
-      expect(screen.getByText('Operating Regions')).toBeInTheDocument()
-      expect(screen.getByText('NCR')).toBeInTheDocument()
-      expect(screen.getByText('Mumbai')).toBeInTheDocument()
+      expect(screen.getByText('Bengaluru, Mysuru')).toBeInTheDocument()
     })
   })
 
@@ -173,7 +172,7 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <DriverOnboardingDrawer
-            driver={multiRegionDriver}
+            driver={onboardingApplicant}
             isOpen={true}
             onClose={vi.fn()}
           />
@@ -181,8 +180,8 @@ describe('Driver Multiple Regions Display in Admin Panel', () => {
       )
 
       expect(screen.getByText('Operating Regions')).toBeInTheDocument()
-      expect(screen.getByText('NCR')).toBeInTheDocument()
-      expect(screen.getByText('Mumbai')).toBeInTheDocument()
+      expect(screen.getByText('Bengaluru')).toBeInTheDocument()
+      expect(screen.getByText('Mysuru')).toBeInTheDocument()
     })
   })
 

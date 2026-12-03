@@ -7,9 +7,9 @@ import {
   ManageableAdminRole,
   UpdateAdminDto,
   UpdateAdminStatusInput,
-} from '../types/super-admin-management.types.js';
-import { UserStatus } from '../../auth/types/auth.types.js';
-import { DuplicateError } from '../../../shared/errors/app.error.js';
+} from '../types/super-admin-management.types';
+import { UserStatus } from '../../auth/types/auth.types';
+import { DuplicateError } from '../../../shared/errors/app.error';
 
 const ADMIN_ROLES: PrismaAdminRole[] = [
   PrismaAdminRole.SUPER_ADMIN,
@@ -36,6 +36,8 @@ const adminWithUserInclude = {
       email: true,
       phone: true,
       status: true,
+      // Revoked and expired sessions also count as past sign-ins.
+      refreshTokens: { select: { id: true }, take: 1 },
       createdAt: true,
       updatedAt: true,
     },
@@ -75,6 +77,7 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
       regionIds: regions.map((r) => r.id),
       regions,
       status: raw.user.status as UserStatus,
+      hasSignedIn: (raw.user.refreshTokens?.length ?? 0) > 0,
       createdAt: raw.user.createdAt,
       updatedAt: raw.user.updatedAt,
     };
@@ -117,10 +120,12 @@ export class PrismaAdminManagementRepository implements IAdminManagementReposito
       role: query.role ? (query.role as PrismaAdminRole) : { in: LISTABLE_ADMIN_ROLES },
       ...(query.regionId ? { regions: { some: { regionId: query.regionId } } } : {}),
       user: {
+        ...(query.status === 'INVITED' ? { refreshTokens: { none: {} } } : {}),
+        ...(query.status === 'ACTIVE' ? { refreshTokens: { some: {} } } : {}),
         ...(query.status === 'INACTIVE'
           ? { status: { not: PrismaUserStatus.ACTIVE } }
           : query.status
-            ? { status: query.status as PrismaUserStatus }
+            ? { status: query.status === 'INVITED' ? PrismaUserStatus.ACTIVE : query.status as PrismaUserStatus }
             : {}),
         ...(query.search
           ? {

@@ -7,8 +7,8 @@
 | **Document Version** | 2.5.0 (Production-Grade Release Baseline) |
 | **System Classification** | B2B Corporate Portal Authentication, WebAuthn Passkeys & Row-Level Tenant Sandboxing |
 | **Target Audience** | Enterprise Security Auditors, Backend Engineers, Solutions Architects, Compliance Officers |
-| **Primary Code Models** | [`Company`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L418), [`CompanyPasskey`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L463), [`CompanyRefreshToken`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L481), [`Order`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L297) |
-| **Primary Module** | [`company-auth`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth), [`company-orders`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-orders) |
+| **Primary Code Models** | [`Company`](../../../backend/prisma/schema.prisma#L418), [`CompanyPasskey`](../../../backend/prisma/schema.prisma#L463), [`CompanyRefreshToken`](../../../backend/prisma/schema.prisma#L481), [`Order`](../../../backend/prisma/schema.prisma#L297) |
+| **Primary Module** | [`company-auth`](../../../backend/src/modules/company-auth), [`company-orders`](../../../backend/src/modules/company-trip-requests) |
 | **Security Standards** | OWASP ASVS v4.0 (Section V4: Access Control), FIDO2 / WebAuthn Level 3 |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
@@ -42,7 +42,7 @@ sequenceDiagram
     participant HoneypotMW as Ingress Honeypot & Rate Limiter
     participant AuthCtrl as Company Auth Controller
     participant PasskeySvc as Passkey & WebAuthn Engine
-    participant DB as PostgreSQL 15 (companies & passkeys)
+    participant DB as PostgreSQL 18 (companies & passkeys)
 
     Note over Partner,Browser: Mode A: WebAuthn Biometric Passkey Login
     Partner->>Browser: Clicks "Sign in with Passkey / Windows Hello"

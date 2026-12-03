@@ -3,11 +3,11 @@
  * Extracted from admin-statements repository (SRP / DIP).
  */
 
-import { Prisma } from '@prisma/client';
+import { calculateClientFare } from '@shared/pricing/client-fare-calculator';
 import {
   CompanyBillingInfoEntity,
   EligibleTripEntity,
-} from '../types/admin-statements.types.js';
+} from '../types/admin-statements.types';
 
 export interface ResolvedTripBilling {
   tripAmount: string;
@@ -43,6 +43,7 @@ export class StatementBillingCalculator {
       | 'driverSplitPercent'
       | 'odometerDistanceKm'
       | 'clientPriceChartBands'
+      | 'clientPricingMode'
     >,
     resolvedDriverSplitPercent: string
   ): string {
@@ -54,15 +55,12 @@ export class StatementBillingCalculator {
     if (trip.odometerDistanceKm != null && trip.clientPriceChartBands?.length) {
       const distance = Number(trip.odometerDistanceKm);
       if (Number.isFinite(distance) && distance >= 0) {
-        const band = trip.clientPriceChartBands.find(
-          (b) => distance >= b.minDistanceKm && (b.maxDistanceKm === null || distance < b.maxDistanceKm),
+        const calc = calculateClientFare(
+          trip.clientPriceChartBands,
+          distance,
+          trip.clientPricingMode ?? 'EXCESS_KM',
         );
-        if (band) {
-          const amount = new Prisma.Decimal(band.baseFare).plus(
-            new Prisma.Decimal(distance).mul(new Prisma.Decimal(band.ratePerKm)),
-          );
-          return amount.toFixed(2);
-        }
+        if (calc) return calc.estimatedTotal.toFixed(2);
       }
     }
 

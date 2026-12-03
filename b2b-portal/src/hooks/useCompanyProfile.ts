@@ -10,7 +10,7 @@
  */
 import { useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAuthStore } from '../store/useAuthStore';
+import { useAuthStore, type CompanyRegionSummary } from '../store/useAuthStore';
 import { getCompanyProfileApi } from '../services/authService';
 import { tokenStorage } from '../services/tokenStorage';
 import { resolveCompanyName } from '../utils/companyName';
@@ -26,15 +26,21 @@ export function useCompanyProfile() {
     queryFn: () => getCompanyProfileApi(accessToken!),
     enabled: Boolean(accessToken),
     retry: false,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
   const rawProfile = profileQuery.data?.data as any;
   const liveCompanyName =
     rawProfile?.company?.companyName ||
     rawProfile?.companyName;
+  const regions: CompanyRegionSummary[] = useMemo(() => {
+    const fromProfile = rawProfile?.company?.regions;
+    if (Array.isArray(fromProfile)) return fromProfile;
+    if (Array.isArray(company?.regions)) return company.regions;
+    return [];
+  }, [rawProfile?.company?.regions, company?.regions]);
 
   const companyName = useMemo(() => {
     return resolveCompanyName(
@@ -62,6 +68,7 @@ export function useCompanyProfile() {
           companyName: resolved,
           contactEmail: rawProfile?.company?.contactEmail || company?.contactEmail || user?.email || '',
           isActive: true,
+          ...(regions.length > 0 ? { regions } : {}),
         });
         useAuthStore.setState((prev) => ({
           ...prev,
@@ -71,15 +78,17 @@ export function useCompanyProfile() {
             companyName: resolved,
             contactEmail: rawProfile?.company?.contactEmail || company?.contactEmail || user?.email || '',
             isActive: true,
+            ...(regions.length > 0 ? { regions } : {}),
           },
         }));
       }
     }
-  }, [liveCompanyName, user, company, rawProfile, userRole]);
+  }, [liveCompanyName, user, company, rawProfile, userRole, regions]);
 
   return {
     companyName,
     userRole,
+    regions,
     profileQuery,
     rawProfile,
   };

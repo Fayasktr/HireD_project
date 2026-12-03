@@ -1,17 +1,44 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { ApprovalsService } from '../../src/modules/admin-approvals/services/approvals.service.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApprovalsService } from '../../src/modules/admin-approvals/services/approvals.service';
 import {
   ApprovalRequestRecord,
   ApprovalRequestType,
   ApprovalStatus,
   IApprovalsRepository,
   ListApprovalsQuery,
-} from '../../src/modules/admin-approvals/types/approvals.types.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-approvals/types/approvals.types';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error';
 
 class InMemoryApprovalsRepository implements IApprovalsRepository {
   private readonly store = new Map<string, ApprovalRequestRecord>();
+
+  readonly targetRegions = new Map<string, string[]>();
+
+  async statementHasRegionAccess(id: string, regionIds: string[], requireAll = false): Promise<boolean> {
+    const assigned = this.targetRegions.get(id) ?? [];
+    return assigned.some((regionId) => regionIds.includes(regionId))
+      && (!requireAll || assigned.every((regionId) => regionIds.includes(regionId)));
+  }
+
+  async targetHasRegionAccess(_targetType: string, id: string, regionIds: string[]): Promise<boolean> {
+    return this.statementHasRegionAccess(id, regionIds);
+  }
+
+  async findPendingUnescalated(): Promise<ApprovalRequestRecord[]> {
+    return [...this.store.values()].filter((record) => record.status === ApprovalStatus.PENDING && !record.slaEscalatedAt);
+  }
+
+  async markEscalatedAtomic(id: string, escalatedAt: Date): Promise<boolean> {
+    const record = this.store.get(id);
+    if (!record || record.status !== ApprovalStatus.PENDING || record.slaEscalatedAt) return false;
+    this.store.set(id, { ...record, slaEscalatedAt: escalatedAt });
+    return true;
+  }
+
+  async findEscalationRecipients(): Promise<string[]> {
+    return [];
+  }
 
   async findById(id: string): Promise<ApprovalRequestRecord | null> {
     return this.store.get(id) ?? null;
@@ -52,6 +79,7 @@ class InMemoryApprovalsRepository implements IApprovalsRepository {
       payloadJson: input.payloadJson,
       rejectionReason: null,
       reviewedAt: null,
+      slaEscalatedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -90,6 +118,41 @@ describe('ApprovalsService Unit Tests', () => {
   beforeEach(() => {
     repository = new InMemoryApprovalsRepository();
     service = new ApprovalsService(repository);
+  });
+
+  it('enforces the assigned region for a repository implementation without Prisma', async () => {
+    repository.targetRegions.set('driver-id', ['region-kochi']);
+    const approval = await service.createApprovalRequest(requesterId, {
+      requestType: ApprovalRequestType.GENERAL,
+      targetType: 'DRIVER',
+      targetId: 'driver-id',
+      payloadJson: {},
+    });
+
+    const reviewer = { id: independentReviewerId, role: 'ADMIN', regionIds: ['region-kochi'] };
+    await expect(service.getApprovalById(approval.id, undefined, reviewer)).resolves.toMatchObject({ id: approval.id });
+    await expect(service.getApprovalById(approval.id, undefined, { ...reviewer, regionIds: ['region-tvm'] }))
+      .rejects.toThrow(ForbiddenError);
+  });
+
+  it('routes statement decisions through statement verification with the reviewer region scope', async () => {
+    const decision = vi.spyOn(repository, 'decide');
+    const verifyStatement = vi.fn().mockRejectedValue(new ForbiddenError('Outside region scope'));
+    const serviceWithStatements = new ApprovalsService(repository, { verifyStatement });
+    const approval = await serviceWithStatements.createApprovalRequest(requesterId, {
+      requestType: ApprovalRequestType.GENERAL,
+      targetType: 'STATEMENT',
+      targetId: 'statement-id',
+      payloadJson: {},
+    });
+
+    await expect(serviceWithStatements.decideApproval(
+      approval.id, independentReviewerId, { decision: 'APPROVE' }, 'ACCOUNTS', ['reviewer-region']
+    )).rejects.toThrow(ForbiddenError);
+    expect(verifyStatement).toHaveBeenCalledWith(
+      'statement-id', independentReviewerId, { action: 'APPROVE', notes: undefined }, ['reviewer-region'], approval.id
+    );
+    expect(decision).not.toHaveBeenCalled();
   });
 
   it('submits a new approval request in PENDING status', async () => {

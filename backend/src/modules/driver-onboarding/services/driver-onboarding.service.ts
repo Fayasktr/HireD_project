@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository.js';
-import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage.js';
-import { CompletePassbookUploadDto, DriverDocumentSide, REQUIRED_DOCUMENTS, UploadUrlResult } from '../../../shared/driver-documents/index.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error';
+import { IDriverOnboardingRepository } from '../repositories/driver-onboarding.repository';
+import type { DriverDocumentStorage } from '../../../shared/storage/private-object-storage';
+import { CompletePassbookUploadDto, DriverDocumentSide, REQUIRED_DOCUMENTS, UploadUrlResult } from '../../../shared/driver-documents/index';
+import {
+  DriverAddressResponseDto,
+  UpsertDriverAddressDto,
+  normalizeDriverAddressInput,
+} from '../../../shared/driver-address/index';
 import {
   CompleteDocumentUploadDto,
   DriverOnboardingStatus,
@@ -13,15 +18,17 @@ import {
   UpdateDriverOperationalDetailsDto,
   UpdateDriverVehicleDto,
   UploadUrlRequest,
-} from '../types/driver-onboarding.types.js';
-import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service.js';
-import type { IRegionRepository } from '../../regions/types/region.types.js';
+} from '../types/driver-onboarding.types';
+import { DriverSessionIssuer } from '../../driver-auth/services/driver-session.service';
+import type { IRegionRepository } from '../../regions/types/region.types';
 
 const ALLOWED_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 const PASSBOOK_DOCUMENT_TYPE = 'PASSBOOK' as const;
 
 export interface IDriverOnboardingService {
+  getAddress(driverId: string): Promise<DriverAddressResponseDto>;
+  updateAddress(driverId: string, dto: UpsertDriverAddressDto): Promise<DriverAddressResponseDto>;
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void>;
   /** Initial full replace of vehicle capabilities during onboarding (onboarding token). */
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<void>;
@@ -45,6 +52,20 @@ export class DriverOnboardingService implements IDriverOnboardingService {
     private readonly sessionIssuer?: DriverSessionIssuer,
     private readonly regions?: IRegionRepository,
   ) {}
+
+  async getAddress(driverId: string): Promise<DriverAddressResponseDto> {
+    await this.requireDriver(driverId);
+    const address = await this.repository.findAddress(driverId);
+    if (!address) {
+      throw new NotFoundError('Residential address has not been saved yet.');
+    }
+    return address;
+  }
+
+  async updateAddress(driverId: string, dto: UpsertDriverAddressDto): Promise<DriverAddressResponseDto> {
+    await this.ensureProfileCanBeChanged(driverId);
+    return this.repository.upsertAddress(driverId, normalizeDriverAddressInput(dto));
+  }
 
   async updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<void> {
     await this.ensureProfileCanBeChanged(driverId);
@@ -162,6 +183,7 @@ export class DriverOnboardingService implements IDriverOnboardingService {
       driverId,
       name: driver.fullName,
       status,
+      addressCompleted: Boolean(driver.addressCompleted),
       nextStep: this.getNextStep(activated ? { ...driver, status: 'ACTIVE' } : driver),
       location: { zone: driver.zone },
       vehicle: {

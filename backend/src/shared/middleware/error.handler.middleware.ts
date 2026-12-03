@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { AppError, getUserFriendlyErrorMessage } from '../errors/app.error.js';
-import { logger } from '../utils/logger.util.js';
+import { ERROR_CODES } from '@shared/constants/error-codes';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { AppError, ERROR_MESSAGES, getUserFriendlyErrorMessage } from '../errors/app.error';
+import { logger } from '../utils/logger.util';
 
 export const errorHandlerMiddleware = (
   err: Error,
@@ -13,11 +15,11 @@ export const errorHandlerMiddleware = (
 
   if (err instanceof ZodError) {
     logger.warn({ err, requestId }, `Validation Error: ${err.message}`);
-    return res.status(400).json({
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
-      statusCode: 400,
+      statusCode: HTTP_STATUS.BAD_REQUEST,
       error: {
-        code: 'BAD_REQUEST',
+        code: ERROR_CODES.BAD_REQUEST,
         message: err.errors[0]?.message || 'Validation failed',
         details: err.errors,
       },
@@ -43,12 +45,12 @@ export const errorHandlerMiddleware = (
 
   logger.error({ err, requestId }, `Unhandled Server Error: ${err.message}`);
 
-  return res.status(500).json({
+  return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
     success: false,
-    statusCode: 500,
+    statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR,
     error: {
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'Something went wrong on our side. Please try again shortly.',
+      code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+      message: ERROR_MESSAGES.INTERNAL_SERVER_ERROR,
       details: null,
     },
     timestamp: new Date().toISOString(),

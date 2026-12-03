@@ -1,12 +1,12 @@
 import { DriverType } from '@prisma/client';
-import { ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
+import { ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
 import {
   DriverContractActor,
   UpdateDriverContractDto,
   UpdateDriverContractResponseDto,
-} from '../types/admin-drivers.contract.types.js';
-import { IAdminDriversRepository } from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.contract.types';
+import { IAdminDriversRepository } from '../types/admin-drivers.types';
 
 function normalizeDecimalString(value: string): string {
   return Number(value).toFixed(2);

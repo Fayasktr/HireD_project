@@ -1,20 +1,26 @@
-import { startMonthlyStatementsJob } from './jobs/monthly-statements.job.js';
-import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job.js';
-import { startLeaveEscalationJob } from './jobs/leave-escalation.job.js';
+import { startPickupDelayJob } from './jobs/pickup-delay.job';
+import { startMonthlyStatementsJob } from './jobs/monthly-statements.job';
+import { createAdminStatementsModule } from './modules/admin-statements/index';
+import { startDriverAvailabilityPromptJob } from './jobs/driver-availability-prompt.job';
+import { startLeaveEscalationJob } from './jobs/leave-escalation.job';
+import { startApprovalEscalationJob } from './jobs/approval-escalation.job';
+import { escalateDriverReviews } from './jobs/driver-review-escalation';
+import { createApprovalsModule } from '@modules/admin-approvals/index';
+import { startTripOtpEmailJob } from './jobs/trip-otp-email.job';
 // ==============================================================================
 // Server Lifecycle & Startup Harness
 // Handles HTTP binding, database connectivity, and graceful shutdown
 // ==============================================================================
 
-import { createApp } from './app.js';
-import { env } from './config/env.config.js';
-import { prismaService } from './shared/database/prisma.js';
+import { createApp } from './app';
+import { env } from './config/env.config';
+import { prismaService } from './shared/database/prisma';
 import {
   logger,
   registerGlobalExceptionHandlers,
   flushLogs,
   closeLogger,
-} from './shared/utils/logger.util.js';
+} from './shared/utils/logger.util';
 
 async function bootstrap(): Promise<void> {
   // Register global crash and rejection handlers immediately at startup
@@ -29,9 +35,17 @@ async function bootstrap(): Promise<void> {
     logger.warn({ error }, 'Database connection could not be established at boot. Server will start in degraded mode.');
   }
 
-  const stopStatementsJob = startMonthlyStatementsJob(prismaService.client);
+  const statementsModule = createAdminStatementsModule(prismaService.client);
+  const stopStatementsJob = startMonthlyStatementsJob(prismaService.client, statementsModule.service);
   const stopAvailabilityPromptJob = startDriverAvailabilityPromptJob(prismaService.client);
   const stopLeaveEscalationJob = startLeaveEscalationJob(prismaService.client);
+  const stopPickupDelayJob = startPickupDelayJob(prismaService.client);
+  const approvalService = createApprovalsModule(prismaService.client).service;
+  const stopApprovalEscalationJob = startApprovalEscalationJob(
+    () => approvalService.runEscalationSweep(),
+    () => escalateDriverReviews(prismaService.client),
+  );
+  const stopTripOtpEmailJob = startTripOtpEmailJob(prismaService.client);
 
   const server = app.listen(env.PORT, () => {
     logger.info(
@@ -49,6 +63,9 @@ async function bootstrap(): Promise<void> {
     stopStatementsJob();
     stopAvailabilityPromptJob();
     stopLeaveEscalationJob();
+    stopApprovalEscalationJob();
+    stopPickupDelayJob();
+    stopTripOtpEmailJob();
 
     server.close(async () => {
       logger.info('HTTP server closed');

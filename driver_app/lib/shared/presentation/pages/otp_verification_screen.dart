@@ -2,10 +2,11 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/shared/utils/tel_uri.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/otp_input_row.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Layout mode for the shared OTP verification screen.
@@ -32,6 +33,7 @@ class OtpVerificationScreen extends StatefulWidget {
     this.resendSecondsRemaining = 0,
     this.verifyLabel = 'Verify',
     this.errorMessage,
+    this.infoMessage,
   });
 
   final OtpVerificationMode mode;
@@ -45,6 +47,9 @@ class OtpVerificationScreen extends StatefulWidget {
   final int resendSecondsRemaining;
   final String verifyLabel;
   final String? errorMessage;
+
+  /// Inline notice shown in the body (avoids a floating snackbar over Verify).
+  final String? infoMessage;
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -139,9 +144,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             : 'We sent a 6-digit OTP to');
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.bg,
         leading: IconButton(
           onPressed: () => Navigator.maybePop(context),
           icon: const Icon(
@@ -160,9 +165,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.screenPaddingH,
-                vertical: AppDimensions.space24,
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPaddingH,
+                AppDimensions.screenPaddingTop,
+                AppDimensions.screenPaddingH,
+                AppDimensions.screenPaddingBottom,
               ),
               child: Column(
                 children: [
@@ -185,23 +192,22 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            widget.phoneNumber!,
-                            style: AppTextStyles.bodyMedium(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: AppDimensions.space6),
-                          GestureDetector(
-                            onTap: widget.onChangeNumber,
+                          Flexible(
                             child: Text(
-                              'Change',
+                              widget.phoneNumber!,
+                              overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.bodyMedium(
-                                color: AppColors.primary,
+                                color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ),
+                          const SizedBox(width: AppDimensions.space4),
+                          AppButton(
+                            label: 'Change',
+                            variant: AppButtonVariant.text,
+                            expand: false,
+                            onPressed: widget.onChangeNumber,
                           ),
                         ],
                       )
@@ -213,6 +219,29 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                  ],
+                  if (widget.infoMessage != null) ...[
+                    const SizedBox(height: AppDimensions.space16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.space12,
+                        vertical: AppDimensions.space10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.infoLight,
+                        borderRadius:
+                            BorderRadius.circular(AppDimensions.radiusMd),
+                        border: Border.all(color: AppColors.infoBorder),
+                      ),
+                      child: Text(
+                        widget.infoMessage!,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyMedium(
+                          color: AppColors.infoText,
+                        ),
+                      ),
+                    ),
                   ],
                   const SizedBox(height: AppDimensions.space20),
                   OtpInputRow(
@@ -229,38 +258,23 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ],
                   if (!_isTripClose && widget.onResend != null) ...[
                     const SizedBox(height: AppDimensions.space16),
-                    TextButton(
-                      onPressed: widget.resendSecondsRemaining <= 0
-                          ? widget.onResend
-                          : null,
-                      child: Text(
-                        widget.resendSecondsRemaining <= 0
-                            ? 'Resend OTP'
-                            : 'Resend OTP in ${widget.resendSecondsRemaining}s',
-                        style: AppTextStyles.bodySmall(
-                          color: widget.resendSecondsRemaining <= 0
-                              ? AppColors.primary
-                              : AppColors.textMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
+                    AppButton(
+                      label: widget.resendSecondsRemaining <= 0
+                          ? 'Resend OTP'
+                          : 'Resend OTP in ${widget.resendSecondsRemaining}s',
+                      variant: AppButtonVariant.text,
+                      expand: false,
+                      enabled: widget.resendSecondsRemaining <= 0,
+                      onPressed: widget.onResend,
                     ),
                   ],
                   if (_isTripClose) ...[
                     const SizedBox(height: AppDimensions.space24),
-                    TextButton.icon(
+                    AppButton(
+                      label: 'Contact support',
+                      variant: AppButtonVariant.text,
+                      expand: false,
                       onPressed: _contactSupport,
-                      icon: const Icon(
-                        Icons.support_agent_rounded,
-                        color: AppColors.primary,
-                      ),
-                      label: Text(
-                        'Contact support',
-                        style: AppTextStyles.bodyMedium(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                     ),
                   ],
                 ],

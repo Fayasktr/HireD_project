@@ -1,0 +1,4 @@
+export const TRIP_ODOMETER_CONSTANTS = {
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 20,
+} as const;

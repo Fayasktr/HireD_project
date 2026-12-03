@@ -1,17 +1,17 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import type { DriverDocumentStorage } from '../../shared/storage/private-object-storage.js';
-import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage.js';
-import { PrismaRegionRepository } from '../regions/repositories/region.repository.js';
-import { DriverDetailsController } from './controllers/driver-details.controller.js';
-import { PrismaDriverAccountSecurityRepository } from './repositories/driver-account-security.repository.js';
-import { PrismaDriverDetailsRepository } from './repositories/driver-details.repository.js';
-import { PrismaDriverVehicleCapabilitiesRepository } from './repositories/driver-vehicle-capabilities.repository.js';
-import { createDriverDetailsRouter } from './routes/driver-details.routes.js';
-import { DriverAccountSecurityService } from './services/driver-account-security.service.js';
-import { DriverDetailsService } from './services/driver-details.service.js';
-import { DriverVehicleCapabilitiesService } from './services/driver-vehicle-capabilities.service.js';
-import { DriverProfileImageStorage, S3DriverProfileImageStorage } from './services/s3-profile-image-storage.service.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import type { DriverDocumentStorage } from '../../shared/storage/private-object-storage';
+import { S3DriverDocumentStorage } from '../../infrastructure/storage/s3-private-object-storage';
+import { PrismaRegionRepository } from '../regions/repositories/region.repository';
+import { DriverDetailsController } from './controllers/driver-details.controller';
+import { PrismaDriverAccountSecurityRepository } from './repositories/driver-account-security.repository';
+import { PrismaDriverDetailsRepository } from './repositories/driver-details.repository';
+import { PrismaDriverVehicleCapabilitiesRepository } from './repositories/driver-vehicle-capabilities.repository';
+import { createDriverDetailsRouter } from './routes/driver-details.routes';
+import { DriverAccountSecurityService } from './services/driver-account-security.service';
+import { DriverDetailsService } from './services/driver-details.service';
+import { DriverVehicleCapabilitiesService } from './services/driver-vehicle-capabilities.service';
+import { DriverProfileImageStorage, S3DriverProfileImageStorage } from './services/s3-profile-image-storage.service';
 
 export type DriverDetailsModuleDeps = {
   documentStorage?: DriverDocumentStorage;

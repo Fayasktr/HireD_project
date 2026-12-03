@@ -9,15 +9,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminStatementsModule } from '../../src/modules/admin-statements/index.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminStatementsModule } from '../../src/modules/admin-statements/index';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM-039)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -94,6 +94,29 @@ describe('Admin Statements API Routes Integration Tests (EPIC-16: ADM-035 to ADM
 
     const statementsModule = createAdminStatementsModule(repository, mockEmailService);
     app = createApp({ customAdminStatementsModule: statementsModule });
+  });
+
+  it('enforces partner region scope across generation, line items, export and mutations', async () => {
+    repository.companyRegions.set(companyId, ['kochi', 'calicut']);
+    const allowed = jwt.sign({ sub: admin1Id, role: 'ACCOUNTS', regionIds: ['calicut'] }, jwtSecret);
+    const denied = jwt.sign({ sub: admin2Id, role: 'ACCOUNTS', regionIds: ['trivandrum'] }, jwtSecret);
+    const prefix = '/api/v1/staff/statements';
+    const draft = { companyId, month: '2026-10' };
+
+    await request(app).post(prefix + '/generate').set('Authorization', 'Bearer ' + denied).send(draft).expect(403);
+    const generated = await request(app).post(prefix + '/generate').set('Authorization', 'Bearer ' + allowed).send(draft).expect(201);
+    const statementUrl = prefix + '/' + generated.body.data.id;
+
+    await request(app).get(statementUrl + '/line-items').set('Authorization', 'Bearer ' + allowed).expect(200);
+    await request(app).get(statementUrl + '/line-items').set('Authorization', 'Bearer ' + denied).expect(403);
+    await request(app).get(statementUrl + '/export/csv').set('Authorization', 'Bearer ' + denied).expect(403);
+    await request(app).post(statementUrl + '/verify').set('Authorization', 'Bearer ' + denied).send({ action: 'APPROVE' }).expect(403);
+    await request(app).post(statementUrl + '/settle-bank-payment').set('Authorization', 'Bearer ' + denied)
+      .send({ utrNumber: 'HDFC202610101', paymentDate: '2026-10-10T00:00:00Z', bankName: 'HDFC', amountPaid: 1500 }).expect(403);
+    const list = await request(app).get(prefix).set('Authorization', 'Bearer ' + denied).expect(200);
+    expect(list.body.data.total).toBe(0);
+    const exported = await request(app).get(prefix + '/export?format=csv').set('Authorization', 'Bearer ' + denied).expect(200);
+    expect(exported.text).not.toContain(generated.body.data.statementNumber);
   });
 
   // ----------------------------------------------------------------------------

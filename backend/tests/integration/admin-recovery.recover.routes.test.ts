@@ -11,14 +11,14 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository.js';
-import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/index.js';
+import { createApp } from '../../src/app';
+import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository';
+import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/index';
 import {
   AdminTripRecoveryEntity,
   RescueDriverSummaryDto,
-} from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-recovery/types/admin-recovery.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-029)', () => {
   let repository: InMemoryAdminRecoveryRepository;
@@ -174,30 +174,32 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.body.success).toBe(false);
     });
 
-    it('should allow ADMIN past RBAC then soft-reject recover (linkage removed)', async () => {
+    it('should allow ADMIN past RBAC and create a linked rescue', async () => {
       const response = await request(app)
         .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${dispatcherToken}`)
         .send({ rescueDriverId: validRescueDriverId, notes: 'Dispatched nearby backup driver' });
 
-      expect(response.status).toBe(400);
-      expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
-      );
+      expect(response.status).toBe(201);
+      expect(response.body.data).toMatchObject({
+        parentTripId: validParentTripId,
+        status: 'ASSIGNED',
+        rescueDriver: { id: validRescueDriverId },
+      });
     });
 
-    it('should allow ADMIN past RBAC then soft-reject recover using a distinct session', async () => {
+    it('should allow ADMIN past RBAC and create a linked rescue using a distinct session', async () => {
       const response = await request(app)
         .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({ rescueDriverId: validRescueDriverId });
 
-      expect(response.status).toBe(400);
-      expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
-      );
+      expect(response.status).toBe(201);
+      expect(response.body.data).toMatchObject({
+        parentTripId: validParentTripId,
+        status: 'ASSIGNED',
+        rescueDriver: { id: validRescueDriverId },
+      });
     });
   });
 
@@ -259,7 +261,7 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.body.error.message).toContain('Trip not found');
     });
 
-    it('should return 400 BAD_REQUEST (soft-disabled) when parent trip is not in INTERRUPTED status', async () => {
+    it('should return 400 BAD_REQUEST when parent trip is not in INTERRUPTED status', async () => {
       const ongoingTripId = 'e0000000-0000-0000-0000-000000000099';
       repository.seedTrip({
         ...mockInterruptedTrip,
@@ -275,11 +277,11 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+        'Only interrupted, failed or cancelled B2B attempts'
       );
     });
 
-    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver does not exist', async () => {
+    it('should return 400 BAD_REQUEST when rescue driver does not exist', async () => {
       const nonExistentDriverId = 'd9999999-9999-9999-9999-999999999999';
       const response = await request(app)
         .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
@@ -289,11 +291,11 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+        'Choose an active driver with no current trip'
       );
     });
 
-    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is the same as the original driver', async () => {
+    it('should return 400 BAD_REQUEST when rescue driver is the same as the original driver', async () => {
       repository.seedDriver({
         id: originalDriverId,
         fullName: 'Original Driver',
@@ -311,11 +313,11 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+        'Choose a different driver'
       );
     });
 
-    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is suspended or inactive', async () => {
+    it('should return 400 BAD_REQUEST when rescue driver is suspended or inactive', async () => {
       const response = await request(app)
         .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -324,11 +326,11 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+        'Choose an active driver with no current trip'
       );
     });
 
-    it('should return 400 BAD_REQUEST (soft-disabled) when rescue driver is already assigned to an ongoing trip', async () => {
+    it('should return 400 BAD_REQUEST when rescue driver is already assigned to an ongoing trip', async () => {
       const response = await request(app)
         .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -337,11 +339,11 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
+        'Choose an active driver with no current trip'
       );
     });
 
-    it('should soft-reject recover with 400 instead of spawning a rescue trip', async () => {
+    it('should spawn a linked rescue trip', async () => {
       const response = await request(app)
         .post(`/api/v1/staff/trips/${validParentTripId}/recover`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -350,11 +352,12 @@ describe('Admin Recovery — POST /api/v1/staff/trips/:id/recover Routes (ADM-02
           notes: 'Driver dispatched with heavy tow truck.',
         });
 
-      expect(response.status).toBe(400);
-      expect(response.body.success).toBe(false);
-      expect(response.body.error.message).toContain(
-        'Rescue recovery trip spawning is unavailable: parent/rescue trip linkage has been removed'
-      );
+      expect(response.status).toBe(201);
+      expect(response.body.data).toMatchObject({
+        parentTripId: validParentTripId,
+        status: 'ASSIGNED',
+        rescueDriver: { id: validRescueDriverId },
+      });
     });
   });
 });

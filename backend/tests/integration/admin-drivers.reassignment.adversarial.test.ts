@@ -17,9 +17,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '../../src/app.js';
-import { createAdminDriversModule } from '../../src/modules/admin-drivers/index.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminDriversModule } from '../../src/modules/admin-drivers/index';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -28,7 +28,7 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
 
 describe('ADM-010 (US-022) Adversarial QA & Penetration Attack Suites', () => {
   let repository: InMemoryAdminDriversRepository;

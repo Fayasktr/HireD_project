@@ -292,6 +292,19 @@ npm test
 
 Current test baseline: **118 test files, 2,390 automated tests, 100% pass rate**.
 
+Representative coverage (tests live under `backend/tests/`):
+
+| Test group | What it covers |
+| --- | --- |
+| `driver-auth.test.ts` | Driver registration, login, sessions, refresh rotation, logout, profile service |
+| `driver-onboarding.test.ts` | Onboarding rules, upload flow, documents, lifecycle transitions |
+| `driver-onboarding.controller.test.ts` | Status response mapping |
+| `architecture/` | Repository wiring and dependency-direction expectations |
+
+The current tests mock external services such as Twilio and document storage; they are not an
+end-to-end test against real Twilio, S3, or PostgreSQL. Add tests beside the affected module when
+changing behavior.
+
 ### Frontend Tests
 
 ```bash
@@ -316,41 +329,18 @@ Driver KYC documents, selfies, and expense receipts use Amazon S3 presigned URLs
 4. **Completion Confirmation**: After a successful upload, the client calls `POST /api/v1/driver-onboarding/documents/:type/complete` with `{ objectKey }`.
 5. **Server Verification**: The backend validates the S3 object metadata with `HeadObject` (verifying size and MIME type), then updates the database record.
 
----
-
-## 8. Deployment Overview
-
-<<<<<<< HEAD
-- Pushes to the `develop` branch trigger the GitHub Actions workflow in `.github/workflows/deploy.yml`.
-- The pipeline builds the TypeScript project, runs the full test suite, deploys the backend to the target AWS EC2 host, executes `npx prisma migrate deploy`, and restarts the Node process with PM2/systemd.
-- For database schema modification rules and rollbacks, see [Developer Migration Notes](./developer-migration-notes.md).
-=======
 For browser clients, the S3 bucket must allow CORS for the driver's frontend origin and permit `PUT`
 with the `Content-Type` header. Expose `x-amz-request-id` and `x-amz-id-2` so JavaScript can read
 the S3 request identifiers for failure reports. This is AWS bucket configuration, not Express CORS
 configuration.
 
-### Logging
+---
 
-Pino logs structured output. Development uses `pino-pretty`; non-development environments emit the
-normal structured Pino stream. Configure severity with `LOG_LEVEL`.
+## 8. Deployment Overview
 
-## Testing strategy
-
-Tests are under `backend/tests/`:
-
-| Test group | What it covers |
-| --- | --- |
-| `driver-auth.test.ts` | Driver registration, login, sessions, refresh rotation, logout, profile service |
-| `driver-onboarding.test.ts` | Onboarding rules, upload flow, documents, lifecycle transitions |
-| `driver-onboarding.controller.test.ts` | Status response mapping |
-| `architecture/` | Repository wiring and dependency-direction expectations |
-
-The current tests mock external services such as Twilio and document storage; they are not an
-end-to-end test against real Twilio, S3, or PostgreSQL. Add tests beside the affected module when
-changing behavior.
-
-## CI and deployment
+- Pushes to the `develop` branch trigger the GitHub Actions workflow in `.github/workflows/deploy.yml`.
+- The pipeline builds the TypeScript project, runs the full test suite, deploys the backend to the target AWS EC2 host, executes `npx prisma migrate deploy`, and restarts the Node process with PM2/systemd.
+- For database schema modification rules and rollbacks, see [Developer Migration Notes](./developer-migration-notes.md).
 
 The GitHub Actions workflow verifies pull requests and pushes targeting `develop` with separate
 self-hosted jobs for the backend, B2B portal, and admin panel. The backend job applies committed
@@ -378,7 +368,7 @@ Configure the `development` GitHub environment with these secrets:
 | --- | --- |
 | `EC2_HOST` | DNS name or IPv4 address of the deployment host |
 | `EC2_SSH_KEY` | Private key used by the deployment runner |
-| `EC2_HOST` | Pinned SSH host-key entry for strict host verification |
+| `EC2_HOST_KEY` | Pinned SSH host-key entry for strict host verification |
 
 The following repository or environment variables are optional and retain the listed defaults:
 
@@ -394,18 +384,29 @@ swap, and the deployment directories and environment files. Repository `.env` fi
 `node_modules`, Git metadata, and CI configuration are not synchronized. Generate the pinned host
 key entry through a trusted channel; do not accept an unverified key during deployment.
 
-## Documentation map
+---
+
+## 9. Logging
+
+Pino logs structured output. Development uses `pino-pretty`; non-development environments emit the
+normal structured Pino stream. Configure severity with `LOG_LEVEL`.
+
+---
+
+## 10. Documentation map
 
 | Document | Audience |
 | --- | --- |
-| [Driver App Integration Guide](./api/driver-frontend-integration.md) | Frontend/mobile developers |
-| [Driver Auth API](./api/driver-auth.md) | Endpoint-level auth reference |
-| [Driver Onboarding API](./api/driver-onboarding.md) | Endpoint-level onboarding reference |
-| [Database documentation](./db/database_documentation.md) | Backend/data developers |
-| [Database schema](./db/schema.md) | Database reference |
-| [ER diagram](./db/er_diagram.md) | Relationship overview |
+| [Driver App Integration Guide](./api/driver/README.md) | Frontend/mobile developers |
+| [Driver Auth API](./api/driver/auth.md) | Endpoint-level auth reference |
+| [Driver Onboarding API](./api/driver/kyc-onboarding.md) | Endpoint-level onboarding reference |
+| [Database documentation](./database/README.md) | Backend/data developers |
+| [Database schema](./database/schema.md) | Database reference |
+| [ER diagram](./database/er-diagram.md) | Relationship overview |
 
-## Contributor guardrails
+---
+
+## 11. Contributor guardrails
 
 - Keep business rules in services and database calls in repositories.
 - Add validation schemas for externally supplied input.
@@ -414,4 +415,3 @@ key entry through a trusted channel; do not accept an unverified key during depl
 - Add focused tests for behavior changes, then run test, type-check, and build checks.
 - Commit Prisma schema changes together with their generated migration.
 - Avoid adding a library when an existing dependency or a small local utility meets the need.
->>>>>>> origin/develop

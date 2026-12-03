@@ -25,6 +25,7 @@ export interface DropdownProps<T extends string = string> {
   options: DropdownOption<T>[]
   placeholder?: string
   searchable?: boolean
+  inlineMenu?: boolean
   searchPlaceholder?: string
   clearable?: boolean
   error?: string
@@ -77,6 +78,7 @@ export function Dropdown<T extends string = string>({
   options,
   placeholder = 'Select an option',
   searchable = false,
+  inlineMenu = false,
   searchPlaceholder = 'Search options...',
   clearable = false,
   error,
@@ -281,7 +283,8 @@ export function Dropdown<T extends string = string>({
           role="listbox"
           aria-labelledby={label ? selectId : undefined}
           className={cn(
-            'absolute left-0 top-full mt-1.5 z-[110] min-w-full bg-surface border border-border rounded-xl shadow-xl py-1.5 max-h-64 overflow-y-auto space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-100',
+            'mt-1.5 bg-surface border border-border rounded-xl shadow-xl py-1.5 max-h-64 overflow-y-auto space-y-0.5 animate-in fade-in-50 zoom-in-95 duration-100',
+            inlineMenu ? 'w-full overflow-x-hidden' : 'absolute left-0 top-full z-[110] min-w-full',
             menuClassName
           )}
         >
@@ -296,7 +299,7 @@ export function Dropdown<T extends string = string>({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full bg-transparent text-text focus:outline-hidden text-xs placeholder:text-text-muted"
+                  className="min-w-0 w-full bg-transparent text-text focus:outline-hidden text-xs placeholder:text-text-muted"
                   onClick={(e) => e.stopPropagation()}
                 />
                 {searchQuery && (
@@ -373,7 +376,7 @@ export function Dropdown<T extends string = string>({
           <div className="min-w-0 flex-1">
             <span className="block truncate">{option.label}</span>
             {option.description && (
-              <span className="block text-[11px] text-text-muted truncate">
+              <span className={cn('block text-[11px] text-text-muted', inlineMenu ? 'wrap-anywhere' : 'truncate')}>
                 {option.description}
               </span>
             )}

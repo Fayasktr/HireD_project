@@ -117,3 +117,14 @@ Enables enterprise clients to review dual-verified monthly freight statements, i
 
 ---
 
+
+
+---
+
+### `GET /api/v1/company/transactions`
+
+Lists itemized financial ledger transactions scoped to the authenticated company (`companyId`).
+
+- **Auth:** `CompanyBearerAuth`
+- **Query Parameters (`.strict()`):**
+  - `category`, `type`, `currency` (`INR`), `fromDate`, `toDate` (ISO 8601), `cursor` (UUID), `limit` (1–100, default `20`)

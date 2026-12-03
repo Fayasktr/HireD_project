@@ -10,8 +10,8 @@ import {
   DriverWorkActivityReportDto,
   DriverWorkActivityItemDto,
   DriverWorkActivitySummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, round1, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, round1, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
 
 export class DriverWorkActivityReportService implements IDriverWorkActivityReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -19,7 +19,8 @@ export class DriverWorkActivityReportService implements IDriverWorkActivityRepor
 
   public async getDriverWorkActivityReport(dto: DriverWorkActivityQueryDto): Promise<DriverWorkActivityReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
-    const drivers = await this.repository.findDriversForReports({
+    const drivers = await this.repository.findDriversForWorkActivity({
+      ...(dto.regionIds && { regionIds: dto.regionIds }),
       driverId: dto.driverId,
       vehicleType: dto.vehicleType,
       startDate,

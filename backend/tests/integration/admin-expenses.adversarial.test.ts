@@ -22,11 +22,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminExpensesModule } from '../../src/modules/admin-expenses/index.js';
-import { InMemoryAdminExpensesRepository } from '../helpers/in-memory-admin-expenses.repository.js';
-import { AdminExpenseEntity } from '../../src/modules/admin-expenses/types/admin-expenses.types.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { createAdminExpensesModule } from '../../src/modules/admin-expenses/index';
+import { InMemoryAdminExpensesRepository } from '../helpers/in-memory-admin-expenses.repository';
+import { AdminExpenseEntity } from '../../src/modules/admin-expenses/types/admin-expenses.types';
+import { env } from '../../src/config/env.config';
 
 describe('Adversarial QA & Bug Bounty Suite: Trip Expense Audit & Approval Desk (ADM-023 / US-055)', () => {
   let repository: InMemoryAdminExpensesRepository;

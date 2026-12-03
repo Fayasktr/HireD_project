@@ -1,37 +1,72 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
 import { Search, Calendar, X, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/Components/Ui/Input'
 import { Button } from '@/Components/Ui/Button'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { RegionFilterDropdown } from '@/Components/Ui/RegionFilterDropdown'
 import { DriversMetricsCards } from '../Components/DriversMetricsCards'
 import { DriversTable } from '../Components/DriversTable'
 import { DailyAvailabilityTable } from '../Components/DailyAvailabilityTable'
-import { DriverDetailDrawer } from '../Components/DriverDetailDrawer'
 import { DriverDirectoryFilterDrawer } from '../Components/DriverDirectoryFilterDrawer'
 import { STATUS_OPTIONS, VEHICLE_OPTIONS } from '../Constants/FilterOptions'
 import { useDrivers } from '../Hooks/UseDriverQueries'
 import { useDebounce } from '@/Hooks/UseDebounce'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
-import type { Driver, DriverDirectorySummary } from '../Types'
+import { DRIVERS } from '@/Lib/Constants'
+import type { DriverDirectorySummary } from '../Types'
 
 export const DriverDirectoryPage: React.FC = () => {
-  const { role, isSuperAdmin } = usePermission()
-  const isHR = !isSuperAdmin && role === 'HR'
-  const showAvailabilityTab = !isHR
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const { isSuperAdmin } = usePermission()
 
-  const [search, setSearch] = useState<string>('')
+  const [search, setSearch] = useState<string>(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search.trim(), 300)
-  const [mainTab, setMainTab] = useState<'FLEET' | 'AVAILABILITY'>('FLEET')
-  const currentTab = isHR ? 'FLEET' : mainTab
-  const [statusFilter, setStatusFilter] = useState<string>('ALL')
-  const [vehicleFilter, setVehicleFilter] = useState<string>('ALL')
-  const [availabilityDate, setAvailabilityDate] = useState<string>('')
+  const currentTab = searchParams.get('tab') === 'availability' ? 'AVAILABILITY' : 'FLEET'
+
+  useEffect(() => {
+    const currentQ = searchParams.get('q') ?? ''
+    if (debouncedSearch === currentQ) return
+    updateParams((next) => {
+      if (debouncedSearch) next.set('q', debouncedSearch)
+      else next.delete('q')
+    })
+  }, [debouncedSearch, searchParams, updateParams])
+  const setMainTab = (tab: 'FLEET' | 'AVAILABILITY') => {
+    updateParams((next) => {
+      if (tab === 'AVAILABILITY') next.set('tab', 'availability')
+      else next.delete('tab')
+    })
+  }
+
+  const statusFilter = searchParams.get('status') || 'ALL'
+  const vehicleFilter = searchParams.get('vehicleType') || 'ALL'
+  const availabilityDate = searchParams.get('date') || ''
+  const setStatusFilter = (val: string) => {
+    updateParams((next) => {
+      if (!val || val === 'ALL') next.delete('status')
+      else next.set('status', val)
+    })
+  }
+  const setVehicleFilter = (val: string) => {
+    updateParams((next) => {
+      if (!val || val === 'ALL') next.delete('vehicleType')
+      else next.set('vehicleType', val)
+    })
+  }
+  const setAvailabilityDate = (val: string) => {
+    updateParams((next) => {
+      if (val) next.set('date', val)
+      else next.delete('date')
+    })
+  }
   const [selectedRegionIds, setSelectedRegionIds] = useState<string[]>([])
-  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false)
 
-  const { data, isLoading, refetch } = useDrivers({
+  const { data, isLoading, isError, refetch } = useDrivers({
     search: debouncedSearch || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     vehicleType: vehicleFilter !== 'ALL' ? vehicleFilter : undefined,
@@ -40,7 +75,6 @@ export const DriverDirectoryPage: React.FC = () => {
   })
 
   const drivers = useMemo(() => data?.items || [], [data?.items])
-  const activeDriver = drivers.find((d) => d.id === selectedDriver?.id) || selectedDriver
   const summary: DriverDirectorySummary = useMemo(() => {
     const s = data?.summary
 
@@ -70,16 +104,6 @@ export const DriverDirectoryPage: React.FC = () => {
     return { totalDrivers, activeCount, suspendedCount, inReviewCount }
   }, [data?.summary, data?.pagination?.total, drivers])
 
-  const handleSelectDriver = (driver: Driver) => {
-    setSelectedDriver(driver)
-    setIsDrawerOpen(true)
-  }
-
-  const handleCloseDrawer = () => {
-    setIsDrawerOpen(false)
-    setSelectedDriver(null)
-  }
-
   const activeFilterCount =
     (statusFilter !== 'ALL' ? 1 : 0) +
     (vehicleFilter !== 'ALL' ? 1 : 0) +
@@ -104,22 +128,20 @@ export const DriverDirectoryPage: React.FC = () => {
               : 'border-transparent text-text-muted hover:text-text'
           }`}
         >
-          Fleet Directory
+          All Drivers
         </button>
-        {showAvailabilityTab && (
-          <button
-            type="button"
-            onClick={() => setMainTab('AVAILABILITY')}
-            className={`px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
-              currentTab === 'AVAILABILITY'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-text-muted hover:text-text'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Daily Availability & Leave Requests</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setMainTab('AVAILABILITY')}
+          className={`px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
+            currentTab === 'AVAILABILITY'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-text-muted hover:text-text'
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" />
+          <span>Daily Availability & Leave Requests</span>
+        </button>
       </div>
 
       {currentTab === 'FLEET' ? (
@@ -265,20 +287,28 @@ export const DriverDirectoryPage: React.FC = () => {
         )}
 
           {/* Fleet Cards Table */}
-          <DriversTable
-            drivers={drivers}
-            isLoading={isLoading}
-            onSelectDriver={handleSelectDriver}
-            selectedDate={availabilityDate}
-            onClearDate={() => setAvailabilityDate('')}
-          />
+          {isError ? (
+            <QueryErrorState
+              title="Failed to load drivers"
+              message="Could not fetch the driver fleet directory. Please try again."
+              onRetry={() => void refetch()}
+            />
+          ) : (
+            <DriversTable
+              drivers={drivers}
+              isLoading={isLoading}
+              selectedDate={availabilityDate}
+              onClearDate={() => setAvailabilityDate('')}
+            />
+          )}
         </div>
       ) : (
         <DailyAvailabilityTable
-          onSelectDriverId={(driverId) => {
-            const found = drivers.find((d) => d.id === driverId)
-            if (found) handleSelectDriver(found)
-          }}
+          onSelectDriverId={(driverId) =>
+            navigate(`${DRIVERS}/${driverId}`, {
+              state: { from: `${location.pathname}${location.search}` },
+            })
+          }
         />
       )}
 
@@ -300,17 +330,6 @@ export const DriverDirectoryPage: React.FC = () => {
           setStatusFilter('ALL')
           setVehicleFilter('ALL')
           setAvailabilityDate('')
-        }}
-      />
-
-      {/* 360 Detail Drawer */}
-      <DriverDetailDrawer
-        driver={activeDriver}
-        isOpen={isDrawerOpen}
-        onClose={handleCloseDrawer}
-        onSuccess={(updated) => {
-          if (updated) setSelectedDriver(updated)
-          refetch()
         }}
       />
     </div>

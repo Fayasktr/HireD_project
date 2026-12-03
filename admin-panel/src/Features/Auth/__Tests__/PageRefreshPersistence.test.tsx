@@ -243,7 +243,7 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     renderApp('/orders')
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Orders Inbox' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Company Orders' })).toBeInTheDocument()
     })
 
     expect(refreshCalled).toBe(true)
@@ -355,7 +355,7 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     resolveRefresh?.(true)
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Driver Fleet Directory' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Drivers' })).toBeInTheDocument()
     })
 
     expect(useAuthStore.getState().status).toBe('authenticated')
@@ -596,7 +596,7 @@ describe('Admin Login Redirect & Page Refresh Authentication Persistence (10 Tes
     const { router } = renderApp('/orders')
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Orders Inbox' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Company Orders' })).toBeInTheDocument()
     })
 
     // 4. Assertions: stayed on /orders, did NOT redirect to /login, authenticated with new token

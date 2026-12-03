@@ -1,12 +1,13 @@
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { Request, Response } from 'express';
-import { ITripOdometerService } from '../services/trip-odometer.service.js';
+import { ITripOdometerService } from '../services/trip-odometer.service';
 import {
   discrepancyQuerySchema,
   endOdometerSchema,
   odometerExplanationSchema,
   resolveOdometerDiscrepancySchema,
   startOdometerSchema,
-} from '../validations/trip-odometer.validation.js';
+} from '../validations/trip-odometer.validation';
 
 export class TripOdometerController {
   constructor(private readonly service: ITripOdometerService) {}
@@ -63,7 +64,9 @@ export class TripOdometerController {
 
   async listDiscrepancies(req: Request, res: Response): Promise<Response> {
     const query = discrepancyQuerySchema.parse(req.query);
-    const result = await this.service.listDiscrepancies(query);
+    const actor = res.locals.user;
+    const regionIds = actor?.role === 'LEAD_HEAD' ? resolveRegionScope(actor).regionIds : undefined;
+    const result = await this.service.listDiscrepancies({ ...query, regionIds });
     return res.status(200).json({
       success: true,
       data: result,
@@ -71,14 +74,14 @@ export class TripOdometerController {
   }
 
   async resolveDiscrepancy(req: Request, res: Response): Promise<Response> {
-    const staffAdminId = (req as any).user?.id ?? (req as any).user?.userId;
+    const staffAdminId = (req as any).user?.sub ?? (req as any).user?.id ?? (req as any).user?.userId;
     const { tripId } = req.params;
     const dto = resolveOdometerDiscrepancySchema.parse(req.body);
 
     const result = await this.service.resolveDiscrepancy(staffAdminId, tripId, dto);
     return res.status(200).json({
       success: true,
-      message: 'Odometer discrepancy resolved and payout status released',
+      message: 'Odometer discrepancy resolved',
       data: result,
     });
   }

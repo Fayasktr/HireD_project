@@ -1,10 +1,11 @@
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error';
+import { ADMIN_ORDERS_ERRORS } from '../constants/admin-orders.constants';
 import {
   IAdminOrdersRepository,
   OrderAttemptEventDto,
   OrderAttemptTreeResponseDto,
   OrderExecutionAttemptNodeDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const VEHICLE_REPLACED_REGEX = /\[([^\]]+)\]\s*Vehicle replaced from (.+?) to ([^(]+) \(([^)]+)\)\.\s*Reason:\s*(.+?)\.\s*Stranded coordinates:\s*\(([-\d.]+),\s*([-\d.]+)\)/i;
 const DRIVER_REASSIGNED_REGEX = /\[([^\]]+)\]\s*(?:Driver\s+reassigned|Reassigned)\s+from\s+driver\s+([^\s]+)\s+to\s+([^\s.]+)\.?\s*(?:Reason:\s*(.+))?/i;
@@ -38,7 +39,7 @@ export class OrderAttemptTreeService {
   public async getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto> {
     const record = await this.repo.findOrderAttemptTree(orderId);
     if (!record) {
-      throw new NotFoundError('Order not found');
+      throw new NotFoundError(ADMIN_ORDERS_ERRORS.ORDER_NOT_FOUND);
     }
 
     const rawTrips = record.trips && record.trips.length > 0

@@ -25,11 +25,11 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
     // Reset any state if needed
   })
 
-  it('renders the header bar, badge, and all 4 timeframe options', async () => {
+  it('renders the header bar and all 4 timeframe options', async () => {
     renderComponent()
 
     expect(screen.getByText(/Order Intake & Fulfillment Trends/i)).toBeInTheDocument()
-    expect(screen.getByText(/Live Fleet Analytics/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Live Fleet Analytics/i)).not.toBeInTheDocument()
 
     // 4 timeframe tabs
     expect(screen.getByRole('button', { name: /^Day$/i })).toBeInTheDocument()
@@ -105,7 +105,8 @@ describe('OrderTrendsGraph & OrderAnalyticsKpiCards (Recharts Royal Violet Theme
     expect(screen.getByText('50')).toBeInTheDocument()
     expect(screen.getByText('50%')).toBeInTheDocument()
     expect(screen.getByText(/Peak: Wednesday/i)).toBeInTheDocument()
-    expect(screen.getByText(/↑ \+12.5% volume surge/i)).toBeInTheDocument()
+    expect(screen.queryByText(/volume surge/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Ready for driver')).toBeInTheDocument()
   })
 
   it('renders standard fetch error UI with alert indicator and retry action on network failure', async () => {

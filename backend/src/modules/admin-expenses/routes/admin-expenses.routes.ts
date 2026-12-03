@@ -9,24 +9,24 @@
  */
 
 import { Router, RequestHandler } from 'express';
-import { IAdminExpensesController } from '../types/admin-expenses.types.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { IAdminExpensesController } from '../types/admin-expenses.types';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
 import {
   authenticateAdmin,
   validateBody,
   validateQuery,
   validateParams,
   honeypotTrap,
-} from '../middlewares/admin-expenses.middleware.js';
+} from '../middlewares/admin-expenses.middleware';
 import {
   expenseIdParamSchema,
   listExpensesQuerySchema,
   reviewExpenseSchema,
-} from '../validations/admin-expenses.validation.js';
+} from '../validations/admin-expenses.validation';
 
 export function createAdminExpensesRouter(
   controller: IAdminExpensesController,
-  authMiddleware: RequestHandler = authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE })
+  middleware?: RequestHandler
 ): Router {
   const router = Router();
 
@@ -34,7 +34,8 @@ export function createAdminExpensesRouter(
   router.use(honeypotTrap);
 
   // Security: Administrative Authentication & RBAC Guard
-  router.use(authMiddleware);
+  router.use(middleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE }));
+  const writeAuth = middleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
 
   // GET /api/v1/admin/expenses — List & Filter Trip Expenses
   router.get(
@@ -53,6 +54,7 @@ export function createAdminExpensesRouter(
   // POST /api/v1/admin/expenses/:id/review — Audit Review (Approve or Reject)
   router.post(
     '/:id/review',
+    writeAuth,
     validateParams(expenseIdParamSchema),
     validateBody(reviewExpenseSchema),
     (req, res, next) => controller.reviewExpense(req, res, next)
@@ -61,6 +63,7 @@ export function createAdminExpensesRouter(
   // PATCH /api/v1/admin/expenses/:id/review — Audit Review alias
   router.patch(
     '/:id/review',
+    writeAuth,
     validateParams(expenseIdParamSchema),
     validateBody(reviewExpenseSchema),
     (req, res, next) => controller.reviewExpense(req, res, next)

@@ -60,7 +60,35 @@ describe('Super Admin Profile & Configuration Suite', () => {
 
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(screen.queryByText('Profile')).not.toBeInTheDocument()
-    expect(screen.queryByText('ADMINISTRATION')).not.toBeInTheDocument()
+    expect(screen.queryByText('CONFIGURATION')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retail Packages' })).not.toBeInTheDocument()
+  })
+
+  it('opens the B2C package manager from the Super Admin configuration menu', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'super_admin_token',
+      expiresIn: 900,
+      admin: {
+        id: 'adm_super',
+        email: 'superadmin@hired.com',
+        name: 'Root Super Admin',
+        isSuperAdmin: true,
+      },
+    })
+
+    const { router } = renderApp('/dashboard')
+    const user = userEvent.setup()
+    const shortcut = await screen.findByRole('button', { name: 'Retail Packages' })
+    await user.click(shortcut)
+
+    const dialog = screen.getByRole('dialog', { name: /Retail Trip Packages/i })
+    expect(within(dialog).getByRole('button', { name: 'Add Package' })).toBeInTheDocument()
+    expect(await within(dialog).findByText('Airport Transfer Package')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
+    expect(dialog).not.toBeInTheDocument()
+    expect(shortcut).toHaveFocus()
+    expect(router.state.location.pathname).toBe('/dashboard')
   })
 
   it('2. super admin sees Profile tab in sidebar below Admin Management and can access /profile', async () => {
@@ -78,11 +106,11 @@ describe('Super Admin Profile & Configuration Suite', () => {
     renderApp('/dashboard')
 
     await waitFor(() => {
-      expect(screen.getByText('ADMINISTRATION')).toBeInTheDocument()
+      expect(screen.getByText('CONFIGURATION')).toBeInTheDocument()
     })
 
-    // Both User/Admin Management and Profile tab should be visible under ADMINISTRATION
-    expect(screen.getByText(/User Management|Admin Management/)).toBeInTheDocument()
+    // Both User/Admin Management and Profile tab should be visible under CONFIGURATION
+    expect(screen.getByText(/Staff & Roles|Admin Management/)).toBeInTheDocument()
     expect(screen.getByText('Profile')).toBeInTheDocument()
 
     // Click Profile tab to navigate
@@ -252,12 +280,14 @@ describe('Super Admin Profile & Configuration Suite', () => {
     const updatedProfile = await profileApi.updateContact({
       supportEmail: 'ops-escalations@hired.com',
       supportPhone: '+919847099990',
+      secondaryPhone: '+919847099993',
       whatsappOperationsNumber: '+919847099991',
       emergencyNumber: '+919847099992',
     })
 
     expect(updatedProfile.contact?.supportEmail).toBe('ops-escalations@hired.com')
     expect(updatedProfile.contact?.supportPhone).toBe('+919847099990')
+    expect(updatedProfile.contact?.secondaryPhone).toBe('+919847099993')
     expect(updatedProfile.contact?.whatsappOperationsNumber).toBe('+919847099991')
     expect(updatedProfile.contact?.emergencyNumber).toBe('+919847099992')
   })

@@ -1,16 +1,37 @@
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { IApprovalsService } from '../../admin-approvals/types/approvals.types.js';
-import { PrismaPriceChartsRepository } from '../repositories/price-charts.repository.js';
+import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper';
 import {
+  HaversineRouteDistanceProvider,
+  IRouteDistanceProvider,
+  resolvePrimaryRouteMetrics,
+} from '@shared/routing/route-distance.provider';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
+import { env } from '@config/env.config';
+import { resolveRegionScope, type RegionScopedActor } from '@shared/utils/region-scope.util';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port';
+import { IApprovalsService } from '../../admin-approvals/types/approvals.types';
+import type { IPriceChartsRepository } from '../repositories/price-charts.repository';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
+import {
+  ClientFareEstimateResponse,
+  ClientRateCardResponse,
   CreditStatusResponse,
   DriverType,
+  EstimateClientFareQuery,
   PayoutCalculationResult,
   StaffEvidenceDto,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
+import {
+  calculateClientFareFromChart,
+  formatClientPriceChart,
+} from './client-fare-estimator';
 
-export const OUTSOURCED_PAYOUT_HOLD_THRESHOLD = 1000;
+export const OUTSOURCED_PAYOUT_HOLD_THRESHOLD = env.OUTSOURCED_PAYOUT_APPROVAL_LIMIT;
 export const DEFAULT_SALARIED_PAYOUT_PERCENT = 25.0;
 export const NIGHT_SURCHARGE_START_HOUR = 20; // 8:00 PM
 export const NIGHT_SURCHARGE_END_HOUR = 6;    // 6:00 AM
@@ -18,29 +39,58 @@ export const IST_OFFSET_HOURS = 5.5;
 
 export class PriceChartsService {
   constructor(
-    private readonly repository: PrismaPriceChartsRepository,
-    private readonly approvalsService?: IApprovalsService
+    private readonly repository: IPriceChartsRepository,
+    private readonly approvalsService?: IApprovalsService,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    private readonly routeDistanceProvider: IRouteDistanceProvider = new HaversineRouteDistanceProvider()
   ) {}
 
-  async getClientPriceChart(companyId?: string) {
+  async getClientPriceChart(companyId?: string): Promise<ClientRateCardResponse> {
     const chart = await this.repository.findClientPriceChart(companyId);
     if (!chart) {
-      throw new NotFoundError('No active price chart found');
+      throw new NotFoundError(PRICE_CHARTS_ERRORS.NO_ACTIVE_CHART);
     }
-    return {
-      id: chart.id,
-      name: chart.name,
-      companyId: chart.companyId,
-      isDefault: chart.isDefault,
-      effectiveFrom: (chart as any).effectiveFrom ?? null,
-      bands: chart.bands.map((b) => ({
-        id: b.id,
-        minDistanceKm: Number(b.minDistanceKm),
-        maxDistanceKm: b.maxDistanceKm ? Number(b.maxDistanceKm) : null,
-        ratePerKm: Number(b.ratePerKm),
-        baseFare: Number(b.baseFare),
-      })),
-    };
+    return formatClientPriceChart(chart);
+  }
+
+  // estimate trip fare from active company or global rate card and check credit
+  async estimateCompanyTripFare(
+    companyId: string,
+    queryOrDistance: number | EstimateClientFareQuery
+  ): Promise<ClientFareEstimateResponse> {
+    const chart = await this.repository.findClientPriceChart(companyId);
+    if (!chart || chart.bands.length === 0) {
+      throw new NotFoundError(PRICE_CHARTS_ERRORS.NO_ACTIVE_CHART);
+    }
+
+    const query: EstimateClientFareQuery =
+      typeof queryOrDistance === 'number' ? { distanceKm: queryOrDistance } : queryOrDistance;
+
+    let distanceKm: number;
+    let etaMinutes: number | undefined;
+
+    if (
+      query.pickupLat !== undefined &&
+      query.pickupLng !== undefined &&
+      query.dropLat !== undefined &&
+      query.dropLng !== undefined
+    ) {
+      const route = await resolvePrimaryRouteMetrics(
+        this.routeDistanceProvider,
+        { latitude: query.pickupLat, longitude: query.pickupLng },
+        { latitude: query.dropLat, longitude: query.dropLng }
+      );
+      distanceKm = route.distanceKm;
+      etaMinutes = route.etaMinutes;
+    } else if (query.distanceKm !== undefined) {
+      distanceKm = query.distanceKm;
+    } else {
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.DISTANCE_OR_COORDS_REQUIRED);
+    }
+
+    const creditStatus = await this.getCompanyCreditStatus(companyId);
+    const estimate = calculateClientFareFromChart(chart, distanceKm, creditStatus);
+    return etaMinutes !== undefined ? { ...estimate, etaMinutes } : estimate;
   }
 
   async upsertClientPriceChart(
@@ -48,7 +98,7 @@ export class PriceChartsService {
     dto: UpsertClientPriceChartDto,
     user: { sub: string; role: string }
   ) {
-    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    const isAdmin = (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(user.role);
 
     if (!isAdmin && this.approvalsService) {
       const approval = await this.approvalsService.createApprovalRequest(user.sub, {
@@ -75,7 +125,7 @@ export class PriceChartsService {
   async getDriverPayoutChart() {
     const chart = await this.repository.findActiveDriverPayoutChart();
     if (!chart) {
-      throw new NotFoundError('No active driver payout chart found');
+      return null;
     }
     return {
       id: chart.id,
@@ -92,7 +142,7 @@ export class PriceChartsService {
   }
 
   async upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto, user: { sub: string; role: string }) {
-    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    const isAdmin = (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(user.role);
 
     if (!isAdmin && this.approvalsService) {
       const approval = await this.approvalsService.createApprovalRequest(user.sub, {
@@ -138,7 +188,7 @@ export class PriceChartsService {
     if (driverType === DriverType.OUTSOURCED) {
       const outsourcedAmount = proposedOutsourcedAmount ?? 0;
       const isHeld = outsourcedAmount > OUTSOURCED_PAYOUT_HOLD_THRESHOLD;
-      const holdReason = isHeld ? 'Outsourced payout exceeds ₹1,000 threshold and requires Lead/Head approval' : null;
+      const holdReason = isHeld ? `Outsourced payout exceeds ₹${OUTSOURCED_PAYOUT_HOLD_THRESHOLD.toLocaleString('en-IN')} threshold and requires Lead/Head approval` : null;
 
       const result: PayoutCalculationResult = {
         tripId,
@@ -160,7 +210,7 @@ export class PriceChartsService {
     // Commission or Salaried
     const chart = await this.repository.findActiveDriverPayoutChart();
     if (!chart || chart.bands.length === 0) {
-      throw new BadRequestError('Cannot compute payout: No active driver payout chart configured');
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.NO_ACTIVE_DRIVER_CHART);
     }
 
     // Match band: minDistanceKm <= distanceKm < maxDistanceKm
@@ -171,7 +221,7 @@ export class PriceChartsService {
     });
 
     if (!band) {
-      throw new BadRequestError(`Distance ${distanceKm} km does not match any configured driver payout band`);
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.NO_MATCHING_DRIVER_BAND(distanceKm));
     }
 
     const baseRate = Number(isAfterEightPm ? band.afterEightRate : band.standardRate);
@@ -222,7 +272,11 @@ export class PriceChartsService {
     creditLimit: number,
     user: { sub: string; role: string }
   ) {
-    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+    if (!Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > MAX_CREDIT_AMOUNT) {
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.CREDIT_LIMIT_RANGE);
+    }
+
+    const isAdmin = (STAFF_ROLE_GROUPS.ADMIN_LEVEL as readonly string[]).includes(user.role);
 
     if (!isAdmin && this.approvalsService) {
       const approval = await this.approvalsService.createApprovalRequest(user.sub, {
@@ -248,65 +302,64 @@ export class PriceChartsService {
 
   // propose or update outsourced driver share for a trip
   async updateOutsourcedShare(
-    tripId: string,
+    requestedTripId: string,
     dto: { outsourcedAmount: number; notes?: string },
-    user: { sub: string; role: string }
+    user: RegionScopedActor & { sub: string; role: string }
   ) {
-    const trip = await this.repository.findTripWithDriver(tripId);
-    if (!trip) {
-      throw new NotFoundError('Trip', tripId);
+    const trip = await this.repository.findTripWithDriver(requestedTripId);
+    if (!trip) throw new NotFoundError('Trip', requestedTripId);
+    const tripId = trip.id;
+    const { regionIds } = resolveRegionScope(user);
+    if (!trip.pickupRegionId || (regionIds && !regionIds.includes(trip.pickupRegionId))) {
+      throw new ForbiddenError(PRICE_CHARTS_ERRORS.TRIP_REGION_FORBIDDEN);
     }
     if (trip.driver.driverType !== DriverType.OUTSOURCED) {
-      throw new BadRequestError('Outsourced share can only be set for trips assigned to OUTSOURCED drivers');
+      throw new BadRequestError(PRICE_CHARTS_ERRORS.OUTSOURCED_DRIVER_ONLY);
+    }
+    if (!(STAFF_ROLE_GROUPS.OPERATIONS_WRITE as readonly string[]).includes(user.role)) {
+      throw new ForbiddenError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_FORBIDDEN);
     }
 
-    const isOps = user.role === 'OPERATIONS_EXECUTIVE';
-    const exceedsThreshold =
-      dto.outsourcedAmount > OUTSOURCED_PAYOUT_HOLD_THRESHOLD &&
-      user.role !== 'LEAD_HEAD' &&
-      user.role !== 'SUPER_ADMIN';
-    const isHeldForReview = isOps || exceedsThreshold;
-    const holdReason = isHeldForReview
-      ? isOps
-        ? 'Outsourced payout proposed by Operations Executive requires approval'
-        : 'Outsourced payout exceeds ₹1,000 threshold and requires Lead/Head approval'
-      : null;
-
-    const distanceKm = trip.odometerVerification?.odometerDistanceKm
-      ? Number(trip.odometerVerification.odometerDistanceKm)
-      : 0;
-
-    const snapshot = await this.repository.saveOutsourcedShareUpdate({
+    const limit = OUTSOURCED_PAYOUT_HOLD_THRESHOLD;
+    const reviewStage = user.role === 'OPERATIONS_EXECUTIVE' ? 'ADMIN_CONFIRMATION'
+      : dto.outsourcedAmount > limit ? 'LEAD_HEAD_SIGN_OFF' : null;
+    const isHeldForReview = reviewStage !== null;
+    const holdReason = reviewStage === 'ADMIN_CONFIRMATION' ? 'Awaiting Admin confirmation'
+      : reviewStage === 'LEAD_HEAD_SIGN_OFF' ? 'Awaiting Lead/Head sign-off' : null;
+    const { snapshot, approvalRequestId } = await this.repository.saveOutsourcedShareUpdate({
       tripId,
+      regionIds,
       outsourcedAmount: dto.outsourcedAmount,
-      distanceKm,
       isHeldForReview,
       holdReason,
+      reviewStage,
+      limit,
       editorAdminId: user.sub,
       editorRole: user.role,
       notes: dto.notes,
-      existingAuditLog: trip.editAuditLog,
     });
 
-    let approvalRequestId: string | null = null;
-    if (isHeldForReview && this.approvalsService) {
-      const approval = await this.approvalsService.createApprovalRequest(user.sub, {
-        requestType: 'OUTSOURCED_PAYOUT',
-        targetType: 'TRIP',
-        targetId: tripId,
-        payloadJson: {
-          outsourcedAmount: dto.outsourcedAmount,
-          notes: dto.notes ?? null,
-        },
-      });
-      approvalRequestId = approval.id;
-    }
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'OUTSOURCED_SHARE_UPDATED',
+      actorType: 'ADMIN',
+      actorUserId: user.sub,
+      actorRole: user.role,
+      summary: `Outsourced driver payout set to ₹${dto.outsourcedAmount}${isHeldForReview ? ' (held for review)' : ''}`,
+      reason: dto.notes ?? null,
+      metadata: {
+        outsourcedAmount: dto.outsourcedAmount,
+        isHeldForReview,
+        approvalRequestId,
+      },
+    });
 
     return {
       tripId,
       outsourcedAmount: dto.outsourcedAmount,
       isHeldForReview,
       holdReason,
+      reviewStage,
       approvalRequestId,
       snapshot,
     };
@@ -335,6 +388,20 @@ export class PriceChartsService {
       notes: dto.notes,
       editorAdminId: user.sub,
       existingAuditLog: trip.editAuditLog,
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId,
+      eventType: 'TRIP_EDITED',
+      actorType: 'ADMIN',
+      actorUserId: user.sub,
+      actorRole: user.role,
+      summary: `Staff recorded manual trip evidence (${odometerDistanceKm} km)`,
+      reason: dto.notes ?? null,
+      metadata: {
+        manualEvidence: true,
+        odometerDistanceKm,
+      },
     });
 
     return {

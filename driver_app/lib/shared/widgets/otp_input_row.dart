@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Six OTP digit cells driven by a hidden text field (system number keyboard).
@@ -48,13 +48,22 @@ class _OtpInputRowState extends State<OtpInputRow> {
     if (mounted) setState(() {});
   }
 
+  /// Reopens the IME when focus was kept after the keyboard was dismissed.
+  void _ensureKeyboard() {
+    if (_focusNode.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      return;
+    }
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = widget.controller.text;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _focusNode.requestFocus,
+      onTap: _ensureKeyboard,
       child: Stack(
         alignment: Alignment.center,
         children: [

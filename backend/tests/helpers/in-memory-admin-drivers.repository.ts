@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { DriverType, DriverVerificationStage } from '@prisma/client';
-import { resolveVerificationStage } from '../../src/modules/admin-drivers/policies/admin-drivers.verification-stage.policy.js';
+import { resolveVerificationStage } from '../../src/modules/admin-drivers/policies/admin-drivers.verification-stage.policy';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -28,6 +28,7 @@ import {
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
   DriverDirectoryQueryDto,
@@ -41,12 +42,13 @@ import {
   BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   AdminDriverBankAccountRecord,
   UpdateDriverBankVerificationPersistence,
   AdminDriverAvailabilityDto,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 export interface InMemoryTripRecord {
   id: string;
@@ -474,14 +476,15 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
     return null;
   }
 
-  public async countCompletedTripsByDriverId(driverId: string): Promise<number> {
-    let count = 0;
+  public async getDriverTripCounts(driverId: string): Promise<DriverTripCounts> {
+    const counts = { totalTripsCount: 0, activeOngoingTripsCount: 0, totalCompletedTripsCount: 0 };
     for (const trip of this.seededTrips.values()) {
-      if (trip.driverId === driverId && trip.status === 'CLOSED') {
-        count++;
-      }
+      if (trip.driverId !== driverId) continue;
+      counts.totalTripsCount++;
+      if (trip.status === 'ONGOING') counts.activeOngoingTripsCount++;
+      if (trip.status === 'CLOSED') counts.totalCompletedTripsCount++;
     }
-    return count;
+    return counts;
   }
 
   public async suspendDriverWithTripImpact(
@@ -589,13 +592,21 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
       list = list.filter((d) =>
         (ONBOARDING_QUEUE_STATUSES as readonly DriverStatus[]).includes(d.status)
       );
-      if (query.status === 'CORRECTIONS') {
-        const reUploadedDriverIds = new Set(
-          Array.from(this.documents.values())
-            .filter((d) => d.status === DriverDocumentStatus.RE_UPLOADED)
-            .map((d) => d.driverId)
+      if (query.status === 'CORRECTIONS' || query.status === 'REUPLOAD_PENDING') {
+        const status = query.status === 'CORRECTIONS'
+          ? DriverDocumentStatus.RE_UPLOADED
+          : DriverDocumentStatus.REJECTED;
+        const affectedDriverIds = new Set(
+          Array.from(this.documents.values()).filter((document) => document.status === status)
+            .map((document) => document.driverId)
         );
-        list = list.filter((d) => reUploadedDriverIds.has(d.id));
+        list = list.filter((driver) => affectedDriverIds.has(driver.id));
+      } else if (query.status === 'READY_FOR_ACTIVATION') {
+        const documents = Array.from(this.documents.values());
+        list = list.filter((driver) => REQUIRED_KYC_SLOTS.every((slot) => documents.some((document) =>
+          document.driverId === driver.id && document.status === DriverDocumentStatus.APPROVED &&
+          document.documentType === slot.documentType && document.side === slot.side
+        )));
       } else if (query.status) {
         list = list.filter((d) => d.status === query.status);
       }
@@ -1128,7 +1139,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
 
   public async createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations> {
+  ): Promise<CreatePayoutBatchResult> {
     const id = randomUUID();
     const settledAt = new Date();
 
@@ -1184,7 +1195,7 @@ export class InMemoryAdminDriversRepository implements IAdminDriversRepository {
     };
 
     this.payoutBatches.set(id, batch);
-    return batch;
+    return { batch, created: true };
   }
 
   public async findBankAccountByDriverId(driverId: string): Promise<AdminDriverBankAccountRecord | null> {

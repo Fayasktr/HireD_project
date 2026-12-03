@@ -6,13 +6,13 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminReportsModule } from '../../src/modules/admin-reports/index.js';
-import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { createAdminReportsModule } from '../../src/modules/admin-reports/index';
+import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-046)', () => {
   let repository: InMemoryAdminReportsRepository;
@@ -229,6 +229,33 @@ describe('Admin Reports API Routes Integration Tests (EPIC-17: ADM-040 to ADM-04
         .get('/api/v1/staff/reports/company-order-volume')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(res3.status).toBe(200);
+    });
+
+    it('scopes Operations client volume and reveals spend only with a price grant', async () => {
+      const regionIds = ['11111111-1111-4111-8111-111111111111'];
+      const completedAt = new Date('2026-11-12T08:00:00.000Z');
+      const findCompanies = vi.spyOn(repository, 'findCompaniesForReports').mockResolvedValue([{
+        id: 'company-1', companyName: 'Test Client', contactPerson: 'Test Contact',
+        contactEmail: 'client@example.test', contactPhone: '', isActive: true,
+        orders: [{
+          id: 'order-1', code: 'ORD-1', status: 'COMPLETED', source: 'B2B_PORTAL',
+          companyId: 'company-1', scheduledAt: completedAt, createdAt: completedAt, company: null,
+          trip: { id: 'trip-1', code: 'TRP-1', status: 'CLOSED', outcome: 'COMPLETED', tripAmount: 1300, completedAt },
+        }],
+      }]);
+
+      for (const canViewPrices of [false, true]) {
+        const token = jwt.sign({
+          sub: 'a0000000-0000-4000-a000-000000000001', role: 'OPERATIONS_EXECUTIVE', regionIds, canViewPrices,
+        }, jwtSecret, { expiresIn: '15m' });
+        const res = await request(app)
+          .get('/api/v1/staff/reports/client-volumes')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(findCompanies).toHaveBeenLastCalledWith(expect.objectContaining({ regionIds }));
+        expect(res.body.data.items[0]).toMatchObject({ totalOrders: 1, totalSpend: canViewPrices ? 1300 : 0 });
+        expect(res.body.data.summary.totalPlatformRevenue).toBe(canViewPrices ? 1300 : 0);
+      }
     });
 
     // 4. ADM-043 (US-092): Driver Payouts

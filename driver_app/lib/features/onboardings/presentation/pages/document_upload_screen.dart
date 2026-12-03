@@ -5,21 +5,22 @@ import 'package:driver_app/features/onboardings/presentation/content/document_up
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
-import 'package:driver_app/features/onboardings/presentation/pages/consent_screen.dart';
+import 'package:driver_app/features/onboardings/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/document_upload_body.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_app_bar.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Upload step for one [DocumentType] — Driving Licence, Aadhaar, PAN or
 /// Police Clearance. Layout and behaviour are shared; copy comes from
 /// [DocumentUploadContent].
 ///
-/// Static chrome (app bar / progress) is not rebuilt on controller ticks;
-/// only the body and bottom bar listen for picks / enablement.
+/// Continue uploads this document right away, so progress survives an
+/// app kill or network drop. The last document also submits onboarding
+/// for review, then moves to the (optional) bank step.
 class DocumentUploadScreen extends StatelessWidget {
   const DocumentUploadScreen({
     super.key,
@@ -38,13 +39,16 @@ class DocumentUploadScreen extends StatelessWidget {
     final source = await ImageSourceSheet.show(context);
     if (source == null || !context.mounted) return;
 
-    final failure = await controller.pickImage(DocumentSlot(type, side), source);
+    final failure = await controller.pickImage(
+      DocumentSlot(type, side),
+      source,
+    );
     if (failure != null && context.mounted) {
       AppSnackBar.error(context, failure.message);
     }
   }
 
-  void _onContinue(BuildContext context) {
+  Future<void> _onContinue(BuildContext context) async {
     // Require every side on this screen to be selected (or already uploaded).
     if (!controller.isComplete(type)) {
       AppSnackBar.error(
@@ -54,16 +58,49 @@ class DocumentUploadScreen extends StatelessWidget {
       return;
     }
 
-    // Skip documents that are already complete; go to consent when none left.
+    // Persist this document before moving on.
+    final uploadFailure = await controller.uploadCurrentDocument(type);
+    if (!context.mounted) return;
+    if (uploadFailure != null) {
+      AppSnackBar.error(context, uploadFailure.message);
+      return;
+    }
+
     final nextType = controller.nextIncompleteAfter(type);
-    Navigator.push(
+    if (nextType != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              DocumentUploadScreen(type: nextType, controller: controller),
+        ),
+      );
+      return;
+    }
+
+    // Last document — submit for review, then the optional bank step.
+    final submitFailure = await controller.submitForReview();
+    if (!context.mounted) return;
+    if (submitFailure != null) {
+      AppSnackBar.error(context, submitFailure.message);
+      return;
+    }
+
+    AppSnackBar.success(context, OnboardingStrings.submitSuccessMessage);
+    // Final step: clear every onboarding screen so there is no way back.
+    Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => nextType == null
-            ? ConsentScreen(controller: controller)
-            : DocumentUploadScreen(type: nextType, controller: controller),
+        builder: (_) => const BankDetailsScreen(allowBack: false),
       ),
+      (_) => false,
     );
+  }
+
+  String _continueLabel(DocumentUploadContent content) {
+    return controller.nextIncompleteAfter(type) == null
+        ? OnboardingStrings.submitForReviewLabel
+        : OnboardingStrings.uploadAndContinueLabel;
   }
 
   @override
@@ -98,9 +135,12 @@ class DocumentUploadScreen extends StatelessWidget {
                       ),
                     ),
                     PrimaryBottomBar(
-                      label: content.continueLabel,
+                      label: _continueLabel(content),
                       // Every side on this screen must be selected (or already uploaded).
-                      enabled: controller.isComplete(type),
+                      enabled:
+                          controller.isComplete(type) &&
+                          !controller.isSubmitting,
+                      isLoading: controller.isSubmitting,
                       onPressed: () => _onContinue(context),
                     ),
                   ],

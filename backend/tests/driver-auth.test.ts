@@ -11,18 +11,19 @@ vi.hoisted(() => {
 const { createVerification } = vi.hoisted(() => ({
   createVerification: vi.fn().mockResolvedValue({ status: 'pending' }),
 }));
-vi.mock('../src/config/twilio.config.js', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
+vi.mock('../src/config/twilio.config', () => ({ twilioClient: { verify: { v2: { services: () => ({ verifications: { create: createVerification }, verificationChecks: { create: vi.fn().mockResolvedValue({ status: 'approved' }) } }) } } } }));
 import argon2 from 'argon2';
-import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error.js';
-import { DriverAuthService } from '../src/modules/driver-auth/services/driver-auth.service.js';
-import type { DriverRecord, IDriverAuthRepository } from '../src/modules/driver-auth/repositories/driver-auth.repository.js';
-import type { DriverProfile } from '../src/modules/driver-auth/types/driver-auth.types.js';
-import { onboardingTokenService } from '../src/modules/driver-onboarding/services/onboarding-token.service.js';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { ConflictError, ForbiddenError, UnauthorizedError } from '../src/shared/errors/app.error';
+import { DriverAuthService } from '../src/modules/driver-auth/services/driver-auth.service';
+import { PrismaDriverAuthRepository, type DriverRecord, type IDriverAuthRepository } from '@modules/driver-auth/repositories/driver-auth.repository';
+import type { DriverProfile } from '../src/modules/driver-auth/types/driver-auth.types';
+import { onboardingTokenService } from '../src/modules/driver-onboarding/services/onboarding-token.service';
 
 function makeRepository(existing = false): IDriverAuthRepository {
   const driver: DriverRecord = { id: 'driver-1', email: 'driver@example.com', phone: '+919999999999', passwordHash: 'hash', status: 'PENDING_ONBOARDING' };
   const repository: IDriverAuthRepository = {
-    findByEmailOrPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
+    isRegistrationContactInUse: vi.fn().mockResolvedValue(existing),
     findByEmail: vi.fn().mockResolvedValue(null),
     findByPhone: vi.fn().mockResolvedValue(existing ? { ...driver, id: 'existing' } : null),
     findById: vi.fn().mockResolvedValue(null),
@@ -42,7 +43,7 @@ function makeRepository(existing = false): IDriverAuthRepository {
 function makeSessionRepository(driver: DriverRecord): IDriverAuthRepository {
   const refreshTokens = new Map<string, any>();
   return {
-    findByEmailOrPhone: vi.fn().mockResolvedValue(null),
+    isRegistrationContactInUse: vi.fn().mockResolvedValue(false),
     findByEmail: vi.fn().mockResolvedValue(driver),
     findByPhone: vi.fn().mockResolvedValue(driver),
     findById: vi.fn().mockResolvedValue(driver),
@@ -138,12 +139,44 @@ describe('Driver authentication', () => {
     await expect(onboardingTokenService.verify('not-a-jwt')).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
-  it('rejects duplicate email or phone details', async () => {
-    const repository = makeRepository(true);
-    await expect(new DriverAuthService(repository).register({
-      name: 'Driver Name', email: 'driver@example.com', phone: '+91XXXXXXXXXX', password: 'password123', otp: '123456',
-    })).rejects.toBeInstanceOf(ConflictError);
-    expect(repository.createDriver).not.toHaveBeenCalled();
+  describe('registration contact conflicts', () => {
+    const dto = {
+      name: 'Driver Name', email: 'DRIVER@example.com', phone: '+919999999999', password: 'password123', otp: '123456',
+    };
+    const conflict = { statusCode: 409, errorCode: 'CONFLICT', message: 'This email or phone is already in use' };
+
+    it('checks all users for duplicate contact details before creating a driver', async () => {
+      const findFirst = vi.fn().mockResolvedValue({ id: 'staff-user' });
+      const $transaction = vi.fn();
+      const prisma = { user: { findFirst }, $transaction } as unknown as PrismaClient;
+      const service = new DriverAuthService(new PrismaDriverAuthRepository(prisma));
+
+      await expect(service.register(dto)).rejects.toMatchObject(conflict);
+      expect(findFirst).toHaveBeenCalledWith({
+        where: { OR: [{ email: 'driver@example.com' }, { phone: dto.phone }] },
+        select: { id: true },
+      });
+      expect($transaction).not.toHaveBeenCalled();
+    });
+
+    it.each(['phone', 'email', 'driver_code'])('handles a Prisma unique violation on %s', async (field) => {
+      const error = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: Prisma.prismaVersion.client,
+        meta: { target: [field] },
+      });
+      const prisma = {
+        user: { findFirst: vi.fn().mockResolvedValue(null) },
+        $transaction: vi.fn().mockRejectedValue(error),
+      } as unknown as PrismaClient;
+      const service = new DriverAuthService(new PrismaDriverAuthRepository(prisma));
+
+      if (field === 'driver_code') {
+        await expect(service.register(dto)).rejects.toBe(error);
+      } else {
+        await expect(service.register(dto)).rejects.toMatchObject(conflict);
+      }
+    });
   });
 
   it.each(['PENDING_ONBOARDING', 'PENDING_REVIEW', 'ACTIVE'] as const)('logs in a %s driver and issues the expected session', async (status) => {

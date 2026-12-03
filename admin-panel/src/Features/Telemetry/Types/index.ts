@@ -1,9 +1,8 @@
-export type DelaySeverity = 'ON_TIME' | 'DELAYED' | 'CRITICAL'
-export type DelayStatusFilter = 'ALL' | 'ON_TIME' | 'DELAYED' | 'CRITICAL'
+import type { DelaySeverity, DelayStatusFilter } from '../Constants/TelemetryConstants'
 
-export interface LocationCoordinate {
-  latitude: number
-  longitude: number
+export type { DelaySeverity, DelayStatusFilter }
+
+interface TripLocation {
   address: string
 }
 
@@ -19,9 +18,6 @@ export interface LiveDriver {
 }
 
 export interface LiveTelemetry {
-  lastKnownLatitude: number
-  lastKnownLongitude: number
-  lastReportedAt: string
   startedAt: string
   scheduledAt: string
   expectedCompletionAt: string
@@ -33,99 +29,6 @@ export interface LiveTelemetry {
   delaySeverity: DelaySeverity
 }
 
-export type ConcernType = 'EMERGENCY' | 'PRE_TRIP'
-
-export type ConcernReason =
-  | 'SCHEDULE_CONFLICT'
-  | 'FAMILY_EMERGENCY'
-  | 'VEHICLE_ISSUE'
-  | 'UNABLE_TO_REACH_PICKUP'
-  | 'ACCIDENT'
-  | 'FLAT_TIRE'
-  | 'VEHICLE_BREAKDOWN'
-  | 'MEDICAL_EMERGENCY'
-  | 'POLICE_ISSUE'
-  | 'OTHER'
-
-export type ConcernStatus =
-  | 'PENDING_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CLOSED_BY_ADMIN'
-
-export interface LiveTripConcern {
-  id: string
-  hasConcern: boolean
-  type?: string
-  reason?: string
-  description?: string
-  status?: string
-  remark?: string | null
-  raisedAt?: string
-}
-
-export interface DriverConcernItem {
-  id: string
-  tripId: string
-  tripCode: string
-  tripStatus: 'ASSIGNED' | 'ONGOING' | 'COMPLETED' | 'CANCELLED'
-  companyName: string
-  type: ConcernType
-  reason: ConcernReason
-  description: string
-  status: ConcernStatus
-  remark?: string | null
-  raisedAt: string
-  latitude?: number | null
-  longitude?: number | null
-  driver: {
-    id: string
-    driverCode: string
-    fullName: string
-    phone: string
-    district: string
-    vehicleType: string
-    vehicleNumber: string
-    vehicleModel?: string
-  }
-  route: {
-    pickupAddress: string
-    dropAddress: string
-    scheduledAt: string
-  }
-}
-
-export interface ConcernsSummary {
-  totalConcerns: number
-  pendingCount: number
-  emergencyCount: number
-  preTripCount: number
-  approvedCount: number
-  rejectedCount: number
-}
-
-export interface ConcernsResponse {
-  success: boolean
-  concerns: DriverConcernItem[]
-  summary: ConcernsSummary
-  pagination: {
-    page: number
-    limit: number
-    total: number
-    totalPages: number
-    hasNextPage?: boolean
-    hasPreviousPage?: boolean
-  }
-}
-
-export interface ConcernsQueryParams {
-  type?: 'ALL' | ConcernType
-  status?: 'ALL' | ConcernStatus
-  search?: string
-  page?: number
-  limit?: number
-}
-
 export interface LiveTrip {
   id: string
   code: string
@@ -135,11 +38,10 @@ export interface LiveTrip {
   company: string
   routeShortLabel: string
   vehicleNeeded: string
-  origin: LocationCoordinate
-  destination: LocationCoordinate
+  origin: TripLocation
+  destination: TripLocation
   driver: LiveDriver
   telemetry: LiveTelemetry
-  concern?: LiveTripConcern | null
   notes?: string
   createdAt: string
   updatedAt: string
@@ -150,7 +52,6 @@ export interface LiveTelemetrySummary {
   onTimeCount: number
   delayedCount: number
   criticalDelayCount: number
-  concernsCount: number
 }
 
 export interface LiveTripsPagination {
@@ -177,7 +78,6 @@ export interface LiveTripsQueryParams {
   district?: string
   vehicleType?: string
   delayStatus?: DelayStatusFilter
-  hasConcern?: boolean
   sortBy?: 'startedAt' | 'scheduledAt' | 'etaMinutes' | 'delayMinutes' | 'code'
   sortOrder?: 'asc' | 'desc'
 }

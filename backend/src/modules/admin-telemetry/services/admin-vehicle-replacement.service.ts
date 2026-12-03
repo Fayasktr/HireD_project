@@ -11,12 +11,19 @@ import {
   IAdminVehicleReplacementService,
   ReplaceVehicleRequestDto,
   ReplacedVehicleResponseDto,
-} from '../types/admin-vehicle-replacement.types.js';
-import { DecimalLike } from '../types/admin-telemetry.types.js';
-import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error.js';
+} from '../types/admin-vehicle-replacement.types';
+import { DecimalLike } from '../types/admin-telemetry.types';
+import { NotFoundError, BadRequestError } from '../../../shared/errors/app.error';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port';
 
 export class AdminVehicleReplacementService implements IAdminVehicleReplacementService {
-  constructor(private readonly repository: IAdminVehicleReplacementRepository) {}
+  constructor(
+    private readonly repository: IAdminVehicleReplacementRepository,
+    private readonly activityLogger: ITripActivityLogger = noopTripActivityLogger,
+  ) {}
 
   /**
    * Defensively converts Prisma Decimal or Decimal-like values to standard JavaScript numbers
@@ -50,9 +57,17 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
    *    and appends an immutable audit log entry
    * 5. Zero Credential Leakage: Returns sanitized public DTO
    */
+  async listReplacementVehicles(tripId: string) {
+    const trip = await this.repository.findTripForReplacement(tripId);
+    if (!trip) throw new NotFoundError('Trip not found');
+    if (trip.status !== 'ONGOING' || !trip.order?.companyId) return [];
+    return this.repository.listReplacementVehicles(trip.order.companyId, trip.order.vehicleId);
+  }
+
   public async replaceVehicle(
     tripId: string,
-    dto: ReplaceVehicleRequestDto
+    dto: ReplaceVehicleRequestDto,
+    actorAdminId?: string,
   ): Promise<ReplacedVehicleResponseDto> {
     // --------------------------------------------------------------------------
     // Invariant 1: Trip Existence & State Validation
@@ -78,6 +93,7 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
       throw new NotFoundError('Replacement vehicle not found');
     }
 
+    if (!newVehicle.isAvailable) throw new BadRequestError('Replacement vehicle is unavailable.');
     if (newVehicle.companyId !== trip.order.companyId) {
       throw new BadRequestError('Replacement vehicle does not belong to the company associated with this trip');
     }
@@ -122,8 +138,23 @@ export class AdminVehicleReplacementService implements IAdminVehicleReplacementS
       tripId: trip.id,
       orderId: trip.order.id,
       newVehicleId: newVehicle.id,
+      expectedVehicleId: trip.order.vehicleId,
+      expectedCompanyId: trip.order.companyId,
       newVehicleMakeAndModel: newVehicle.makeAndModel,
       auditNote: combinedNotes,
+    });
+
+    await this.activityLogger.recordSafe({
+      tripId: result.trip.id,
+      eventType: 'VEHICLE_REPLACED',
+      actorType: actorAdminId ? 'ADMIN' : 'SYSTEM',
+      actorUserId: actorAdminId ?? null,
+      summary: `Vehicle replaced (${previousVehicleDesc} → ${newVehicle.registrationNumber})`,
+      reason: dto.reason.trim(),
+      metadata: {
+        previousVehicle: previousVehicleDesc,
+        newVehicleRegistration: newVehicle.registrationNumber,
+      },
     });
 
     // --------------------------------------------------------------------------

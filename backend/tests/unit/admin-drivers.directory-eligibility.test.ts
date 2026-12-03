@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { ONBOARDING_DOCUMENT_SLOTS } from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
+import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository';
+import { ONBOARDING_DOCUMENT_SLOTS, REQUIRED_KYC_SLOTS } from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
 
 const query = { page: 1, limit: 10, sortBy: 'createdAt' as const, sortOrder: 'desc' as const };
 
@@ -12,14 +12,20 @@ function setup() {
 }
 
 describe('admin driver directory eligibility', () => {
-  it('filters before pagination and counting for active drivers with every required slot approved', async () => {
+  it('filters before pagination and counting for active/suspended drivers with required KYC slots approved (excluding PASSBOOK)', async () => {
     const { db, repository } = setup();
     await repository.findDriversDirectory(query);
     const where = db.driver.findMany.mock.calls[0][0].where;
     expect(where.AND).toEqual([
-      { status: 'ACTIVE' },
-      { documents: { every: { status: 'APPROVED' } } },
-      ...ONBOARDING_DOCUMENT_SLOTS.map(slot => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
+      { status: { in: ['ACTIVE', 'SUSPENDED'] } },
+      {
+        documents: {
+          every: {
+            OR: [{ documentType: 'PASSBOOK' }, { status: 'APPROVED' }],
+          },
+        },
+      },
+      ...REQUIRED_KYC_SLOTS.map(slot => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
     ]);
     expect(db.driver.count.mock.calls[0][0].where).toEqual(where);
   });
@@ -28,6 +34,41 @@ describe('admin driver directory eligibility', () => {
     const { db, repository } = setup();
     await repository.findDriversDirectory({ ...query, onboardingQueue: true });
     expect(db.driver.findMany.mock.calls[0][0].where.AND).toBeUndefined();
+  });
+
+  it('matches the same identity document slots used for activation before pagination', async () => {
+    const { db, repository } = setup();
+    await repository.findDriversDirectory({ ...query, onboardingQueue: true, status: 'READY_FOR_ACTIVATION' });
+
+    const where = db.driver.findMany.mock.calls[0][0].where;
+    expect(where).toEqual({
+      status: { in: ['PENDING_ONBOARDING', 'PENDING_REVIEW'] },
+      AND: REQUIRED_KYC_SLOTS.map((slot) => ({ documents: { some: { ...slot, status: 'APPROVED' } } })),
+    });
+    expect(db.driver.count.mock.calls[0][0].where).toEqual(where);
+    expect(db.driver.count.mock.calls[1][0].where.AND).toEqual([]);
+  });
+
+  it.each(['getOnboardingDirectory', 'getDriversDirectory'] as const)('%s returns all saved zone names with the primary zone first', async (method) => {
+    const { db, repository } = setup();
+    db.driver.findMany.mockResolvedValue([
+      {
+        zone: 'Kochi',
+        region: { name: 'Kochi' },
+        assignedRegions: [{ region: { name: 'Alappuzha' } }, { region: { name: 'Kochi' } }],
+      },
+      { zone: 'Thrissur', region: null, assignedRegions: [] },
+    ]);
+
+    const result = await new AdminDriversService(repository)[method](query);
+
+    expect(db.driver.findMany.mock.calls[0][0].include.assignedRegions.select).toEqual({
+      region: { select: { name: true } },
+    });
+    expect(result.drivers).toMatchObject([
+      { zone: 'Kochi', preferredZones: ['Kochi', 'Alappuzha'] },
+      { zone: 'Thrissur', preferredZones: [] },
+    ]);
   });
 
   it('returns only the drivers array in the service response', async () => {
@@ -67,15 +108,18 @@ describe('admin driver directory eligibility', () => {
 
     // summary counts should also be region-scoped
     expect(db.driver.count.mock.calls[1][0].where).toEqual({
-      ...expectedRegionFilter,
+      AND: [expectedRegionFilter],
+      OR: findManyWhere.OR,
       status: 'PENDING_REVIEW',
     });
     expect(db.driver.count.mock.calls[2][0].where).toEqual({
-      ...expectedRegionFilter,
+      AND: [expectedRegionFilter],
+      OR: findManyWhere.OR,
       status: 'PENDING_ONBOARDING',
     });
     expect(db.driver.count.mock.calls[3][0].where).toEqual({
-      ...expectedRegionFilter,
+      AND: [expectedRegionFilter],
+      OR: findManyWhere.OR,
       status: { in: ['PENDING_ONBOARDING', 'PENDING_REVIEW'] },
       documents: { some: { status: 'REJECTED' } },
     });

@@ -10,15 +10,23 @@ import {
   Hash,
   Loader2,
   CheckCircle2,
+  Layers,
 } from 'lucide-react';
 import type { CompanyVehicle } from '../../types/vehicle';
 import type { RequestStatus } from './myRequestsTypes';
+import {
+  B2B_TRIP_CATEGORIES,
+  TRIP_CATEGORY_META,
+  type B2BTripCategory,
+} from '../../constants/tripCategories';
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 import { formatDateDMY } from '../../utils/dateUtils';
 
 export interface FilterValues {
   status?: RequestStatus;
+  category?: 'ALL' | B2BTripCategory;
   vehicleId: string;
   dateFilterMode: 'all' | 'today' | 'custom';
   customDate: string;
@@ -51,6 +59,9 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
   // Local staged/draft filter state - initialized from appliedFilters on mount
   // Changes only persist and fire API requests when user hits "Apply & View"
   const [draftStatus, setDraftStatus] = useState<RequestStatus>(appliedFilters.status || 'ALL');
+  const [draftCategory, setDraftCategory] = useState<'ALL' | B2BTripCategory>(
+    appliedFilters.category || 'ALL'
+  );
   const [draftVehicleId, setDraftVehicleId] = useState<string>(appliedFilters.vehicleId);
   const [draftDateFilterMode, setDraftDateFilterMode] = useState<'all' | 'today' | 'custom'>(
     appliedFilters.dateFilterMode
@@ -108,6 +119,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
   // Active staged count in drawer header
   const draftActiveCount =
     (draftStatus !== 'ALL' ? 1 : 0) +
+    (draftCategory !== 'ALL' ? 1 : 0) +
     (draftVehicleId ? 1 : 0) +
     (draftDateFilterMode === 'today' || (draftDateFilterMode === 'custom' && draftCustomDate) ? 1 : 0) +
     (draftPageSize !== 5 ? 1 : 0);
@@ -115,6 +127,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
   // Check if draft has unsaved changes compared to applied filters
   const hasChanges =
     draftStatus !== (appliedFilters.status || 'ALL') ||
+    draftCategory !== (appliedFilters.category || 'ALL') ||
     draftVehicleId !== appliedFilters.vehicleId ||
     draftDateFilterMode !== appliedFilters.dateFilterMode ||
     draftCustomDate !== appliedFilters.customDate ||
@@ -122,6 +135,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
 
   const handleResetDraft = () => {
     setDraftStatus('ALL');
+    setDraftCategory('ALL');
     setDraftVehicleId('');
     setDraftDateFilterMode('all');
     setDraftCustomDate('');
@@ -131,6 +145,7 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
   const handleApply = () => {
     onApplyFilters({
       status: draftStatus,
+      category: draftCategory,
       vehicleId: draftVehicleId,
       dateFilterMode: draftDateFilterMode,
       customDate: draftCustomDate,
@@ -202,14 +217,15 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {[
-                { value: 'ALL', label: 'All Statuses' },
-                { value: 'RECEIVED', label: 'Pending Review' },
-                { value: 'ACCEPTED', label: 'Accepted' },
-                { value: 'DRIVER_ASSIGNED', label: 'Driver Assigned' },
-                { value: 'ONGOING', label: 'Ongoing' },
-                { value: 'COMPLETED', label: 'Completed' },
-                { value: 'REJECTED', label: 'Rejected' },
-                { value: 'CANCELLED', label: 'Cancelled' },
+                { value: 'ALL', label: 'All Statuses', fullWidth: true },
+                { value: ORDER_STATUS.RECEIVED, label: 'Pending Review' },
+                { value: ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL, label: 'Credit Hold' },
+                { value: ORDER_STATUS.ACCEPTED, label: 'Accepted' },
+                { value: ORDER_STATUS.DRIVER_ASSIGNED, label: 'Driver Assigned' },
+                { value: ORDER_STATUS.ONGOING, label: 'Ongoing' },
+                { value: ORDER_STATUS.COMPLETED, label: 'Completed' },
+                { value: ORDER_STATUS.REJECTED, label: 'Rejected' },
+                { value: ORDER_STATUS.CANCELLED, label: 'Cancelled' },
               ].map((opt) => {
                 const isSelected = draftStatus === opt.value;
                 return (
@@ -217,13 +233,62 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
                     key={opt.value}
                     type="button"
                     onClick={() => setDraftStatus(opt.value as RequestStatus)}
-                    className={`p-2 rounded-lg border text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
+                    className={`${opt.fullWidth ? 'col-span-2 ' : ''}p-2 rounded-lg border text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
                       isSelected
                         ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
                         : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check size={13} className="text-[#6F2794] shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section 1: Trip Category */}
+          <div className="drawer-section-card">
+            <div className="drawer-section-title">
+              <Layers size={15} className="text-[#6F2794]" />
+              <span>Trip Category</span>
+              {draftCategory !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setDraftCategory('ALL')}
+                  className="ml-auto text-[11px] text-[#6F2794] hover:underline cursor-pointer font-semibold"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Filter by trip category">
+              <button
+                type="button"
+                onClick={() => setDraftCategory('ALL')}
+                className={`col-span-2 p-2 rounded-lg border text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
+                  draftCategory === 'ALL'
+                    ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
+                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <span className="truncate">All Categories</span>
+                {draftCategory === 'ALL' && <Check size={13} className="text-[#6F2794] shrink-0" />}
+              </button>
+              {B2B_TRIP_CATEGORIES.map((categoryId) => {
+                const isSelected = draftCategory === categoryId;
+                return (
+                  <button
+                    key={categoryId}
+                    type="button"
+                    onClick={() => setDraftCategory(categoryId)}
+                    className={`p-2 rounded-lg border text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
+                      isSelected
+                        ? 'border-[#6F2794] bg-[#F3E8FA] text-[#6F2794] shadow-xs'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="truncate">{TRIP_CATEGORY_META[categoryId].label}</span>
                     {isSelected && <Check size={13} className="text-[#6F2794] shrink-0" />}
                   </button>
                 );
@@ -488,6 +553,17 @@ const RequestFiltersDrawerContent: React.FC<RequestFiltersDrawerContentProps> = 
 
 export const RequestFiltersDrawer: React.FC<RequestFiltersDrawerProps> = (props) => {
   const { shouldRender, isClosing } = useAnimatedPresence(props.isOpen, 400);
+  const [openSessionKey, setOpenSessionKey] = useState(0);
+  const [prevIsOpen, setPrevIsOpen] = useState(props.isOpen);
+
+  // Remount drawer draft state on every open transition even within exit animation
+  if (props.isOpen !== prevIsOpen) {
+    setPrevIsOpen(props.isOpen);
+    if (props.isOpen) {
+      setOpenSessionKey((k) => k + 1);
+    }
+  }
+
   if (!shouldRender) return null;
-  return <RequestFiltersDrawerContent {...props} isClosing={isClosing} />;
+  return <RequestFiltersDrawerContent key={openSessionKey} {...props} isClosing={isClosing} />;
 };

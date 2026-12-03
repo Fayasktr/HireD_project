@@ -1,5 +1,7 @@
+import { TRIP_QUERY_KEYS } from '@/Features/Trips/Hooks/UseTripQueries'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../Api/ApprovalsApi'
+import { statementKeys } from '@/Features/Invoices/Hooks/UseStatementQueries'
 import { toast, extractErrorMessage } from '@/Store/UseToastStore'
 import type {
   ApprovalsQueryParams,
@@ -14,11 +16,12 @@ export const APPROVAL_QUERY_KEYS = {
   detail: (id: string) => ['approvals', 'detail', id] as const,
 }
 
-export function usePendingApprovalsCount() {
+export function usePendingApprovalsCount(options?: { enabled?: boolean }) {
   const query = useQuery({
     queryKey: APPROVAL_QUERY_KEYS.count(),
     queryFn: () => approvalsApi.listApprovals({ status: 'PENDING', limit: 1 }),
     refetchInterval: 30000,
+    enabled: options?.enabled ?? true,
   })
 
   return {
@@ -27,10 +30,15 @@ export function usePendingApprovalsCount() {
   }
 }
 
-export function useApprovals(params?: ApprovalsQueryParams) {
+export function useApprovals(
+  params?: ApprovalsQueryParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: APPROVAL_QUERY_KEYS.list(params),
     queryFn: () => approvalsApi.listApprovals(params),
+    enabled: options?.enabled ?? true,
+    refetchInterval: 30000,
   })
 }
 
@@ -77,12 +85,20 @@ export function useDecideApprovalMutation() {
         throw new Error(message, { cause: err })
       }
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (approval, variables) => {
       queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY_KEYS.all })
+      if (approval.requestType === 'OUTSOURCED_PAYOUT') {
+        queryClient.invalidateQueries({ queryKey: TRIP_QUERY_KEYS.detail(approval.targetId) })
+      }
+      if (approval.targetType === 'STATEMENT') {
+        queryClient.invalidateQueries({ queryKey: statementKeys.all })
+      }
       toast.success(
-        variables.payload.decision === 'APPROVE'
-          ? 'Approval decision recorded successfully.'
-          : 'Request rejected successfully.'
+        variables.payload.decision === 'REJECT'
+          ? 'Request rejected successfully.'
+          : approval.status === 'PENDING' && approval.reviewStage === 'LEAD_HEAD_SIGN_OFF'
+            ? 'Admin confirmation recorded. Awaiting Lead/Head sign-off.'
+            : 'Approval decision recorded successfully.'
       )
     },
     onError: (err: unknown) => {

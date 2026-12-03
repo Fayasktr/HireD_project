@@ -1,27 +1,32 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
 import {
   DriverBankFieldRejectionReasons,
   DriverBankRejectedField,
   DriverBankVerificationStatus,
-} from '@shared/driver-bank/index.js';
+} from '@shared/driver-bank/index';
 import {
   CompletePassbookUploadDto,
   DriverDocumentSide,
   DriverDocumentType,
   REQUIRED_DOCUMENTS,
   UploadUrlResult,
-} from '@shared/driver-documents/index.js';
-import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
+} from '@shared/driver-documents/index';
+import type { DriverDocumentStorage } from '@shared/storage/private-object-storage';
+import {
+  DriverAddressResponseDto,
+  UpsertDriverAddressDto,
+  normalizeDriverAddressInput,
+} from '../../../shared/driver-address/index';
 import {
   DriverOperationalDetails,
   PatchDriverOperationalDetailsDto,
   UpdateDriverLocationDto,
   UpdateDriverOperationalDetailsDto,
   UpdateDriverVehicleDto,
-} from '@modules/driver-onboarding/types/driver-onboarding.types.js';
-import type { IRegionRepository } from '../../regions/types/region.types.js';
-import { IDriverDetailsRepository } from '../repositories/driver-details.repository.js';
+} from '@modules/driver-onboarding/types/driver-onboarding.types';
+import type { IRegionRepository } from '../../regions/types/region.types';
+import { IDriverDetailsRepository } from '../repositories/driver-details.repository';
 import {
   CompleteDocumentUploadDto,
   CompleteDocumentUploadResult,
@@ -37,7 +42,7 @@ import {
   RequestProfilePictureUploadDto,
   UpdateDriverBankDetailsDto,
   UpdateDriverBankDetailsPersistence,
-} from '../types/driver-details.types.js';
+} from '../types/driver-details.types';
 import {
   assertValidDocumentContentType,
   assertValidDocumentSize,
@@ -49,10 +54,12 @@ import {
   verifyDocumentUploadMetadata,
   verifyPassbookUploadMetadata,
   verifyProfileImageUploadMetadata,
-} from './driver-details.helper.js';
-import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
+} from './driver-details.helper';
+import { DriverProfileImageStorage } from './s3-profile-image-storage.service';
 
 export interface IDriverDetailsService {
+  getAddress(driverId: string): Promise<DriverAddressResponseDto>;
+  updateAddress(driverId: string, dto: UpsertDriverAddressDto): Promise<DriverAddressResponseDto>;
   getPersonalInfo(driverId: string): Promise<DriverPersonalInfo>;
   getVehicleInfo(driverId: string): Promise<DriverVehicleInfo>;
   getOperationalDetails(driverId: string): Promise<DriverOperationalDetails>;
@@ -80,6 +87,29 @@ export class DriverDetailsService implements IDriverDetailsService {
     private readonly profileImageStorage: DriverProfileImageStorage,
     private readonly regions?: IRegionRepository,
   ) {}
+
+  async getAddress(driverId: string): Promise<DriverAddressResponseDto> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status !== 'ACTIVE') {
+      throw new ConflictError('Driver account is not active.');
+    }
+    const address = await this.repository.findAddress(driverId);
+    if (!address) {
+      throw new NotFoundError('Residential address not found for this driver.');
+    }
+    return address;
+  }
+
+  async updateAddress(driverId: string, dto: UpsertDriverAddressDto): Promise<DriverAddressResponseDto> {
+    const driver = await this.requireDriver(driverId);
+    if (driver.status === 'SUSPENDED') {
+      throw new ConflictError('Suspended drivers cannot update residential address.');
+    }
+    if (driver.status !== 'ACTIVE') {
+      throw new ConflictError('Driver account is not active.');
+    }
+    return this.repository.upsertAddress(driverId, normalizeDriverAddressInput(dto));
+  }
 
   async getPersonalInfo(driverId: string): Promise<DriverPersonalInfo> {
     const driver = await this.requireDriver(driverId);
@@ -221,10 +251,6 @@ export class DriverDetailsService implements IDriverDetailsService {
 
   async updateBankDetails(driverId: string, dto: UpdateDriverBankDetailsDto): Promise<void> {
     const driver = await this.requireDriver(driverId);
-    if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
-      throw new NotFoundError('Bank details', driverId);
-    }
-
     const persistence: UpdateDriverBankDetailsPersistence = { ...dto };
     if (driver.bankVerificationStatus === 'REJECTED') {
       Object.assign(persistence, this.buildRejectedAccountUpdate(driver, dto));

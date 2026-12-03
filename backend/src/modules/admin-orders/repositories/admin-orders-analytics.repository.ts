@@ -14,17 +14,18 @@ import {
   OrderAnalyticsBucketRecord,
   OrderAnalyticsCounts,
   OrderAnalyticsRange,
-  OrderSource,
   OrderStatus,
   RejectOrderRepoInput,
-} from '../types/admin-orders.types.js';
+  UpdateOrderRepoInput,
+} from '../types/admin-orders.types';
+import { buildBaseOrderPropsFromRecord } from './order-category-details.mapper';
 import {
   companyUserSelect,
   flattenCompanyContact,
   flattenOrderChildren,
   orderChildrenInclude,
   parsePayrollFreezeFromNotes,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export const orderDomainInclude = {
   ...orderChildrenInclude,
@@ -54,45 +55,15 @@ export function fromPrismaOrderStatus(status: PrismaOrderStatus): OrderStatus {
 export function toOrderDomain(record: OrderDomainRecord): AdminOrderEntity {
   const flat = flattenOrderChildren(record);
   const payroll = parsePayrollFreezeFromNotes(record.notes);
+  const status = fromPrismaOrderStatus(record.status);
   return new AdminOrderEntity({
-    id: record.id,
-    code: record.code,
-    status: fromPrismaOrderStatus(record.status),
-    source: record.source as OrderSource,
-    companyId: record.companyId || '',
-    tripType: record.tripType,
-    pickupAddress: flat.pickupAddress || '',
-    pickupLatitude: flat.pickupLatitude ?? 0,
-    pickupLongitude: flat.pickupLongitude ?? 0,
-    dropAddress: flat.dropAddress || '',
-    dropLatitude: flat.dropLatitude ?? 0,
-    dropLongitude: flat.dropLongitude ?? 0,
-    scheduledAt: flat.scheduledAt ?? new Date(),
-    vehicleNeeded: flat.vehicleNeeded || '',
-    automatic: flat.automatic,
-    isElectric: flat.isElectric,
-    contactName: flat.contactName || '',
-    contactPhone: flat.contactPhone || '',
-    notes: record.notes,
-    distanceKm: flat.distanceKm,
-    etaMinutes: flat.etaMinutes,
-    amount: flat.amount,
-    fareConfirmedAt: flat.fareConfirmedAt,
-    fareConfirmedBy: flat.fareConfirmedBy,
-    fareAdjustmentNote: flat.fareAdjustmentNote,
-    deliveryOtp: record.deliveryOtp,
-    rejectionReason: flat.rejectionReason,
-    rejectionNotedAt: flat.rejectionNotedAt,
+    ...buildBaseOrderPropsFromRecord(record, flat, status),
     isPayrollFrozen: payroll.isPayrollFrozen,
     payrollFrozenAt: payroll.payrollFrozenAt,
     payrollFrozenBy: payroll.payrollFrozenBy,
     frozenDriverShare: payroll.frozenDriverShare,
     frozenCompanyShare: payroll.frozenCompanyShare,
     splitPayoutAllocated: payroll.splitPayoutAllocated,
-    isCreditHeld: record.isCreditHeld ?? false,
-    creditHeldReason: record.creditHeldReason ?? null,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
   });
 }
 
@@ -100,22 +71,35 @@ export function toTripDomain(record: {
   id: string;
   code: string;
   orderId: string | null;
+  pickupRegionId?: string | null;
   driverId: string;
   status: TripStatus;
   scheduledAt: Date;
   notes: string | null;
   closure?: { closureNote?: string | null } | null;
+  route?: { pickupLatitude: Prisma.Decimal; pickupLongitude: Prisma.Decimal } | null;
+  order?: { companyId: string | null } | null;
 }): AdminTripEntity {
   return new AdminTripEntity({
     id: record.id,
     code: record.code,
     orderId: record.orderId,
+    pickupRegionId: record.pickupRegionId,
+    companyId: record.order?.companyId ?? null,
     driverId: record.driverId,
     status: record.status,
     scheduledAt: record.scheduledAt,
     notes: record.notes,
     closureNote: record.closure?.closureNote ?? null,
+    pickupLatitude: record.route?.pickupLatitude.toNumber(),
+    pickupLongitude: record.route?.pickupLongitude.toNumber(),
   });
+}
+
+function analyticsRegionFilter(regionIds?: string[]): Prisma.Sql {
+  if (!regionIds) return Prisma.empty;
+  if (!regionIds.length) return Prisma.sql`AND FALSE`;
+  return Prisma.sql`AND o.pickup_region_id IN (${Prisma.join(regionIds.map((id) => Prisma.sql`${id}::uuid`))})`;
 }
 
 export async function getOrderAnalyticsBuckets(
@@ -132,6 +116,7 @@ export async function getOrderAnalyticsBuckets(
     ? Prisma.sql`AND o.company_id = ${range.companyId}`
     : Prisma.empty;
 
+  const regionFilter = analyticsRegionFilter(range.regionIds);
   const rows = await prisma.$queryRaw<Array<{
     bucket_time: Date;
     completed_count: number | bigint;
@@ -152,6 +137,7 @@ export async function getOrderAnalyticsBuckets(
     WHERE o.created_at >= ${range.startDate}
       AND o.created_at <= ${range.endDate}
       ${companyFilter}
+      ${regionFilter}
     GROUP BY bucket_time
     ORDER BY bucket_time ASC
   `);
@@ -172,11 +158,13 @@ export async function getOrderAnalyticsCounts(
   startDate: Date,
   endDate: Date,
   companyId?: string,
+  regionIds?: string[],
 ): Promise<OrderAnalyticsCounts> {
   const companyFilter = companyId
     ? Prisma.sql`AND o.company_id = ${companyId}`
     : Prisma.empty;
 
+  const regionFilter = analyticsRegionFilter(regionIds);
   const [row] = await prisma.$queryRaw<Array<{
     completed_count: number | bigint;
     rejected_count: number | bigint;
@@ -196,6 +184,7 @@ export async function getOrderAnalyticsCounts(
     WHERE o.created_at >= ${startDate}
       AND o.created_at <= ${endDate}
       ${companyFilter}
+      ${regionFilter}
   `);
 
   return {
@@ -214,7 +203,7 @@ export async function findCompanyById(
 ): Promise<AdminCompanySummaryDto | null> {
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: companyUserSelect,
+    select: { ...companyUserSelect, regions: { select: { regionId: true } } },
   });
   if (!company) return null;
 
@@ -226,6 +215,7 @@ export async function findCompanyById(
     contactEmail: flat.contactEmail,
     contactPhone: flat.contactPhone,
     isActive: flat.isActive ?? false,
+    regionIds: company.regions?.map(({ regionId }) => regionId) ?? [],
   };
 }
 
@@ -239,7 +229,7 @@ export async function createOrder(
       status: toPrismaOrderStatus(data.status),
       source: data.source,
       companyId: data.companyId,
-      tripType: data.tripType,
+      ...(data.pickupRegionId && { pickupRegionId: data.pickupRegionId }),
       entityType: data.entityType ?? 'B2B',
       category: data.category ?? 'DELIVERY',
       b2cType: data.b2cType ?? null,
@@ -302,6 +292,120 @@ export async function findOrderById(prisma: PrismaClient, orderId: string): Prom
     include: orderDomainInclude,
   });
   return record ? toOrderDomain(record) : null;
+}
+
+export async function updateOrder(
+  prisma: PrismaClient,
+  orderId: string,
+  data: UpdateOrderRepoInput,
+): Promise<AdminOrderEntity> {
+  const updated = await prisma.$transaction(async (tx) => {
+    const routePatch = {
+      ...(data.pickupAddress !== undefined ? { pickupAddress: data.pickupAddress } : {}),
+      ...(data.pickupLatitude !== undefined ? { pickupLatitude: data.pickupLatitude } : {}),
+      ...(data.pickupLongitude !== undefined ? { pickupLongitude: data.pickupLongitude } : {}),
+      ...(data.dropAddress !== undefined ? { dropAddress: data.dropAddress } : {}),
+      ...(data.dropLatitude !== undefined ? { dropLatitude: data.dropLatitude } : {}),
+      ...(data.dropLongitude !== undefined ? { dropLongitude: data.dropLongitude } : {}),
+      ...(data.scheduledAt !== undefined ? { scheduledAt: data.scheduledAt } : {}),
+      ...(data.distanceKm !== undefined ? { distanceKm: data.distanceKm } : {}),
+      ...(data.etaMinutes !== undefined ? { etaMinutes: data.etaMinutes } : {}),
+    };
+
+    const vehiclePatch = {
+      ...(data.vehicleNeeded !== undefined ? { vehicleNeeded: data.vehicleNeeded } : {}),
+      ...(data.automatic !== undefined ? { automatic: data.automatic } : {}),
+      ...(data.isElectric !== undefined ? { isElectric: data.isElectric } : {}),
+    };
+
+    const contactPatch = {
+      ...(data.contactName !== undefined ? { contactName: data.contactName } : {}),
+      ...(data.contactPhone !== undefined ? { contactPhone: data.contactPhone } : {}),
+      ...(data.contactEmail !== undefined ? { contactEmail: data.contactEmail } : {}),
+      ...(data.additionalPhones !== undefined ? { additionalPhones: data.additionalPhones } : {}),
+    };
+
+    const farePatch =
+      data.amount !== undefined && data.amount !== null
+        ? {
+            amount: data.amount,
+            fareConfirmedAt: new Date(),
+          }
+        : null;
+
+    const orderRecord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        ...(data.pickupRegionId !== undefined ? { pickupRegionId: data.pickupRegionId } : {}),
+        ...(data.notes !== undefined ? { notes: data.notes } : {}),
+        ...(data.workType !== undefined ? { workType: data.workType } : {}),
+        ...(data.otpRequired !== undefined ? { otpRequired: data.otpRequired } : {}),
+        ...(data.yardRuleRequired !== undefined ? { yardRuleRequired: data.yardRuleRequired } : {}),
+        ...(data.customChecklistConfig !== undefined
+          ? {
+              customChecklistConfig:
+                data.customChecklistConfig === null
+                  ? Prisma.DbNull
+                  : (data.customChecklistConfig as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(Object.keys(routePatch).length > 0
+          ? { route: { upsert: { create: routePatch, update: routePatch } } }
+          : {}),
+        ...(Object.keys(vehiclePatch).length > 0
+          ? { vehicleRequirement: { upsert: { create: vehiclePatch, update: vehiclePatch } } }
+          : {}),
+        ...(Object.keys(contactPatch).length > 0
+          ? { contact: { upsert: { create: contactPatch, update: contactPatch } } }
+          : {}),
+        ...(farePatch
+          ? { fare: { upsert: { create: farePatch, update: farePatch } } }
+          : {}),
+      },
+      include: orderDomainInclude,
+    });
+
+    // Sync linked pre-start trip if already dispatched
+    const linkedTrip = await tx.trip.findUnique({
+      where: { orderId },
+      select: { id: true, status: true },
+    });
+    if (linkedTrip && linkedTrip.status === TripStatus.ASSIGNED) {
+      const tripRoutePatch = {
+        ...(data.pickupAddress !== undefined ? { pickupAddress: data.pickupAddress } : {}),
+        ...(data.pickupLatitude !== undefined ? { pickupLatitude: data.pickupLatitude } : {}),
+        ...(data.pickupLongitude !== undefined ? { pickupLongitude: data.pickupLongitude } : {}),
+        ...(data.dropAddress !== undefined ? { dropAddress: data.dropAddress } : {}),
+        ...(data.dropLatitude !== undefined ? { destinationLatitude: data.dropLatitude } : {}),
+        ...(data.dropLongitude !== undefined ? { destinationLongitude: data.dropLongitude } : {}),
+        ...(data.distanceKm !== undefined ? { distanceKm: data.distanceKm } : {}),
+        ...(data.etaMinutes !== undefined ? { etaMinutes: data.etaMinutes } : {}),
+        ...(data.vehicleNeeded !== undefined ? { vehicleNeeded: data.vehicleNeeded } : {}),
+        ...(data.automatic !== undefined ? { automatic: data.automatic } : {}),
+        ...(data.isElectric !== undefined ? { isElectric: data.isElectric } : {}),
+      };
+
+      await tx.trip.update({
+        where: { id: linkedTrip.id },
+        data: {
+          ...(data.pickupRegionId !== undefined ? { pickupRegionId: data.pickupRegionId } : {}),
+          ...(data.scheduledAt !== undefined ? { scheduledAt: data.scheduledAt } : {}),
+          ...(data.notes !== undefined ? { notes: data.notes } : {}),
+          ...(farePatch ? { commercial: { update: { tripAmount: data.amount! } } } : {}),
+          ...(Object.keys(tripRoutePatch).length > 0
+            ? { route: { update: tripRoutePatch } }
+            : {}),
+          ...(Object.keys(contactPatch).length > 0
+            ? { contact: { update: contactPatch } }
+            : {}),
+        },
+      });
+    }
+
+    return orderRecord;
+  });
+
+  return toOrderDomain(updated);
 }
 
 export async function acceptOrder(
@@ -380,6 +484,12 @@ export async function decideCreditHoldOrder(
     rejectionNotedAt?: Date;
     reserveAmount?: number;
     companyId?: string | null;
+    deliveryOtp?: string;
+    fare?: {
+      amount: number;
+      fareConfirmedAt: Date;
+      fareAdjustmentNote: string | null;
+    };
   },
 ): Promise<AdminOrderEntity> {
   const updated = await prisma.$transaction(async (tx) => {
@@ -389,6 +499,17 @@ export async function decideCreditHoldOrder(
         status: toPrismaOrderStatus(input.status),
         isCreditHeld: input.isCreditHeld,
         creditHeldReason: input.creditHeldReason,
+        ...(input.deliveryOtp ? { deliveryOtp: input.deliveryOtp } : {}),
+        ...(input.fare
+          ? {
+              fare: {
+                upsert: {
+                  create: input.fare,
+                  update: input.fare,
+                },
+              },
+            }
+          : {}),
         ...(input.rejectionReason
           ? {
               rejection: {

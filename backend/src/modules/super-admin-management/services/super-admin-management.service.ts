@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { BadRequestError, DuplicateError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error.js';
-import { IEmailService } from '../../../shared/utils/email.util.js';
-import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
-import { UserStatus } from '../../auth/types/auth.types.js';
+import { BadRequestError, DuplicateError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
+import { IEmailService } from '../../../shared/utils/email.util';
+import { IPasswordHasher } from '../../../shared/security/password-hasher';
+import { UserStatus } from '../../auth/types/auth.types';
 import {
   AdminListQuery, AdminRecord, AdminResponse, CreateAdminDto, IAdminManagementRepository,
   ISuperAdminManagementService, ManageableAdminRole, UpdateAdminDto, UpdateAdminStatusDto,
-} from '../types/super-admin-management.types.js';
+} from '../types/super-admin-management.types';
 
 export class SuperAdminManagementService implements ISuperAdminManagementService {
   constructor(
@@ -22,7 +22,7 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
   }
 
   private async assertValidRegionIds(regionIds?: string[]): Promise<void> {
-    if (!regionIds || regionIds.length === 0 || !this.repository.findExistingRegionIds) return;
+    if (!regionIds || regionIds.length === 0) return;
     const existing = await this.repository.findExistingRegionIds(regionIds);
     const existingSet = new Set(existing);
     const missing = regionIds.filter((id) => !existingSet.has(id));
@@ -43,7 +43,7 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
       regionIds: admin.regionIds ?? [],
       regions: admin.regions ?? [],
       isActive: admin.status === UserStatus.ACTIVE,
-      status: admin.status,
+      status: admin.status === UserStatus.ACTIVE && !admin.hasSignedIn ? 'INVITED' : admin.status,
       createdAt: admin.createdAt.toISOString(),
       updatedAt: admin.updatedAt.toISOString(),
     };
@@ -56,9 +56,11 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
 
   async createAdmin(input: CreateAdminDto): Promise<{ admin: AdminResponse; emailDispatched: boolean }> {
     if (await this.repository.emailExists(input.email)) throw new DuplicateError('Staff', 'email', input.email);
-    await this.assertValidRegionIds(input.regionIds);
-
     const role: ManageableAdminRole = input.role ?? 'ADMIN';
+    if (role === 'LEAD_HEAD' && !input.regionIds?.length) {
+      throw new BadRequestError('Assign at least one region to Lead/Head.');
+    }
+    await this.assertValidRegionIds(input.regionIds);
     const canViewPrices = this.resolveCanViewPrices(role, input.canViewPrices);
     const temporaryPassword = randomBytes(18).toString('base64url');
     const admin = await this.repository.create({
@@ -106,6 +108,10 @@ export class SuperAdminManagementService implements ISuperAdminManagementService
     await this.assertValidRegionIds(input.regionIds);
 
     const nextRole = (input.role ?? target.role) as ManageableAdminRole;
+    if (nextRole === 'LEAD_HEAD' && (target.role !== nextRole || input.regionIds !== undefined) &&
+        !(input.regionIds ?? target.regionIds)?.length) {
+      throw new BadRequestError('Assign at least one region to Lead/Head.');
+    }
     const nextCanViewPrices =
       input.canViewPrices !== undefined || input.role !== undefined
         ? this.resolveCanViewPrices(nextRole, input.canViewPrices ?? (input.role !== undefined ? undefined : target.canViewPrices))

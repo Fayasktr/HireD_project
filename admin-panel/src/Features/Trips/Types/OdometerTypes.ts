@@ -5,8 +5,10 @@ export interface TripOdometerVerification {
   tripId: string
   startOdometerReading: number
   startOdometerPhotoKey: string
+  startOdometerPhotoUrl?: string | null
   endOdometerReading: number | null
   endOdometerPhotoKey: string | null
+  endOdometerPhotoUrl?: string | null
   odometerDistanceKm: number | null
   gpsDistanceKm: number | null
   discrepancyPercent: number | null

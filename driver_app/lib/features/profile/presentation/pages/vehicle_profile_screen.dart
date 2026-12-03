@@ -8,7 +8,7 @@ import 'package:driver_app/features/profile/presentation/controllers/vehicle_pro
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile → Vehicle details (operating location + capabilities editor).
 ///
@@ -121,27 +121,44 @@ class _VehicleProfileScreenState extends State<VehicleProfileScreen> {
               ),
             ProfileLoadPhase.loaded => Column(
                 children: [
+                  if (!controller.canEdit)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: Text(
+                        ProfileStrings.profileReadOnlyWhileReview,
+                        style: AppTextStyles.bodySmall(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: controller.refresh,
                       child: VehicleDetailsBody(
                         selectedZones: controller.selectedZones,
-                        onZoneTap: _onZoneTap,
+                        onZoneTap: controller.canEdit ? _onZoneTap : () {},
                         selectedVehicleTypes: controller.vehicleTypes,
                         selectedFuelTypes: controller.fuelTypes,
                         selectedGearTypes: controller.gearTypes,
-                        onToggleVehicleType: controller.toggleVehicleType,
-                        onToggleFuelType: controller.toggleFuelType,
-                        onToggleGearType: controller.toggleGearType,
+                        onToggleVehicleType: controller.canEdit
+                            ? controller.toggleVehicleType
+                            : (_) {},
+                        onToggleFuelType: controller.canEdit
+                            ? controller.toggleFuelType
+                            : (_) {},
+                        onToggleGearType: controller.canEdit
+                            ? controller.toggleGearType
+                            : (_) {},
                       ),
                     ),
                   ),
-                  PrimaryBottomBar(
-                    label: ProfileStrings.vehicleSaveCta,
-                    enabled: controller.canSave,
-                    isLoading: controller.isSaving,
-                    onPressed: _onSave,
-                  ),
+                  if (controller.canEdit)
+                    PrimaryBottomBar(
+                      label: ProfileStrings.vehicleSaveCta,
+                      enabled: controller.canSave,
+                      isLoading: controller.isSaving,
+                      onPressed: _onSave,
+                    ),
                 ],
               ),
           };

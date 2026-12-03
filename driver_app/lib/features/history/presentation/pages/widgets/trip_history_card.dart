@@ -6,7 +6,7 @@ import 'package:driver_app/features/history/presentation/content/history_strings
 import 'package:driver_app/features/history/presentation/pages/widgets/issue_strip.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_trip_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single trip row on the Trip history list.
 class TripHistoryCard extends StatelessWidget {
@@ -42,9 +42,9 @@ class TripHistoryCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         viewModel.tripCodeLabel,
-                        style: AppTextStyles.titleMedium(
+                        style: AppTextStyles.dataMono(
                           color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -140,8 +140,7 @@ class _DateHeader extends StatelessWidget {
   }
 }
 
-/// Pickup above drop with a connector, so long addresses wrap instead of
-/// truncating side by side.
+/// Hollow origin → filled destination with a dashed connector (skill).
 class _RouteColumn extends StatelessWidget {
   const _RouteColumn({required this.origin, required this.destination});
 
@@ -154,16 +153,12 @@ class _RouteColumn extends StatelessWidget {
       children: [
         _RoutePoint(
           text: origin,
-          marker: const _Dot(color: AppColors.success),
+          marker: const _RouteDot(filled: false),
           showConnector: true,
         ),
         _RoutePoint(
           text: destination,
-          marker: const Icon(
-            Icons.location_on_rounded,
-            size: 16,
-            color: AppColors.primary,
-          ),
+          marker: const _RouteDot(filled: true),
           showConnector: false,
         ),
       ],
@@ -189,21 +184,15 @@ class _RoutePoint extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 16,
+            width: AppDimensions.iconXs,
             child: Column(
               children: [
-                SizedBox(height: 18, child: Center(child: marker)),
+                SizedBox(
+                  height: AppDimensions.space20,
+                  child: Center(child: marker),
+                ),
                 if (showConnector)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.borderStrong,
-                        borderRadius: BorderRadius.circular(1),
-                      ),
-                    ),
-                  ),
+                  const Expanded(child: _DashedConnector()),
               ],
             ),
           ),
@@ -230,10 +219,10 @@ class _RoutePoint extends StatelessWidget {
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
+class _RouteDot extends StatelessWidget {
+  const _RouteDot({required this.filled});
 
-  final Color color;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
@@ -241,15 +230,48 @@ class _Dot extends StatelessWidget {
       width: 10,
       height: 10,
       decoration: BoxDecoration(
-        color: color,
+        color: filled ? AppColors.textPrimary : AppColors.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.surfaceCard, width: 2),
-        boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 4),
-        ],
+        border: Border.all(color: AppColors.borderStrong, width: 1.5),
       ),
     );
   }
+}
+
+class _DashedConnector extends StatelessWidget {
+  const _DashedConnector();
+
+  @override
+  Widget build(BuildContext context) {
+    // Prefer finite intrinsics; SizedBox.expand breaks IntrinsicHeight.
+    return const CustomPaint(
+      painter: _VerticalDashPainter(),
+      size: Size(2, 0),
+    );
+  }
+}
+
+class _VerticalDashPainter extends CustomPainter {
+  const _VerticalDashPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 3.0;
+    const gap = 3.0;
+    final paint = Paint()
+      ..color = AppColors.borderStrong
+      ..strokeWidth = 1.5;
+    final x = size.width / 2;
+    var y = 0.0;
+    while (y < size.height) {
+      final end = (y + dash).clamp(0.0, size.height);
+      canvas.drawLine(Offset(x, y), Offset(x, end), paint);
+      y += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _PayoutFooter extends StatelessWidget {

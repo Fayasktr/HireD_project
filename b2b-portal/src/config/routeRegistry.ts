@@ -36,6 +36,10 @@ export const ROUTE_REGISTRY: RouteMetadata[] = [
     title: 'Invoices',
   },
   {
+    pathPattern: /^\/rate-card(\/.*)?$/i,
+    title: 'Rate Card',
+  },
+  {
     pathPattern: /^\/(team|team-access)(\/.*)?$/i,
     title: 'Team & Access',
   },

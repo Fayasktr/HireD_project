@@ -9,7 +9,8 @@ import 'package:driver_app/features/profile/domain/usecases/get_driver_documents
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -144,8 +145,8 @@ void main() {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(FilledButton, 'Update'), findsNWidgets(2));
-      expect(find.widgetWithText(FilledButton, 'View'), findsNWidgets(2));
+      expect(find.widgetWithText(AppButton, 'Update'), findsNWidgets(2));
+      expect(find.widgetWithText(AppButton, 'View'), findsNWidgets(2));
     });
 
     testWidgets('opens update screen when Update is tapped', (tester) async {
@@ -158,7 +159,7 @@ void main() {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Update').first);
+      await tester.tap(find.widgetWithText(AppButton, 'Update').first);
       await tester.pumpAndSettle();
 
       expect(find.text(ProfileStrings.updateDocumentTitle), findsOneWidget);
@@ -174,7 +175,7 @@ void main() {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'View').first);
+      await tester.tap(find.widgetWithText(AppButton, 'View').first);
       await tester.pumpAndSettle();
 
       expect(find.text(ProfileStrings.viewDocumentTitle), findsOneWidget);

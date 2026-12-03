@@ -1,7 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/features/history/domain/entities/trip_issue_summary.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Type/status tints and icons for issue strips and issue cards.
 class IssuePresentation {
@@ -33,12 +33,12 @@ class IssuePresentation {
   final Color responseFill;
   final bool isEmergency;
 
-  static const Color _concernTile = Color(0x24F59E0B); // 0.14
-  static const Color _emergencyTile = Color(0x1AEF4444); // 0.10
-  static const Color _otpTile = Color(0x1A2563EB); // 0.10
-  static const Color _acceptedFill = Color(0x1F10B981); // 0.12
-  static const Color _declinedFill = Color(0x1AEF4444);
-  static const Color _neutralFill = Color(0xFFF1F5F9);
+  static const Color _concernTile = AppColors.warningBannerFill;
+  static const Color _emergencyTile = AppColors.errorFillTint;
+  static const Color _otpTile = AppColors.infoFillTint;
+  static const Color _acceptedFill = AppColors.successLight;
+  static const Color _declinedFill = AppColors.errorFillTint;
+  static const Color _neutralFill = AppColors.surfaceAlt;
 
   static IssuePresentation from({
     required IssueType type,

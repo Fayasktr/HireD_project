@@ -1,4 +1,4 @@
-import { env } from './env.config.js';
+import { env } from './env.config';
 
 export interface DatabaseConfig {
   url: string;

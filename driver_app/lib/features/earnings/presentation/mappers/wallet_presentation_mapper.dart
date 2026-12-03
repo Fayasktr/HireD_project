@@ -99,11 +99,12 @@ class WalletPresentationMapper {
       balanceLabel: amounts.formatRupees(credit.balanceAfterRupees),
       marksLatest: marksLatest,
       entryType: credit.entryType,
-      badgeLabel: _badgeFor(credit),
+      badgeLabel: null,
       detailLabel: _detailFor(credit),
       showBalanceAfter: credit.affectsWalletBalance && !credit.isSalaryLine,
       isDebit: credit.isDebit,
       isHeld: credit.isHeldTrip,
+      isNotCredited: credit.isNotCredited,
     );
   }
 
@@ -125,15 +126,6 @@ class WalletPresentationMapper {
       return EarningsStrings.salaryInformationalHint;
     }
     return credit.routeLabel;
-  }
-
-  String? _badgeFor(WalletTransaction credit) {
-    if (credit.isSalaryLine) return EarningsStrings.payrollBadge;
-    if (credit.isHeldTrip) return EarningsStrings.onHoldBadge;
-    if (credit.entryType == WalletEntryType.payout) {
-      return EarningsStrings.payoutBadge;
-    }
-    return null;
   }
 
   String? _detailFor(WalletTransaction credit) {

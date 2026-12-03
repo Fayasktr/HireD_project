@@ -12,7 +12,7 @@ import { SectionHeader } from './SectionHeader';
 import { StatusBadge, RouteDisplay, type StatusVariant } from './shared/DashboardPrimitives';
 import { DriverAvatar } from './shared/DriverBadge';
 import { isDriverAssignedStatus } from '../../utils/status';
-import { MOCK_SCHEDULED_DEPARTURES } from './__fixtures__/dashboardTestData';
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 
 /**
  * Authoritative trip and order status enums from backend schema:
@@ -67,25 +67,19 @@ export interface ScheduleCardProps {
   onRetry?: () => void;
 }
 
-/**
- * Retained for backwards-compatible test imports.
- * Production components must receive live records via props.
- */
-export const SCHEDULED_DEPARTURES = MOCK_SCHEDULED_DEPARTURES;
-
 /** Maps departure status to the shared StatusBadge variant */
 const STATUS_MAP: Record<string, StatusVariant> = {
   // Authoritative Prisma TripStatus and OrderStatus enums
-  DRIVER_ASSIGNED: 'assigned',
+  [ORDER_STATUS.DRIVER_ASSIGNED]: 'assigned',
   ASSIGNED: 'assigned',
-  ACCEPTED: 'accepted',
+  [ORDER_STATUS.ACCEPTED]: 'accepted',
   SCHEDULED: 'scheduled',
   PENDING_ASSIGNMENT: 'pending',
-  RECEIVED: 'received',
-  ONGOING: 'in-transit',
-  COMPLETED: 'completed',
+  [ORDER_STATUS.RECEIVED]: 'received',
+  [ORDER_STATUS.ONGOING]: 'in-transit',
+  [ORDER_STATUS.COMPLETED]: 'completed',
   CLOSED: 'completed',
-  CANCELLED: 'cancelled',
+  [ORDER_STATUS.CANCELLED]: 'cancelled',
 };
 
 export const ScheduleCard: React.FC<ScheduleCardProps> = ({

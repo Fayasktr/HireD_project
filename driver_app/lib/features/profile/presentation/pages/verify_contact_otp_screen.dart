@@ -4,7 +4,7 @@ import 'package:driver_app/features/profile/domain/usecases/update_driver_contac
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
 import 'package:driver_app/shared/presentation/pages/otp_verification_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// OTP step for signed-in phone or email update.
 class VerifyContactOtpScreen extends StatefulWidget {

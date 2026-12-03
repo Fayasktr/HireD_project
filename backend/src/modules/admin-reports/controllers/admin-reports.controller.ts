@@ -6,15 +6,30 @@
  * ==============================================================================
  */
 
+import { AdminRole } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { ADMIN_REPORTS_MESSAGES } from '../constants/admin-reports.constants';
 import {
   IAdminReportsController,
   IAdminReportsService,
-} from '../types/admin-reports.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+} from '../types/admin-reports.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
 
 export class AdminReportsController implements IAdminReportsController {
   constructor(private readonly service: IAdminReportsService) {}
+
+  private operationalQuery(req: Request, res: Response) {
+    const actor = res.locals.user ?? (req as Request & { user?: typeof res.locals.user }).user;
+    if (actor?.role !== AdminRole.OPERATIONS_EXECUTIVE) return req.query;
+    return {
+      ...req.query,
+      regionIds: resolveRegionScope(actor).regionIds,
+      includePrices: hasPriceVisibility(actor),
+    };
+  }
 
   /**
    * GET /api/v1/admin/reports/billing-issues
@@ -23,7 +38,7 @@ export class AdminReportsController implements IAdminReportsController {
   public async getBillingIssues(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.getBillingIssuesReport(req.query as any);
-      sendSuccess(res, result, 'Billing issues report fetched successfully', 200);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.BILLING_ISSUES_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -35,8 +50,8 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getDriverDelays(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getDriverDelaysReport(req.query as any);
-      sendSuccess(res, result, 'Driver delays report fetched successfully', 200);
+      const result = await this.service.getDriverDelaysReport(this.operationalQuery(req, res) as any);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.DRIVER_DELAYS_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -48,8 +63,8 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getClientPerformance(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getClientPerformanceReport(req.query as any);
-      sendSuccess(res, result, 'Client performance report fetched successfully', 200);
+      const result = await this.service.getClientPerformanceReport(this.operationalQuery(req, res) as any);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.CLIENT_PERFORMANCE_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -62,7 +77,7 @@ export class AdminReportsController implements IAdminReportsController {
   public async getDriverPayouts(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.service.getDriverPayoutsReport(req.query as any);
-      sendSuccess(res, result, 'Driver payouts report fetched successfully', 200);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.DRIVER_PAYOUTS_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -74,8 +89,8 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getTripsSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getTripsSummaryReport(req.query as any);
-      sendSuccess(res, result, 'Trips summary dashboard metrics fetched successfully', 200);
+      const result = await this.service.getTripsSummaryReport(this.operationalQuery(req, res) as any);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.TRIPS_SUMMARY_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -87,8 +102,8 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getOrdersSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getOrdersSummaryReport(req.query as any);
-      sendSuccess(res, result, 'Orders summary report fetched successfully', 200);
+      const result = await this.service.getOrdersSummaryReport(this.operationalQuery(req, res) as any);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.ORDERS_SUMMARY_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -100,8 +115,35 @@ export class AdminReportsController implements IAdminReportsController {
    */
   public async getDriverWorkActivity(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await this.service.getDriverWorkActivityReport(req.query as any);
-      sendSuccess(res, result, 'Driver work activity report fetched successfully', 200);
+      const result = await this.service.getDriverWorkActivityReport(this.operationalQuery(req, res) as any);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.DRIVER_WORK_ACTIVITY_FETCHED, HTTP_STATUS.OK);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/staff/reports/revenue-summary
+   */
+  public async getRevenueSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getRevenueSummaryReport(req.query as any);
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.REVENUE_SUMMARY_FETCHED, HTTP_STATUS.OK);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/staff/reports/driver-payouts/:driverId/trips
+   */
+  public async getDriverPayoutTrips(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.service.getDriverPayoutTrips({
+        ...(req.query as any),
+        driverId: req.params.driverId,
+      });
+      sendSuccess(res, result, ADMIN_REPORTS_MESSAGES.DRIVER_PAYOUT_BREAKDOWN_FETCHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }

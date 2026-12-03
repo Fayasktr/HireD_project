@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/useAuthStore';
+import { QUERY_KEYS } from '../config/queryKeys';
+import { HTTP_STATUS } from '../constants/httpStatus';
+import { ORDER_STATUS } from '../constants/orderStatuses';
 import { useDashboardCountsActions } from './useDashboardCounts';
 import {
   getTripRequestsApi,
@@ -16,6 +19,8 @@ import {
   type TripRequestData,
   getActiveTripsApi,
   type GetActiveTripsResponse,
+  getOrderDeliveryOtpApi,
+  type OrderDeliveryOtpData,
 } from '../services/tripRequestService';
 
 /**
@@ -31,6 +36,8 @@ export const TRIP_REQUESTS_QUERY_KEYS = {
     [...TRIP_REQUESTS_QUERY_KEYS.details(), id, token] as const,
   activeTrips: (token?: string | null) =>
     [...TRIP_REQUESTS_QUERY_KEYS.all, 'activeTrips', token] as const,
+  otp: (id: string, token?: string | null) =>
+    [...TRIP_REQUESTS_QUERY_KEYS.all, 'otp', id, token] as const,
 };
 
 /**
@@ -102,6 +109,27 @@ export function useTripRequestDetails(
 }
 
 /**
+ * Hook to fetch (or generate on demand) the closure OTP for an active/assigned order.
+ * GET /api/v1/company/trip-requests/:id/otp
+ */
+export function useOrderDeliveryOtp(
+  id: string | null | undefined,
+  enabled = false
+) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const isValidId = Boolean(id && typeof id === 'string' && id.trim().length > 0);
+
+  return useQuery<OrderDeliveryOtpData>({
+    queryKey: TRIP_REQUESTS_QUERY_KEYS.otp(id || '', accessToken),
+    queryFn: () => getOrderDeliveryOtpApi(id!.trim(), accessToken || undefined),
+    enabled: Boolean(accessToken && isValidId && enabled),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
  * Hook providing utility functions to invalidate or refresh trip requests cache.
  */
 export function useTripRequestActions() {
@@ -138,7 +166,7 @@ export function addTripRequestToCache(
     TRIP_REQUESTS_QUERY_KEYS.detail(newTrip.id),
     {
       success: true,
-      statusCode: 200,
+      statusCode: HTTP_STATUS.OK,
       message: 'Trip request fetched successfully',
       data: {
         tripRequest: newTrip,
@@ -146,10 +174,22 @@ export function addTripRequestToCache(
     }
   );
 
-  // 2. Prepend the new request into all active or cached trip request lists in-place
-  queryClient.setQueriesData<ListTripRequestsResponse>(
-    { queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() },
-    (oldData) => {
+  // 2. Prepend the new request into matching cached trip request lists in-place
+  const listQueries = queryClient.getQueryCache().findAll({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
+  const targetStatusKey =
+    newTrip.status === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL
+      ? ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL
+      : ORDER_STATUS.RECEIVED;
+
+  listQueries.forEach((query) => {
+    const queryKey = query.queryKey;
+    const queryParams = queryKey[2] as GetTripRequestsQueryParams | undefined;
+
+    if (queryParams?.category && (newTrip.category ?? 'DELIVERY') !== queryParams.category) {
+      return;
+    }
+
+    queryClient.setQueryData<ListTripRequestsResponse>(queryKey, (oldData) => {
       if (!oldData?.data?.tripRequests || !Array.isArray(oldData.data.tripRequests)) {
         return oldData;
       }
@@ -160,14 +200,17 @@ export function addTripRequestToCache(
       }
 
       const limit = oldData.data.pagination?.limit || 5;
-      const updatedList = [newTrip, ...oldData.data.tripRequests].slice(0, limit);
+      const matchesStatus = !queryParams?.status || queryParams.status === targetStatusKey;
+      const updatedList = matchesStatus
+        ? [newTrip, ...oldData.data.tripRequests].slice(0, limit)
+        : oldData.data.tripRequests;
       const newTotal = (oldData.data.pagination?.total || 0) + 1;
 
       const currentCounts = oldData.data.pagination?.statusCounts;
       const updatedCounts = currentCounts
         ? {
             ...currentCounts,
-            RECEIVED: (currentCounts.RECEIVED || 0) + 1,
+            [targetStatusKey]: (currentCounts[targetStatusKey] || 0) + 1,
           }
         : undefined;
 
@@ -184,8 +227,8 @@ export function addTripRequestToCache(
           },
         },
       };
-    }
-  );
+    });
+  });
 }
 
 /**
@@ -280,7 +323,7 @@ export function cancelTripRequestInCache(
             tripRequest: {
               ...oldData.data.tripRequest,
               ...(cancelledTrip ?? {}),
-              status: 'CANCELLED',
+              status: ORDER_STATUS.CANCELLED,
             },
           },
         };
@@ -316,7 +359,7 @@ export function cancelTripRequestInCache(
 
       // Case A: Query filtered by status === 'RECEIVED' (Pending Review tab)
       // The item is no longer RECEIVED, so remove it from this tab's list
-      if (filterStatus === 'RECEIVED') {
+      if (filterStatus === ORDER_STATUS.RECEIVED) {
         if (itemIndex === -1) return oldData;
 
         const filtered = oldData.data.tripRequests.filter((t: TripRequestData) => t.id !== cancelledId);
@@ -339,7 +382,7 @@ export function cancelTripRequestInCache(
 
       // Case B: Query filtered by status === 'CANCELLED' (Cancelled tab)
       // The item should now appear in this tab
-      if (filterStatus === 'CANCELLED') {
+      if (filterStatus === ORDER_STATUS.CANCELLED) {
         let updatedList = [...oldData.data.tripRequests];
         let newTotal = oldData.data.pagination?.total || 0;
 
@@ -347,7 +390,7 @@ export function cancelTripRequestInCache(
           updatedList[itemIndex] = {
             ...updatedList[itemIndex],
             ...(cancelledTrip ?? {}),
-            status: 'CANCELLED',
+            status: ORDER_STATUS.CANCELLED,
           };
         } else if (cancelledTrip) {
           updatedList = [cancelledTrip, ...updatedList];
@@ -376,7 +419,7 @@ export function cancelTripRequestInCache(
         updatedList[itemIndex] = {
           ...updatedList[itemIndex],
           ...(cancelledTrip ?? {}),
-          status: 'CANCELLED',
+          status: ORDER_STATUS.CANCELLED,
         };
 
         return {
@@ -442,6 +485,7 @@ export function useTripRequestMutations() {
         updateTripRequestInCache(queryClient, updatedTrip);
       }
       queryClient.invalidateQueries({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
     },
   });
 
@@ -457,6 +501,7 @@ export function useTripRequestMutations() {
       cancelTripRequestInCache(queryClient, deletedId, cancelledTrip);
       decrementPendingRequests(1);
       queryClient.invalidateQueries({ queryKey: TRIP_REQUESTS_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rateCard.creditStatusRoot });
     },
   });
 

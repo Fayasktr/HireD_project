@@ -6,7 +6,7 @@ import 'package:driver_app/features/history/presentation/pages/widgets/history_l
 import 'package:driver_app/features/history/presentation/pages/widgets/trip_history_card.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_list_row.dart';
 import 'package:driver_app/features/history/presentation/view_models/history_trip_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pull-to-refresh, paginated list of History cards.
 ///

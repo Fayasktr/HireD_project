@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import {
   ICompanyTripRequestsRepository,
   CompanyTripRequestEntity,
@@ -6,6 +7,7 @@ import {
   CreateOrderRepoInput,
   ListCompanyTripRequestsQuery,
   OrderStatus,
+  OrderOtpOrderRecord,
   CompanyTripRequestProps,
   OrderTrackingDetails,
   OrderTrackingStep,
@@ -13,13 +15,45 @@ import {
   OrderTelemetryInfo,
   CancelOrderRepoInput,
   OrderCancellationResult,
-} from '../../src/modules/company-trip-requests/index.js';
-import { formatLocalDate } from '../../src/shared/utils/schedule-date.util.js';
+} from '../../src/modules/company-trip-requests/index';
+import { formatLocalDate } from '../../src/shared/utils/schedule-date.util';
 
 // in-memory repository for tests
 export class InMemoryCompanyTripRequestsRepository implements ICompanyTripRequestsRepository {
   public store = new Map<string, CompanyTripRequestProps>();
   public trips = new Map<string, any>();
+  public orderMeta = new Map<string, { category: string; otpRequired: boolean; deliveryOtp: string | null; yardReceiverOtp: string | null }>();
+
+  private transactionTail: Promise<void> = Promise.resolve();
+
+  public runInTransaction<T>(fn: (tx?: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    const result = this.transactionTail.then(async () => {
+      const store = structuredClone(this.store);
+      const trips = structuredClone(this.trips);
+      const orderMeta = structuredClone(this.orderMeta);
+      try {
+        return await fn();
+      } catch (error) {
+        this.store = store;
+        this.trips = trips;
+        this.orderMeta = orderMeta;
+        throw error;
+      }
+    });
+    this.transactionTail = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  readonly activeRegions = new Set<string>();
+  readonly companyRegions = new Map<string, string[]>();
+
+  public async findCompanyActiveRegionIds(companyId: string): Promise<string[]> {
+    return (this.companyRegions.get(companyId) ?? []).filter((id) => this.activeRegions.has(id));
+  }
+
+  public async isRegionActive(regionId: string): Promise<boolean> {
+    return this.activeRegions.has(regionId);
+  }
 
   // map props to domain entity
   private toDomain(props: CompanyTripRequestProps): CompanyTripRequestEntity {
@@ -38,7 +72,14 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       source: data.source,
       companyId: data.companyId,
       companyName: null,
-      tripType: data.tripType,
+      pickupRegionId: data.pickupRegionId ?? null,
+      category: data.category ?? 'DELIVERY',
+      secondaryVehicleId: data.secondaryVehicleId ?? null,
+      secondaryVehicle: null,
+      workType: data.workType ?? null,
+      otpRequired: data.otpRequired ?? true,
+      yardRuleRequired: data.yardRuleRequired ?? true,
+      customChecklistConfig: data.customChecklistConfig ?? null,
       pickupAddress: data.pickupAddress ?? null,
       pickupLatitude: data.pickupLatitude ?? null,
       pickupLongitude: data.pickupLongitude ?? null,
@@ -54,17 +95,28 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       fuelType: null,
       automatic: data.automatic ?? false,
       isElectric: data.isElectric ?? false,
+      draftVehicleData: data.draftVehicleData ?? null,
       contactName: data.contactName ?? null,
       contactPhone: data.contactPhone ?? null,
+      contactEmail: data.contactEmail ?? null,
       notes: data.notes ?? null,
-      distanceKm: (data as any).distanceKm ?? null,
-      etaMinutes: (data as any).etaMinutes ?? null,
+      distanceKm: data.distanceKm ?? null,
+      etaMinutes: data.etaMinutes ?? null,
+      estimatedAmount: data.estimatedAmount ?? null,
+      isCreditHeld: data.isCreditHeld ?? false,
+      creditHeldReason: data.creditHeldReason ?? null,
       assignment: null,
       createdAt: now,
       updatedAt: now,
     };
 
     this.store.set(id, record);
+    this.orderMeta.set(id, {
+      category: data.category ?? 'DELIVERY',
+      otpRequired: data.otpRequired ?? true,
+      deliveryOtp: null,
+      yardReceiverOtp: null,
+    });
     return this.toDomain(record);
   }
 
@@ -119,6 +171,9 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       return isDraftQuery ? r.status === OrderStatus.DRAFT : r.status !== OrderStatus.DRAFT;
     });
 
+    if (options.category) {
+      baseItems = baseItems.filter((r) => (r.category ?? 'DELIVERY') === options.category);
+    }
     if (options.vehicleId) {
       baseItems = baseItems.filter((r) => r.vehicleId === options.vehicleId);
     }
@@ -136,6 +191,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       [OrderStatus.REJECTED]: 0,
       [OrderStatus.CANCELLED]: 0,
       [OrderStatus.COMPLETED]: 0,
+      [OrderStatus.HELD_FOR_CREDIT_APPROVAL]: 0,
     };
     for (const item of baseItems) {
       if (item.status in statusCounts) {
@@ -163,8 +219,8 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     }
 
     items.sort((a, b) => {
-      const timeA = a.scheduledAt ? a.scheduledAt.getTime() : 0;
-      const timeB = b.scheduledAt ? b.scheduledAt.getTime() : 0;
+      const timeA = a.createdAt ? a.createdAt.getTime() : 0;
+      const timeB = b.createdAt ? b.createdAt.getTime() : 0;
       return timeB - timeA;
     });
 
@@ -186,7 +242,7 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   ): Promise<CompanyTripRequestEntity | null> {
     const match = Array.from(this.store.values()).find((request) =>
       request.companyId === companyId &&
-      request.vehicleId === vehicleId &&
+      (request.vehicleId === vehicleId || request.secondaryVehicleId === vehicleId) &&
       request.scheduledAt?.getTime() === scheduledAt.getTime() &&
       [OrderStatus.RECEIVED, OrderStatus.ACCEPTED, OrderStatus.DRIVER_ASSIGNED, OrderStatus.ONGOING].includes(request.status) &&
       request.id !== excludeId
@@ -208,7 +264,13 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
     const updated: CompanyTripRequestProps = {
       ...existing,
       ...(data.status !== undefined && { status: data.status }),
-      ...(data.tripType !== undefined && { tripType: data.tripType }),
+      ...(data.pickupRegionId !== undefined && { pickupRegionId: data.pickupRegionId }),
+      ...(data.category !== undefined && { category: data.category }),
+      ...(data.secondaryVehicleId !== undefined && { secondaryVehicleId: data.secondaryVehicleId }),
+      ...(data.workType !== undefined && { workType: data.workType }),
+      ...(data.otpRequired !== undefined && { otpRequired: data.otpRequired }),
+      ...(data.yardRuleRequired !== undefined && { yardRuleRequired: data.yardRuleRequired }),
+      ...(data.customChecklistConfig !== undefined && { customChecklistConfig: data.customChecklistConfig }),
       ...(data.pickupAddress !== undefined && { pickupAddress: data.pickupAddress }),
       ...(data.pickupLatitude !== undefined && { pickupLatitude: data.pickupLatitude }),
       ...(data.pickupLongitude !== undefined && { pickupLongitude: data.pickupLongitude }),
@@ -220,13 +282,25 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
       ...(data.vehicleNeeded !== undefined && { vehicleNeeded: data.vehicleNeeded }),
       ...(data.automatic !== undefined && { automatic: data.automatic }),
       ...(data.isElectric !== undefined && { isElectric: data.isElectric }),
+      ...(data.draftVehicleData !== undefined && { draftVehicleData: data.draftVehicleData }),
       ...(data.contactName !== undefined && { contactName: data.contactName }),
       ...(data.contactPhone !== undefined && { contactPhone: data.contactPhone }),
+      ...(data.contactEmail !== undefined && { contactEmail: data.contactEmail }),
       ...(data.notes !== undefined && { notes: data.notes }),
+      ...(data.distanceKm !== undefined && { distanceKm: data.distanceKm }),
+      ...(data.etaMinutes !== undefined && { etaMinutes: data.etaMinutes }),
+      ...(data.estimatedAmount !== undefined && { estimatedAmount: data.estimatedAmount }),
+      ...(data.isCreditHeld !== undefined && { isCreditHeld: data.isCreditHeld }),
+      ...(data.creditHeldReason !== undefined && { creditHeldReason: data.creditHeldReason }),
       updatedAt: new Date(),
     };
 
     this.store.set(id, updated);
+    const prevMeta = this.orderMeta.get(id);
+    if (prevMeta) {
+      if (data.category !== undefined) prevMeta.category = data.category;
+      if (data.otpRequired !== undefined) prevMeta.otpRequired = data.otpRequired;
+    }
     return this.toDomain(updated);
   }
 
@@ -359,47 +433,69 @@ export class InMemoryCompanyTripRequestsRepository implements ICompanyTripReques
   public async findOrderWithTrip(
     id: string,
     companyId: string
-  ): Promise<{
-    id: string;
-    code: string;
-    status: OrderStatus;
-    companyId: string | null;
-    trip: {
-      id: string;
-      status: string;
-      dropOtp: string | null;
-    } | null;
-  } | null> {
+  ): Promise<OrderOtpOrderRecord | null> {
     const record = this.store.get(id);
     if (!record || record.companyId !== companyId) {
       return null;
     }
 
     const trip = this.trips.get(id) ?? Array.from(this.trips.values()).find((t: any) => t.orderId === id);
+    const meta = this.orderMeta.get(id) ?? {
+      category: 'DELIVERY',
+      otpRequired: true,
+      deliveryOtp: null,
+      yardReceiverOtp: null,
+    };
 
     return {
       id: record.id,
       code: record.code,
       status: record.status,
       companyId: record.companyId,
+      category: meta.category,
+      otpRequired: meta.otpRequired,
+      deliveryOtp: meta.deliveryOtp,
+      yardReceiverOtp: meta.yardReceiverOtp,
       trip: trip
         ? {
             id: trip.id ?? id,
             status: trip.status ?? 'ASSIGNED',
+            category: trip.category ?? meta.category,
+            otpRequired: trip.otpRequired ?? meta.otpRequired,
             dropOtp: trip.dropOtp ?? null,
+            yardReceiverOtp: trip.yardReceiverOtp ?? null,
           }
         : null,
     };
   }
 
   // update drop OTP on trip in memory
-  public async updateTripDropOtp(tripId: string, dropOtp: string): Promise<void> {
+  public async updateTripOtp(
+    tripId: string,
+    field: 'dropOtp' | 'yardReceiverOtp',
+    otp: string
+  ): Promise<void> {
     const trip =
       this.trips.get(tripId) ??
       Array.from(this.trips.values()).find((t: any) => t.id === tripId || t.orderId === tripId);
     if (trip) {
-      trip.dropOtp = dropOtp;
+      trip[field] = otp;
     }
+  }
+
+  public async updateOrderOtp(
+    orderId: string,
+    field: 'deliveryOtp' | 'yardReceiverOtp',
+    otp: string
+  ): Promise<void> {
+    const meta = this.orderMeta.get(orderId) ?? {
+      category: 'DELIVERY',
+      otpRequired: true,
+      deliveryOtp: null,
+      yardReceiverOtp: null,
+    };
+    meta[field] = otp;
+    this.orderMeta.set(orderId, meta);
   }
 
   // execute atomic cancellation in memory (CMP-008 / US-064)

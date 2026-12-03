@@ -1,8 +1,9 @@
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../config/theme/app_colors.dart';
 
-/// Sticky bottom bar with a primary [FilledButton] action.
+/// Sticky bottom bar with a primary gradient CTA.
 class PrimaryBottomBar extends StatelessWidget {
   const PrimaryBottomBar({
     super.key,
@@ -20,7 +21,6 @@ class PrimaryBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final canPress = enabled && !isLoading;
 
     return Container(
       width: double.infinity,
@@ -30,31 +30,18 @@ class PrimaryBottomBar extends StatelessWidget {
         AppDimensions.screenPaddingH,
         AppDimensions.bottomBarPaddingV + bottomInset,
       ),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        border: const Border(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
           top: BorderSide(color: AppColors.borderDefault),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.06),
-            offset: const Offset(0, -4),
-            blurRadius: 16,
-          ),
-        ],
+        boxShadow: AppDimensions.elevation1,
       ),
-      child: FilledButton(
-        onPressed: canPress ? onPressed : null,
-        child: isLoading
-            ? const SizedBox(
-                width: AppDimensions.iconSm,
-                height: AppDimensions.iconSm,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.surfaceCard,
-                ),
-              )
-            : Text(label),
+      child: AppButton(
+        label: label,
+        onPressed: onPressed,
+        enabled: enabled,
+        isLoading: isLoading,
       ),
     );
   }

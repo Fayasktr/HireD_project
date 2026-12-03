@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:driver_app/features/trips/presentation/pages/selfie/selfie_preview_screen.dart';
 import 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+
+export 'package:driver_app/features/trips/presentation/widgets/selfie/trip_selfie_consent_dialog.dart'
+    show TripSelfiePurpose;
 
 /// Consent → camera → preview. Returns the confirmed local file, or `null`.
 Future<File?> captureTripSelfie(

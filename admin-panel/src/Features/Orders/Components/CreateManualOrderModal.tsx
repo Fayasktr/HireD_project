@@ -5,7 +5,10 @@ import { Input } from '@/Components/Ui/Input'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
+import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
 import { Alert } from '@/Components/Ui/Alert'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { useRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { useCreateManualOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
@@ -35,9 +38,10 @@ const VEHICLE_OPTIONS = [
 ]
 
 const getTomorrowString = () => {
-  const tomorrow = new Date()
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  return tomorrow.toISOString().split('T')[0]
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Kolkata',
+  }).format(tomorrow)
 }
 
 const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
@@ -47,7 +51,20 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 }) => {
   const createMutation = useCreateManualOrder()
 
-  const companyId = companies[0]?.id || ''
+  const { hasRole, admin } = usePermission()
+  const isOperations = hasRole('OPERATIONS_EXECUTIVE') && Boolean(admin)
+  const { data: regions } = useRegionsQuery({ isActive: true, limit: 100 })
+  const [pickupRegionId, setPickupRegionId] = useState('')
+  const assignedRegions = regions?.items?.filter((region) => admin?.regionIds?.includes(region.id)) ?? []
+  const selectedRegionId = pickupRegionId || (assignedRegions.length === 1 ? assignedRegions[0].id : '')
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
+  const availableCompanies = companies.filter((company) =>
+    company.regionIds?.includes(selectedRegionId) || company.regions?.some((region) => region.id === selectedRegionId),
+  )
+  const companyId = isOperations
+    ? (availableCompanies.some((company) => company.id === selectedCompanyId) ? selectedCompanyId : '')
+    : companies[0]?.id || ''
+
   const [clientName, setClientName] = useState<string>('')
   const [pickupCoord, setPickupCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 0, longitude: 0 })
   const [dropCoord, setDropCoord] = useState<{ latitude: number; longitude: number }>({ latitude: 0, longitude: 0 })
@@ -55,6 +72,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
   const [pickupAddress, setPickupAddress] = useState<string>('')
   const [dropAddress, setDropAddress] = useState<string>('')
   const [vehicleNeeded, setVehicleNeeded] = useState<string>('Car')
+  const [category, setCategory] = useState<'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS'>('DELIVERY')
   const [gearType, setGearType] = useState<'AUTOMATIC' | 'MANUAL'>('AUTOMATIC')
   const [isElectric, setIsElectric] = useState<boolean>(false)
   const [vehicleNumber, setVehicleNumber] = useState<string>('')
@@ -111,7 +129,9 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
     // Custom Client-Side Validation
     const errors: Record<string, string> = {}
 
-    if (!clientName.trim() && !companyId) {
+    if (isOperations && !companyId) {
+      errors.companyId = 'Select a company that operates in the pickup region.'
+    } else if (!clientName.trim() && !companyId) {
       errors.companyId = 'Please enter a client or company name.'
     }
 
@@ -145,11 +165,16 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
       errors.scheduledTime = 'Please select a scheduled time.'
     }
 
-    if (contactPhone.trim() && !/^[6-9]\d{9}$/.test(contactPhone.trim())) {
-      errors.contactPhone = 'Please provide a valid 10-digit Indian mobile number.'
+    if (contactPhone.trim()) {
+      const phoneError = validatePhoneForCountry(contactPhone, countryCode, { required: false })
+      if (phoneError) {
+        errors.contactPhone = phoneError
+      }
     }
 
-    if (fare.trim()) {
+    if (isOperations && !selectedRegionId) errors.pickupRegionId = 'Select a pickup region.'
+
+    if (!isOperations && fare.trim()) {
       const fareNum = Number(fare)
       if (isNaN(fareNum) || fareNum <= 0) {
         errors.fare = 'Price must be a valid positive number.'
@@ -181,6 +206,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
       const payload: CreateManualOrderInput = {
         companyId,
+        pickupRegionId: selectedRegionId || undefined,
         source: 'PHONE_WHATSAPP',
         pickupAddress: pickupAddress.trim(),
         pickupLatitude: pickupCoord.latitude,
@@ -202,12 +228,13 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         etaMinutes: finalEta,
         scheduledDate,
         scheduledTime,
-        fare: parsedFare,
-        amount: parsedFare,
+        fare: isOperations ? undefined : parsedFare,
+        amount: isOperations ? undefined : parsedFare,
         contactName: contactName.trim() || undefined,
         contactPhone: contactPhone.trim()
           ? (contactPhone.trim().startsWith('+') ? contactPhone.trim() : `${countryCode}${contactPhone.trim()}`)
           : undefined,
+        category,
         notes: notes.trim() || undefined,
       }
 
@@ -224,6 +251,18 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      {isOperations && (
+        <Select
+          id="pickupRegion"
+          label="Pickup region"
+          required
+          value={selectedRegionId}
+          onChange={setPickupRegionId}
+          options={assignedRegions.map((region) => ({ value: region.id, label: region.name }))}
+          error={fieldErrors.pickupRegionId}
+          placeholder="Select a pickup region"
+        />
+      )}
       {errorMessage && (
         <Alert variant="error">
           {errorMessage}
@@ -242,6 +281,18 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
           Client & Contact Information
         </h4>
 
+        {isOperations ? (
+          <Select
+            id="companySelect"
+            label="Client company"
+            required
+            value={companyId}
+            onChange={setSelectedCompanyId}
+            options={availableCompanies.map((company) => ({ value: company.id, label: company.name }))}
+            error={fieldErrors.companyId}
+            placeholder={selectedRegionId ? 'Select a company' : 'Select the pickup region first'}
+          />
+        ) : (
         <div>
           <label htmlFor="companySelect" className="block text-xs font-semibold text-text mb-1.5">
             Client Company / Customer Name <span className="text-rose-500">*</span>
@@ -264,6 +315,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
             <p className="text-xs text-rose-600 mt-1">{fieldErrors.companyId}</p>
           )}
         </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -284,17 +336,19 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
           <PhoneInput
             id="callerPhone"
-            label="Contact Mobile (10 Digits)"
+            label="Contact Mobile"
             countryCode={countryCode}
-            onCountryCodeChange={setCountryCode}
-            maxLength={10}
+            onCountryCodeChange={(nextCode) => {
+              setCountryCode(nextCode)
+              clearFieldError('contactPhone')
+            }}
             value={contactPhone}
             onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
+              const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+              const digits = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
               setContactPhone(digits)
               clearFieldError('contactPhone')
             }}
-            placeholder="9876543210"
             error={fieldErrors.contactPhone}
           />
         </div>
@@ -359,6 +413,21 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <Select
+              id="orderCategorySelect"
+              label="B2B Trip Category"
+              value={category}
+              onChange={(val) => setCategory(val as 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS')}
+              options={[
+                { value: 'DELIVERY', label: 'Delivery (Yard to Destination)' },
+                { value: 'RETURN', label: 'Return (Collection to Yard)' },
+                { value: 'VEHICLE_CHANGE', label: 'Vehicle Change (Exchange Handover)' },
+                { value: 'OTHER_WORKS', label: 'Other Works (Custom Maintenance/Service)' },
+              ]}
+            />
+          </div>
+
+          <div>
+            <Select
               id="vehicleSelect"
               label="Vehicle Type"
               required
@@ -373,6 +442,9 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
               leftIcon={<Car className="w-3.5 h-3.5 text-primary" />}
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
           <div>
             <label htmlFor="vehicleNumberInput" className="block text-xs font-semibold text-text mb-1.5">
@@ -483,7 +555,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
 
           <div>
             <label htmlFor="schedTime" className="block text-xs font-semibold text-text mb-1.5">
-              Scheduled Time <span className="text-rose-500">*</span>
+              Trip Start Time <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <Clock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -498,6 +570,17 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
                 className={`pl-10 ${fieldErrors.scheduledTime ? 'border-rose-400 ring-1 ring-rose-400' : ''}`}
               />
             </div>
+            {scheduledTime && /^\d{2}:\d{2}/.test(scheduledTime) && (
+              <p className="text-[11px] text-primary font-medium mt-1">
+                Driver can report from{' '}
+                {(() => {
+                  const [hh, mm] = scheduledTime.split(':').map(Number)
+                  const total = (hh * 60 + mm - 60 + 1440) % 1440
+                  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+                })()}{' '}
+                (up to 1 hr before trip start)
+              </p>
+            )}
             {fieldErrors.scheduledTime && (
               <p className="text-xs text-rose-600 mt-1">{fieldErrors.scheduledTime}</p>
             )}
@@ -548,6 +631,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
           </div>
 
           {/* AGREED PRICE / AMOUNT FIELD */}
+          {!isOperations && (
           <div>
             <label htmlFor="agreedFare" className="block text-xs font-semibold text-text mb-1.5">
               Agreed Price (â‚¹) <span className="text-[11px] font-normal text-text-muted lowercase">(optional)</span>
@@ -571,6 +655,7 @@ const CreateManualOrderForm: React.FC<CreateManualOrderFormProps> = ({
               <p className="text-xs text-rose-600 mt-1">{fieldErrors.fare}</p>
             )}
           </div>
+          )}
         </div>
       </div>
 
@@ -609,7 +694,7 @@ export const CreateManualOrderModal: React.FC<CreateManualOrderModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { data: companiesData } = useCompanies({ limit: 10 })
+  const { data: companiesData } = useCompanies({ limit: 100 })
   const companies = useMemo(() => companiesData?.items || [], [companiesData?.items])
 
   return (

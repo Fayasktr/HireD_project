@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { createCompanyAuthMiddleware, validateQuery } from '../../company-auth/middlewares/company-auth.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { CompanyDashboardController } from '../controllers/company-dashboard.controller.js';
-import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
+import { createCompanyAuthMiddleware, validateQuery } from '../../company-auth/middlewares/company-auth.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { CompanyDashboardController } from '../controllers/company-dashboard.controller';
+import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware';
 import {
   companyDashboardAnalyticsQuerySchema,
   companyDashboardOverviewQuerySchema,
-} from '../validations/company-dashboard.validation.js';
+} from '../validations/company-dashboard.validation';
 
 export function createCompanyDashboardRouter(controller: CompanyDashboardController): Router {
   const router = Router();

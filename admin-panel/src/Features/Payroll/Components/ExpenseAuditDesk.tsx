@@ -8,6 +8,7 @@ interface ExpenseAuditDeskProps {
   isLoading?: boolean
   onReviewExpense: (id: string, payload: ReviewExpensePayload) => Promise<void>
   isReviewing?: boolean
+  canReview?: boolean
 }
 
 export function ExpenseAuditDesk({
@@ -15,6 +16,7 @@ export function ExpenseAuditDesk({
   isLoading,
   onReviewExpense,
   isReviewing,
+  canReview = true,
 }: ExpenseAuditDeskProps) {
   const [typeFilter, setTypeFilter] = useState<'ALL' | ExpenseType>('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | ExpenseStatus>('PENDING')
@@ -30,7 +32,7 @@ export function ExpenseAuditDesk({
 
   const handleApprove = async (expense: PendingExpense) => {
     await onReviewExpense(expense.id, {
-      status: 'APPROVED',
+      decision: 'APPROVED',
       approvedAmount: expense.amount,
       auditNotes: 'Approved during payroll reimbursement review.',
     })
@@ -41,7 +43,7 @@ export function ExpenseAuditDesk({
     if (!rejectingExpense || rejectionReason.trim().length < 5) return
 
     await onReviewExpense(rejectingExpense.id, {
-      status: 'REJECTED',
+      decision: 'REJECTED',
       rejectionReason: rejectionReason.trim(),
     })
     setRejectingExpense(null)
@@ -88,11 +90,12 @@ export function ExpenseAuditDesk({
             <button
               key={t}
               type="button"
+              aria-pressed={typeFilter === t}
               onClick={() => setTypeFilter(t)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+              className={`px-2.5 py-1 text-xs rounded-md transition-all ${
                 typeFilter === t
-                  ? 'bg-foreground text-background font-semibold'
-                  : 'text-foreground-muted hover:text-foreground'
+                  ? 'bg-primary text-white font-semibold'
+                  : 'text-foreground-muted hover:text-foreground font-medium'
               }`}
             >
               {t}
@@ -135,7 +138,7 @@ export function ExpenseAuditDesk({
                     <td className="p-4">
                       <div className="font-mono font-semibold text-foreground">{expense.id}</div>
                       <div className="text-xs text-foreground-muted">
-                        {new Date(expense.submittedAt).toLocaleString()}
+                        {new Date(expense.submittedAt).toLocaleString('en-IN', { hour12: true })}
                       </div>
                     </td>
                     <td className="p-4">
@@ -192,7 +195,7 @@ export function ExpenseAuditDesk({
                       )}
                     </td>
                     <td className="p-4 text-right">
-                      {expense.status === 'PENDING' ? (
+                      {expense.status === 'PENDING' && canReview ? (
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             type="button"
@@ -218,7 +221,7 @@ export function ExpenseAuditDesk({
                           </Button>
                         </div>
                       ) : (
-                        <span className="text-xs text-foreground-muted italic">Reviewed</span>
+                        <span className="text-xs text-foreground-muted italic">{expense.status === 'PENDING' ? 'Awaiting review' : 'Reviewed'}</span>
                       )}
                     </td>
                   </tr>

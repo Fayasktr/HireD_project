@@ -271,10 +271,10 @@ export const PartnerActivationForm: React.FC = () => {
           <>
             <header className="card-header">
               <h2 className="card-title">
-                Welcome to <span className="card-title-highlight">HireD</span>
+                HireD <span className="card-title-highlight">Partner Login</span>
               </h2>
               <p className="card-subtitle">
-                Enter your credentials to access your operations.
+                Sign in to your HireD Partner Portal to manage your operations.
               </p>
             </header>
 

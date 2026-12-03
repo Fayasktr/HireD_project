@@ -12,14 +12,15 @@ import {
   IAdminDriversRepository,
   ReviewDriverBankDto,
   SettleDriverPayoutsDto,
-} from '../types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+} from '../types/admin-drivers.types';
+import { BadRequestError, NotFoundError } from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationPublisher } from '@modules/notifications/index';
+import { notifyDriverPayoutSettlement } from './driver-payout-notification.service';
 
 export interface PayoutBankServiceHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
   safeGetDownloadUrl(objectKey: string | null): Promise<string | null>;
 }
 
@@ -104,7 +105,7 @@ export async function executeDriverPayoutSettlement(
   const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
   const batchNumber = `PO-${dateStr}-${randomSuffix}`;
 
-  const createdBatch = await host.repository.createPayoutBatch({
+  const { batch: createdBatch, created } = await host.repository.createPayoutBatch({
     batchNumber,
     settledByAdminId: adminId,
     idempotencyKey: trimmedKey,
@@ -115,6 +116,8 @@ export async function executeDriverPayoutSettlement(
     tripIds: allTripIds,
     items,
   });
+
+  if (!created) return mapBatchToResponseDto(createdBatch);
 
   logger.info(
     {
@@ -130,6 +133,12 @@ export async function executeDriverPayoutSettlement(
     },
     'Driver wallet payout batch settled successfully'
   );
+
+  await Promise.all(createdBatch.items.map(({ driverId, amount }) =>
+    notifyDriverPayoutSettlement(
+      host.notificationService, createdBatch.id, driverId, new Prisma.Decimal(amount).toFixed(2)
+    )
+  ));
 
   return mapBatchToResponseDto(createdBatch);
 }

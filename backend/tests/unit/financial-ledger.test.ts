@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ledgerAmount } from '../../src/modules/financial-ledger/services/ledger-money.js';
-import { FinancialLedgerService } from '../../src/modules/financial-ledger/services/financial-ledger.service.js';
-import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../../src/modules/financial-ledger/validations/financial-ledger.validation.js';
-import { postLedgerEntry, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { postStatementCharge, postStatementPayment } from '../../src/modules/financial-ledger/repositories/statement-posting.js';
+import { ledgerAmount } from '../../src/modules/financial-ledger/utils/ledger-money';
+import { FinancialLedgerService } from '../../src/modules/financial-ledger/services/financial-ledger.service';
+import { adminLedgerQuerySchema, tenantLedgerQuerySchema } from '../../src/modules/financial-ledger/validations/financial-ledger.validation';
+import { postLedgerEntry, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository';
+import { postStatementCharge, postStatementPayment } from '../../src/modules/financial-ledger/repositories/statement-posting';
 import { Prisma } from '@prisma/client';
 
 const posting = {
@@ -57,15 +57,25 @@ describe('Immutable posting repository', () => {
     tx.financialTransaction.createMany.mockRejectedValue(new Error('write failed'));
     await expect(postLedgerEntry(tx as any, posting)).rejects.toThrow('write failed');
   });
-  it('uses billed total and amount paid for company postings', async () => {
+  it('posts approved expenses in one invoice charge and records each bank UTR separately', async () => {
     const { tx } = setup();
-    const statement = { id: 'statement', companyId: 'company', totalTripAmount: new Prisma.Decimal('1000.10'),
-      publishedAt: new Date(), amountPaid: new Prisma.Decimal('1000.10'), utrNumber: 'UTR123', settledByAdminId: 'admin', settledAt: new Date() };
-    await postStatementCharge(tx as any, statement);
-    await postStatementPayment(tx as any, statement);
+    const statement = {
+      id: 'statement', companyId: 'company', totalTripAmount: new Prisma.Decimal('1500'),
+      invoiceTotal: new Prisma.Decimal('1700'), publishedAt: new Date(),
+      amountPaid: new Prisma.Decimal('1000'), utrNumber: 'BANKUTR00001',
+      settledByAdminId: 'admin', settledAt: new Date(),
+    };
+    await postStatementPayment(tx as any, statement, 'bank-payment:BANKUTR00001');
+    await postStatementPayment(tx as any, {
+      ...statement, amountPaid: new Prisma.Decimal('700'), utrNumber: 'BANKUTR00002',
+    }, 'bank-payment:BANKUTR00002');
     const rows = tx.financialTransaction.createMany.mock.calls.map(([arg]: any) => arg.data[0]);
-    expect(rows.at(-1)).toMatchObject({ type: 'CREDIT', amount: '1000.10', utrNumber: 'UTR123' });
-    expect(rows[0]).toMatchObject({ type: 'DEBIT', amount: '1000.10' });
+    expect(rows[0]).toMatchObject({ type: 'DEBIT', amount: '1700.00', idempotencyKey: 'invoice:statement' });
+    expect(rows[2]).toMatchObject({ type: 'DEBIT', amount: '1700.00', idempotencyKey: 'invoice:statement' });
+    expect(rows.filter(row => row.type === 'CREDIT')).toMatchObject([
+      { amount: '1000.00', utrNumber: 'BANKUTR00001', idempotencyKey: 'bank-payment:BANKUTR00001' },
+      { amount: '700.00', utrNumber: 'BANKUTR00002', idempotencyKey: 'bank-payment:BANKUTR00002' },
+    ]);
   });
 });
 

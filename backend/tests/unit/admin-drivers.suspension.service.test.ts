@@ -12,8 +12,10 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import type { PrismaClient } from '@prisma/client';
+import { AdminDriversStatusRepository } from '@modules/admin-drivers/repositories/admin-drivers.status.repository';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -22,9 +24,9 @@ import {
   DriverDocumentSide,
   DriverDocumentStatus,
   REQUIRED_KYC_SLOTS,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
-import { logger } from '../../src/shared/utils/logger.util.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
+import { logger } from '../../src/shared/utils/logger.util';
 
 describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-010)', () => {
   let repository: InMemoryAdminDriversRepository;
@@ -344,6 +346,24 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
   // Suite 3: Driver Profile & Fleet Audit Inspector (GET /api/v1/staff/drivers/:id)
   // ============================================================================
   describe('getDriverProfile', () => {
+    it('counts all of a driver’s trips and breaks out closed and ongoing trips', async () => {
+      const driverId = randomUUID();
+      const groupBy = vi.fn().mockResolvedValue([
+        { status: 'CLOSED', _count: { _all: 5 } },
+        { status: 'ONGOING', _count: { _all: 2 } },
+        { status: 'ASSIGNED', _count: { _all: 3 } },
+        { status: 'CANCELLED', _count: { _all: 1 } },
+      ]);
+      const statusRepository = new AdminDriversStatusRepository({ trip: { groupBy } } as unknown as PrismaClient);
+
+      await expect(statusRepository.getDriverTripCounts(driverId)).resolves.toEqual({
+        totalTripsCount: 11,
+        totalCompletedTripsCount: 5,
+        activeOngoingTripsCount: 2,
+      });
+      expect(groupBy).toHaveBeenCalledWith({ by: ['status'], where: { driverId }, _count: { _all: true } });
+    });
+
     it('QA-GET-04: should throw NotFoundError when driver does not exist', async () => {
       const nonExistentId = randomUUID();
       await expect(service.getDriverProfile(nonExistentId)).rejects.toThrow(NotFoundError);
@@ -392,6 +412,7 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
       expect(profile.fleetReadiness.isAvailableForDispatch).toBe(false);
       expect(profile.fleetReadiness.activeOngoingTripsCount).toBe(1);
       expect(profile.fleetReadiness.totalCompletedTripsCount).toBe(1);
+      expect(profile.fleetReadiness.totalTripsCount).toBe(2);
       expect(profile.fleetReadiness.kycCompliant).toBe(true);
     });
 
@@ -406,6 +427,7 @@ describe('AdminDriversService - Suspension, Activation & Profile Inspector (ADM-
       expect(profile.fleetReadiness.activeOngoingTripsCount).toBe(0);
       expect(profile.fleetReadiness.upcomingAssignedTripsCount).toBe(0);
       expect(profile.fleetReadiness.totalCompletedTripsCount).toBe(0);
+      expect(profile.fleetReadiness.totalTripsCount).toBe(0);
     });
 
     it('QA-GET-03: should return profile with isAvailableForDispatch: false when driver is SUSPENDED', async () => {

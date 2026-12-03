@@ -17,6 +17,12 @@ export interface MapLocationPickerProps {
   dropError?: string
   pickupId?: string
   dropId?: string
+  pickupLabel?: string
+  dropLabel?: string
+  dropRequired?: boolean
+  dropDisabled?: boolean
+  dropDisabledBadge?: string
+  dropPlaceholder?: string
 }
 
 export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
@@ -28,6 +34,12 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
   dropError,
   pickupId = 'pickupAddr',
   dropId = 'dropAddr',
+  pickupLabel = 'Pickup Location',
+  dropLabel = 'Destination',
+  dropRequired = true,
+  dropDisabled = false,
+  dropDisabledBadge,
+  dropPlaceholder = 'Click to search or pin on map...',
 }) => {
   const [activePicker, setActivePicker] = useState<'pickup' | 'destination' | null>(null)
 
@@ -43,7 +55,7 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
               className="text-xs font-bold text-text uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
             >
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shrink-0" />
-              Pickup Location <span className="text-rose-500 font-bold">*</span>
+              {pickupLabel} <span className="text-rose-500 font-bold">*</span>
             </label>
           </div>
 
@@ -74,30 +86,50 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
 
         {/* 2. DROP LOCATION FIELD */}
         <div className="form-field-group flex flex-col justify-start">
-          <div className="flex items-center mb-1.5 h-5">
+          <div className="flex items-center justify-between gap-2 mb-1.5 min-h-5">
             <label
               htmlFor={dropId}
-              className="text-xs font-bold text-text uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              className={`text-xs font-bold text-text uppercase tracking-wider flex items-center gap-1.5 ${
+                dropDisabled ? 'cursor-default' : 'cursor-pointer'
+              }`}
             >
               <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block shrink-0" />
-              Destination <span className="text-rose-500 font-bold">*</span>
+              {dropLabel} {dropRequired && <span className="text-rose-500 font-bold">*</span>}
             </label>
+            {dropDisabled && dropDisabledBadge && (
+              <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200 shrink-0">
+                {dropDisabledBadge}
+              </span>
+            )}
           </div>
 
           <div
-            onClick={() => setActivePicker('destination')}
-            className={`flex items-center gap-2.5 px-3.5 py-2.5 bg-white border rounded-xl hover:border-primary transition-all shadow-2xs group cursor-pointer h-11 ${
-              dropError ? 'border-rose-400 ring-1 ring-rose-400' : 'border-gray-200'
+            onClick={() => {
+              if (!dropDisabled) setActivePicker('destination')
+            }}
+            className={`flex items-center gap-2.5 px-3.5 py-2.5 border rounded-xl transition-all shadow-2xs group h-11 ${
+              dropDisabled
+                ? 'bg-gray-100/80 border-gray-200 cursor-not-allowed opacity-75'
+                : dropError
+                  ? 'bg-white border-rose-400 ring-1 ring-rose-400 hover:border-primary cursor-pointer'
+                  : 'bg-white border-gray-200 hover:border-primary cursor-pointer'
             }`}
           >
-            <MapPin className="w-4 h-4 text-primary shrink-0 group-hover:scale-110 transition-transform" />
+            <MapPin
+              className={`w-4 h-4 text-primary shrink-0 transition-transform ${
+                dropDisabled ? '' : 'group-hover:scale-110'
+              }`}
+            />
             <input
               id={dropId}
               type="text"
               value={drop.address || ''}
+              disabled={dropDisabled}
               onChange={(e) => onDropChange({ ...drop, address: e.target.value })}
-              placeholder="Click to search or pin on map..."
-              className="w-full text-xs text-text bg-transparent font-medium placeholder:text-gray-400 focus:outline-hidden cursor-pointer"
+              placeholder={dropPlaceholder}
+              className={`w-full text-xs text-text bg-transparent font-medium placeholder:text-gray-400 focus:outline-hidden ${
+                dropDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+              }`}
             />
           </div>
 

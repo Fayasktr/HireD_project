@@ -8,6 +8,7 @@ export interface OperatingHoursConfig {
 
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function parseHhMm(value: string): { hours: number; minutes: number } {
   const [h, m] = value.split(':').map(Number);
@@ -15,16 +16,21 @@ function parseHhMm(value: string): { hours: number; minutes: number } {
 }
 
 function getLocalParts(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
+  let formatter = localFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    if (localFormatters.size < 16) localFormatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(date);
 
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((p) => p.type === type)?.value ?? '0');
@@ -126,4 +132,49 @@ export function calculateOperatingElapsedMs(
   }
 
   return totalMs;
+}
+
+// compute UTC timestamp when durationMs of operating-hours time has elapsed since start
+export function calculateOperatingDueAt(
+  start: Date,
+  durationMs: number,
+  config: OperatingHoursConfig,
+): Date {
+  const startMs = start.getTime();
+  if (durationMs <= 0) return new Date(startMs);
+
+  const open = parseHhMm(config.startTime);
+  const close = parseHhMm(config.endTime);
+  if (close.hours * 60 + close.minutes <= open.hours * 60 + open.minutes) {
+    return new Date(startMs + durationMs);
+  }
+
+  const startLocalDate = toLocalIsoDate(start, config.timeZone);
+  const [sy, sm, sd] = startLocalDate.split('-').map(Number);
+
+  let cursorMs = Date.UTC(sy, sm - 1, sd);
+  let remaining = durationMs;
+
+  for (let i = 0; i < 365; i += 1) {
+    const dayDate = new Date(cursorMs);
+    const y = dayDate.getUTCFullYear();
+    const m = dayDate.getUTCMonth() + 1;
+    const d = dayDate.getUTCDate();
+
+    const windowStart = zonedDateTimeToUtcMs(y, m, d, open.hours, open.minutes, config.timeZone);
+    const windowEnd = zonedDateTimeToUtcMs(y, m, d, close.hours, close.minutes, config.timeZone);
+    const dayStart = Math.max(startMs, windowStart);
+
+    if (dayStart < windowEnd) {
+      const available = windowEnd - dayStart;
+      if (remaining <= available) {
+        return new Date(dayStart + remaining);
+      }
+      remaining -= available;
+    }
+
+    cursorMs += MS_PER_DAY;
+  }
+
+  return new Date(startMs + durationMs);
 }

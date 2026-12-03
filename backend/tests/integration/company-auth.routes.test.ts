@@ -8,11 +8,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index.js';
-import { createCompanyAuthModule } from '../../src/modules/company-auth/index.js';
-import { emailUtil } from '../../src/shared/utils/email.util.js';
-import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminCompanyManagementModule } from '../../src/modules/admin-company-management/index';
+import { createCompanyAuthModule } from '../../src/modules/company-auth/index';
+import { emailUtil } from '../../src/shared/utils/email.util';
+import { createInMemoryCompanyTestHarness } from '../helpers/in-memory-company.repository';
 
 describe('Company Auth API Routes Integration Tests', () => {
   const { companiesRepo, companyAuthRepo, prismaMock } = createInMemoryCompanyTestHarness();
@@ -376,5 +376,37 @@ describe('Company Auth API Routes Integration Tests', () => {
       .send({ email: testCompanyPayload.contactEmail, password: freshPassword }).expect(401);
     await request(app).post('/api/v1/company/auth/login')
       .send({ email: testCompanyPayload.contactEmail, password: changedPassword }).expect(200);
+  });
+
+  it('blocks login with 403 ACCOUNT_SUSPENDED when a pending company is suspended', async () => {
+    const email = `suspended.pending.${Date.now()}@test.com`;
+    const createRes = await request(app)
+      .post('/api/v1/staff/companies')
+      .send({
+        companyName: 'Suspended Pending Co',
+        contactPerson: 'Jane Doe',
+        contactEmail: email,
+        contactPhone: `+9198${String(Date.now()).slice(-8)}`,
+        address: 'Kochi, Kerala',
+        driverSplitPercent: 70,
+        companySplitPercent: 30,
+      })
+      .expect(201);
+
+    const createdId = createRes.body.data.company.id;
+    const tempPassword = createRes.body.data.generatedPassword;
+
+    await request(app)
+      .patch(`/api/v1/staff/companies/${createdId}/status`)
+      .send({ isSuspended: true, reason: 'Suspended before first login' })
+      .expect(200);
+
+    const res = await request(app)
+      .post('/api/v1/company/auth/login')
+      .send({ email, password: tempPassword })
+      .expect(403);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
   });
 });

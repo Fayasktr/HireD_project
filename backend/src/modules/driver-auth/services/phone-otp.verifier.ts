@@ -1,6 +1,6 @@
-import { twilioClient } from '../../../config/twilio.config.js';
-import { env } from '../../../config/env.config.js';
-import { ConflictError } from '../../../shared/errors/app.error.js';
+import { twilioClient } from '../../../config/twilio.config';
+import { env } from '../../../config/env.config';
+import { ConflictError } from '../../../shared/errors/app.error';
 
 export interface IPhoneOtpVerifier {
   send(phone: string): Promise<void>;

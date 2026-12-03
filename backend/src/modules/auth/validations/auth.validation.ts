@@ -7,8 +7,8 @@
  */
 
 import { z } from 'zod';
-import { phoneSchema } from '../../../shared/validation/phone.js';
-import { UserRole } from '../types/auth.types.js';
+import { phoneSchema } from '../../../shared/validation/phone';
+import { UserRole } from '../types/auth.types';
 
 /**
  * Zod validation schema for US-001 Admin Secure Login
@@ -55,6 +55,15 @@ export const adminSetPasswordSchema = z.object({
 });
 
 export type AdminSetPasswordInput = z.infer<typeof adminSetPasswordSchema>;
+
+export const adminChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: adminSetPasswordSchema.shape.newPassword
+    .regex(/\d/, 'Password must include at least 1 number')
+    .regex(/[^A-Za-z0-9]/, 'Password must include at least 1 symbol'),
+}).strict();
+
+export type AdminChangePasswordInput = z.infer<typeof adminChangePasswordSchema>;
 
 /**
  * General user login schema

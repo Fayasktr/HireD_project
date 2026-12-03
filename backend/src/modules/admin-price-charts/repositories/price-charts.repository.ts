@@ -1,11 +1,35 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
+import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error';
+import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
+import {
+  buildCompanyCreditSummary,
+  notifyCreditLimitReachedOrExceeded,
+  recordCompanyCreditLedger,
+} from '@shared/credit/revolving-credit.helper';
 import {
   PayoutCalculationResult,
   UpsertClientPriceChartDto,
   UpsertDriverPayoutChartDto,
-} from '../types/price-charts.types.js';
+} from '../types/price-charts.types';
 
-export class PrismaPriceChartsRepository {
+export type IPriceChartsRepository = {
+  findClientPriceChart(companyId?: string): ReturnType<PrismaPriceChartsRepository['findClientPriceChart']>;
+  upsertClientPriceChart(companyId: string | null, dto: UpsertClientPriceChartDto): ReturnType<PrismaPriceChartsRepository['upsertClientPriceChart']>;
+  findActiveDriverPayoutChart(): ReturnType<PrismaPriceChartsRepository['findActiveDriverPayoutChart']>;
+  upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto): ReturnType<PrismaPriceChartsRepository['upsertDriverPayoutChart']>;
+  findCompanyCreditLimit(companyId: string): ReturnType<PrismaPriceChartsRepository['findCompanyCreditLimit']>;
+  upsertCompanyCreditLimit(companyId: string, creditLimit: number, adminId?: string): ReturnType<PrismaPriceChartsRepository['upsertCompanyCreditLimit']>;
+  adjustReservedCredit(companyId: string, delta: number): ReturnType<PrismaPriceChartsRepository['adjustReservedCredit']>;
+  saveTripPayoutSnapshot(data: PayoutCalculationResult): ReturnType<PrismaPriceChartsRepository['saveTripPayoutSnapshot']>;
+  findTripPayoutSnapshot(tripId: string): ReturnType<PrismaPriceChartsRepository['findTripPayoutSnapshot']>;
+  findDriverDetails(driverId: string): ReturnType<PrismaPriceChartsRepository['findDriverDetails']>;
+  findTripWithDriver(tripId: string): ReturnType<PrismaPriceChartsRepository['findTripWithDriver']>;
+  saveOutsourcedShareUpdate(params: Parameters<PrismaPriceChartsRepository['saveOutsourcedShareUpdate']>[0]): ReturnType<PrismaPriceChartsRepository['saveOutsourcedShareUpdate']>;
+  saveStaffTripEvidence(params: Parameters<PrismaPriceChartsRepository['saveStaffTripEvidence']>[0]): ReturnType<PrismaPriceChartsRepository['saveStaffTripEvidence']>;
+};
+
+export class PrismaPriceChartsRepository implements IPriceChartsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findClientPriceChart(companyId?: string) {
@@ -43,6 +67,7 @@ export class PrismaPriceChartsRepository {
           companyId,
           isDefault: !companyId,
           isActive: true,
+          pricingMode: dto.pricingMode ?? 'EXCESS_KM',
           effectiveFrom,
           bands: {
             create: dto.bands.map((b) => ({
@@ -101,19 +126,35 @@ export class PrismaPriceChartsRepository {
   }
 
   async upsertCompanyCreditLimit(companyId: string, creditLimit: number, adminId?: string) {
-    return this.prisma.companyCreditLimit.upsert({
-      where: { companyId },
-      update: {
-        creditLimit: new Prisma.Decimal(creditLimit),
-        updatedById: adminId,
-      },
-      create: {
+    const limit = new Prisma.Decimal(creditLimit);
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.companyCreditLimit.findUnique({ where: { companyId } });
+      const saved = await tx.companyCreditLimit.upsert({
+        where: { companyId },
+        update: { creditLimit: limit, updatedById: adminId },
+        create: {
+          companyId,
+          creditLimit: limit,
+          usedCredit: new Prisma.Decimal(0),
+          reservedCredit: new Prisma.Decimal(0),
+          updatedById: adminId,
+        },
+      });
+
+      const before = existing
+        ? { creditLimit: existing.creditLimit, usedCredit: existing.usedCredit, reservedCredit: existing.reservedCredit }
+        : { creditLimit: new Prisma.Decimal(0), usedCredit: new Prisma.Decimal(0), reservedCredit: new Prisma.Decimal(0) };
+      await recordCompanyCreditLedger(tx, {
         companyId,
-        creditLimit: new Prisma.Decimal(creditLimit),
-        usedCredit: new Prisma.Decimal(0),
-        reservedCredit: new Prisma.Decimal(0),
-        updatedById: adminId,
-      },
+        type: 'LIMIT_UPDATED',
+        amount: limit,
+        before,
+        after: { creditLimit: limit, usedCredit: saved.usedCredit, reservedCredit: saved.reservedCredit },
+        reason: 'Credit limit updated',
+        actorAdminId: adminId,
+      });
+      await notifyCreditLimitReachedOrExceeded(tx, companyId, buildCompanyCreditSummary(saved));
+      return saved;
     });
   }
 
@@ -187,6 +228,7 @@ export class PrismaPriceChartsRepository {
         id: true,
         code: true,
         driverId: true,
+        pickupRegionId: true,
         editAuditLog: true,
         driver: {
           select: {
@@ -207,17 +249,17 @@ export class PrismaPriceChartsRepository {
   async saveOutsourcedShareUpdate(params: {
     tripId: string;
     outsourcedAmount: number;
-    distanceKm: number;
+    regionIds?: string[];
     isHeldForReview: boolean;
     holdReason: string | null;
+    reviewStage: OutsourcedReviewStage | null;
+    limit: number;
     editorAdminId: string;
     editorRole: string;
     notes?: string;
-    existingAuditLog: unknown;
   }) {
     const now = new Date();
     const amountDec = new Prisma.Decimal(params.outsourcedAmount);
-    const existingLog = Array.isArray(params.existingAuditLog) ? params.existingAuditLog : [];
     const auditEntry = {
       type: 'OUTSOURCED_SHARE_UPDATE',
       outsourcedAmount: params.outsourcedAmount,
@@ -228,11 +270,57 @@ export class PrismaPriceChartsRepository {
     };
 
     return this.prisma.$transaction(async (tx) => {
+      await lockOutsourcedTrip(tx, params.tripId);
+      const trip = await tx.trip.findUniqueOrThrow({
+        where: { id: params.tripId },
+        select: {
+          pickupRegionId: true, editAuditLog: true, status: true,
+          driver: { select: { driverType: true } },
+          commercial: { select: { payoutCreditedAt: true, payoutBatchId: true, payoutStatus: true } },
+          odometerVerification: { select: { odometerDistanceKm: true } },
+          payoutSnapshot: { select: { outsourcedAmount: true } },
+        },
+      });
+      if (!trip.pickupRegionId || (params.regionIds && !params.regionIds.includes(trip.pickupRegionId))) {
+        throw new ForbiddenError(PRICE_CHARTS_ERRORS.TRIP_REGION_FORBIDDEN);
+      }
+      if (trip.driver.driverType !== 'OUTSOURCED' ||
+          ['CANCELLED', 'REASSIGNED', 'MISSED', 'FAILED', 'INTERRUPTED'].includes(trip.status) ||
+          trip.commercial?.payoutCreditedAt || trip.commercial?.payoutBatchId || trip.commercial?.payoutStatus === 'CREDITED') {
+        throw new ConflictError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_INELIGIBLE);
+      }
+      const previous = await tx.approvalRequest.findFirst({
+        where: { requestType: 'OUTSOURCED_PAYOUT', targetType: 'TRIP', targetId: params.tripId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      });
+      if (previous?.status === 'PENDING') {
+        throw new ConflictError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_PENDING);
+      }
+
+      const currentAmount = trip.payoutSnapshot?.outsourcedAmount;
+      if (currentAmount && !currentAmount.equals(amountDec) && !params.notes?.trim()) {
+        throw new BadRequestError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_REASON_REQUIRED);
+      }
+
+      const proposal = params.reviewStage || previous ? await tx.approvalRequest.create({
+        data: {
+          requestType: 'OUTSOURCED_PAYOUT',
+          targetType: 'TRIP',
+          targetId: params.tripId,
+          requestedById: params.editorAdminId,
+          payloadJson: { outsourcedAmount: params.outsourcedAmount, notes: params.notes ?? null },
+          outsourcedReviewStage: params.reviewStage,
+          outsourcedThreshold: params.limit,
+          status: params.reviewStage ? 'PENDING' : 'APPROVED',
+        },
+      }) : null;
+      const distanceKm = trip.odometerVerification?.odometerDistanceKm ?? 0;
+      const existingLog = Array.isArray(trip.editAuditLog) ? trip.editAuditLog : [];
       const snapshot = await tx.tripPayoutSnapshot.upsert({
         where: { tripId: params.tripId },
         update: {
           driverType: 'OUTSOURCED',
-          distanceKm: new Prisma.Decimal(params.distanceKm),
+          distanceKm: distanceKm,
           baseRate: amountDec,
           applicablePercent: new Prisma.Decimal(100),
           calculatedAmount: amountDec,
@@ -245,7 +333,7 @@ export class PrismaPriceChartsRepository {
         create: {
           tripId: params.tripId,
           driverType: 'OUTSOURCED',
-          distanceKm: new Prisma.Decimal(params.distanceKm),
+          distanceKm: distanceKm,
           baseRate: amountDec,
           applicablePercent: new Prisma.Decimal(100),
           isAfterEightPm: false,
@@ -258,23 +346,14 @@ export class PrismaPriceChartsRepository {
         },
       });
 
+      const commercial = {
+        walletCreditAmount: amountDec,
+        appliedDriverType: 'OUTSOURCED' as const,
+      };
       await tx.tripCommercial.upsert({
         where: { tripId: params.tripId },
-        update: {
-          walletCreditAmount: amountDec,
-          appliedDriverType: 'OUTSOURCED',
-          payoutStatus: params.isHeldForReview ? 'HELD_FOR_REVIEW' : 'CREDITED',
-          payoutHoldStatus: params.isHeldForReview ? 'PENDING_REVIEW' : 'APPROVED',
-          payoutCreditedAt: params.isHeldForReview ? null : now,
-        },
-        create: {
-          tripId: params.tripId,
-          walletCreditAmount: amountDec,
-          appliedDriverType: 'OUTSOURCED',
-          payoutStatus: params.isHeldForReview ? 'HELD_FOR_REVIEW' : 'CREDITED',
-          payoutHoldStatus: params.isHeldForReview ? 'PENDING_REVIEW' : 'APPROVED',
-          payoutCreditedAt: params.isHeldForReview ? null : now,
-        },
+        update: commercial,
+        create: { tripId: params.tripId, ...commercial },
       });
 
       await tx.trip.update({
@@ -284,7 +363,8 @@ export class PrismaPriceChartsRepository {
         },
       });
 
-      return snapshot;
+      if (!params.isHeldForReview) await creditEligibleOutsourcedShare(tx, params.tripId, now);
+      return { snapshot, approvalRequestId: params.reviewStage ? proposal?.id ?? null : null };
     });
   }
 

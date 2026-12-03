@@ -11,17 +11,17 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { PrismaClient, OrderStatus as PrismaOrderStatus } from '@prisma/client';
-import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
+import { listTriageOrdersQuerySchema } from '../../src/modules/admin-orders/validations/admin-orders.validation';
 import {
   OrderStatus,
   OrderSource,
   AdminOrderDetailEntity,
   TriageOrderEntity,
   TriageCompanySummaryDto,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
+import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository';
 
 describe('Admin orders list database filters', () => {
   it.each([
@@ -161,14 +161,15 @@ describe('Admin Orders Triage Query Validation Unit Tests (ADM-013 / US-033)', (
 });
 
 describe('Admin Order Detail Serialization', () => {
-  it('includes selected vehicle details and omits deprecated order fields', () => {
+  it('includes selected vehicle details and restores top-level vehicle and contact fields', () => {
     const entity = new AdminOrderDetailEntity({
       id: 'e1000000-0000-0000-0000-000000000002',
       code: 'ORD-20261021-5678',
       status: OrderStatus.RECEIVED,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
-      tripType: 'POINT_TO_POINT',
+      entityType: 'B2B',
+      category: 'VEHICLE_CHANGE',
       pickupAddress: 'Cochin Port Trust',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,
@@ -198,6 +199,14 @@ describe('Admin Order Detail Serialization', () => {
         vehicleNumber: 'KL-07-AB-1234',
         makeAndModel: 'Tata Ace Gold',
       },
+      secondaryVehicle: {
+        id: 'veh-2',
+        vehicleType: 'SUV_MUV',
+        fuelType: 'PETROL',
+        transmission: 'AUTOMATIC',
+        vehicleNumber: 'KL-07-XY-9999',
+        makeAndModel: 'Toyota Innova Hycross',
+      },
       trip: null,
     });
 
@@ -209,11 +218,19 @@ describe('Admin Order Detail Serialization', () => {
       vehicleNumber: 'KL-07-AB-1234',
       makeAndModel: 'Tata Ace Gold',
     });
-    expect(json).not.toHaveProperty('vehicleNeeded');
-    expect(json).not.toHaveProperty('automatic');
-    expect(json).not.toHaveProperty('isElectric');
-    expect(json).not.toHaveProperty('contactName');
-    expect(json).not.toHaveProperty('contactPhone');
+    expect(json.secondaryVehicle).toEqual({
+      id: 'veh-2',
+      vehicleType: 'SUV_MUV',
+      fuelType: 'PETROL',
+      transmission: 'AUTOMATIC',
+      vehicleNumber: 'KL-07-XY-9999',
+      makeAndModel: 'Toyota Innova Hycross',
+    });
+    expect(json.vehicleNeeded).toBe('Tata Ace (1.5T)');
+    expect(json.automatic).toBe(false);
+    expect(json.isElectric).toBe(false);
+    expect(json.contactName).toBe('Suresh Babu');
+    expect(json.contactPhone).toBe('+919447123456');
   });
 });
 
@@ -246,7 +263,6 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
         vehicleNumber: 'KL-07-AB-1234',
         makeAndModel: 'Tata Ace Gold',
       },
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Cochin Port Trust',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,
@@ -350,7 +366,6 @@ describe('TriageOrderEntity SLA Urgency Computation Unit Tests (ADM-013 / US-033
       companyId: baseEntity.companyId,
       company: baseEntity.company,
       vehicle: baseEntity.vehicle,
-      tripType: baseEntity.tripType,
       pickupAddress: baseEntity.pickupAddress,
       pickupLatitude: baseEntity.pickupLatitude,
       pickupLongitude: baseEntity.pickupLongitude,
@@ -445,7 +460,6 @@ describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () 
         source: OrderSource.PHONE_WHATSAPP,
         companyId: company.id,
         company,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Port',
         pickupLatitude: 9.96,
         pickupLongitude: 76.26,
@@ -479,7 +493,6 @@ describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () 
         source: OrderSource.PHONE_WHATSAPP,
         companyId: company.id,
         company,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Airport',
         pickupLatitude: 10.15,
         pickupLongitude: 76.40,
@@ -513,7 +526,6 @@ describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () 
         source: OrderSource.PHONE_WHATSAPP,
         companyId: company.id,
         company,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Warehouse',
         pickupLatitude: 9.99,
         pickupLongitude: 76.30,
@@ -548,5 +560,322 @@ describe('AdminOrdersService getTriageOrders Unit Tests (ADM-013 / US-033)', () 
     expect(result.items.length).toBe(3);
 
     expect(result.items.map((item) => item.slaBadge)).toEqual(expect.arrayContaining(['URGENT', 'NORMAL', 'ADVANCE']));
+  });
+});
+
+describe('PrismaAdminOrdersRepository Category & Dual-Vehicle Serialization', () => {
+  const company = {
+    id: 'b8720ec7-b998-479c-99d3-25c2c2426e9d',
+    companyName: 'Kochi Motors Pvt Ltd',
+    contactPerson: 'Meera Nair',
+    contactPhone: '+919847111222',
+    contactEmail: 'ops@kochimotors.in',
+  };
+
+  const makePrismaOrder = (overrides: Record<string, unknown> = {}) => ({
+    id: '11111111-1111-1111-1111-111111111111',
+    code: 'ORD-20261202-0001',
+    status: PrismaOrderStatus.RECEIVED,
+    source: 'B2B_PORTAL',
+    companyId: company.id,
+    company,
+    entityType: 'B2B',
+    category: 'DELIVERY',
+    b2cType: null,
+    otpRequired: true,
+    yardRuleRequired: true,
+    workType: null,
+    customChecklistConfig: null,
+    pickupRegionId: 'region-kochi',
+    notes: 'Handle with care',
+    deliveryOtp: '4821',
+    yardReceiverOtp: null,
+    b2cLinkOtp: null,
+    isCreditHeld: false,
+    creditHeldReason: null,
+    createdAt: new Date('2026-12-02T04:00:00.000Z'),
+    updatedAt: new Date('2026-12-02T04:05:00.000Z'),
+    route: {
+      pickupAddress: 'Ernakulam South Yard',
+      pickupShortName: 'South Yard',
+      pickupLatitude: 9.969,
+      pickupLongitude: 76.291,
+      dropAddress: 'Kakkanad Infopark Phase 2',
+      dropShortName: 'Infopark Phase 2',
+      dropLatitude: 10.011,
+      dropLongitude: 76.364,
+      scheduledAt: new Date('2026-12-02T09:00:00.000Z'),
+      scheduledStartAt: new Date('2026-12-02T09:00:00.000Z'),
+      scheduledEndAt: new Date('2026-12-02T10:00:00.000Z'),
+      reportingAt: new Date('2026-12-02T08:45:00.000Z'),
+      distanceKm: 14.2,
+      etaMinutes: 35,
+    },
+    vehicleRequirement: {
+      vehicleNeeded: 'SUV_MUV',
+      automatic: true,
+      isElectric: false,
+      vehicleId: 'veh-primary',
+      vehicle: {
+        id: 'veh-primary',
+        vehicleType: 'SUV_MUV',
+        fuelType: 'DIESEL',
+        transmission: 'AUTOMATIC',
+        registrationNumber: 'KL-07-AA-1001',
+        makeAndModel: 'Toyota Fortuner',
+      },
+      secondaryVehicleId: null,
+      secondaryVehicle: null,
+      draftVehicleData: null,
+    },
+    contact: {
+      contactName: 'Arun Menon',
+      contactPhone: '+919847000111',
+      contactEmail: 'arun@kochimotors.in',
+      additionalPhones: ['+919847000112'],
+    },
+    fare: {
+      amount: null,
+      estimatedAmount: 1650,
+      fareConfirmedAt: null,
+      fareConfirmedBy: null,
+      fareAdjustmentNote: null,
+      rejectionReason: null,
+      rejectionNotedAt: null,
+    },
+    trip: null,
+    ...overrides,
+  });
+
+  it('maps VEHICLE_CHANGE dual vehicles, RETURN receiver OTP/reporting window, OTHER_WORKS checklist, and B2C details in findTriageOrders', async () => {
+    const vehicleChangeRow = makePrismaOrder({
+      id: 'vc-row-1',
+      code: 'ORD-20261202-VC01',
+      category: 'VEHICLE_CHANGE',
+      vehicleRequirement: {
+        vehicleNeeded: 'SUV_MUV',
+        automatic: true,
+        isElectric: false,
+        vehicleId: 'veh-p1',
+        vehicle: {
+          id: 'veh-p1',
+          vehicleType: 'SUV_MUV',
+          fuelType: 'DIESEL',
+          transmission: 'AUTOMATIC',
+          registrationNumber: 'KL-07-VC-1111',
+          makeAndModel: 'Kia Carnival',
+        },
+        secondaryVehicleId: 'veh-s1',
+        secondaryVehicle: {
+          id: 'veh-s1',
+          vehicleType: 'SEDAN',
+          fuelType: 'ELECTRIC',
+          transmission: 'AUTOMATIC',
+          registrationNumber: 'KL-07-VC-2222',
+          makeAndModel: 'Hyundai Ioniq 5',
+        },
+        draftVehicleData: { registrationNumber: 'KL-07-TEMP-9', vehicleType: 'SEDAN' },
+      },
+    });
+
+    const returnRow = makePrismaOrder({
+      id: 'ret-row-1',
+      code: 'ORD-20261202-RET1',
+      category: 'RETURN',
+      yardReceiverOtp: '9912',
+      isCreditHeld: true,
+      creditHeldReason: 'Credit limit exceeded',
+    });
+
+    const otherWorksUnscheduledRow = makePrismaOrder({
+      id: 'ow-row-1',
+      code: 'ORD-20261202-OW01',
+      category: 'OTHER_WORKS',
+      workType: 'RTO Inspection & Fitness',
+      otpRequired: false,
+      yardRuleRequired: false,
+      customChecklistConfig: [{ id: 'chk-1', label: 'Emission certificate collected', type: 'BOOLEAN', required: true }],
+      route: {
+        pickupAddress: 'Edappally Hub',
+        pickupShortName: 'Edappally Hub',
+        pickupLatitude: 10.02,
+        pickupLongitude: 76.31,
+        dropAddress: 'Kakkanad RTO',
+        dropShortName: 'Kakkanad RTO',
+        dropLatitude: 10.01,
+        dropLongitude: 76.34,
+        scheduledAt: null,
+        scheduledStartAt: null,
+        scheduledEndAt: null,
+        reportingAt: null,
+        distanceKm: 6.5,
+        etaMinutes: 20,
+      },
+    });
+
+    const b2cRow = makePrismaOrder({
+      id: 'b2c-row-1',
+      code: 'ORD-20261202-B2C1',
+      entityType: 'B2C',
+      category: 'B2C',
+      b2cType: 'ROUND_TRIP',
+      yardRuleRequired: false,
+      b2cLinkOtp: '7744',
+      companyId: null,
+      company: null,
+      source: 'ADMIN_DIRECT',
+      trip: {
+        id: 'trip-b2c-1',
+        code: 'TRP-B2C-001',
+        status: 'ASSIGNED',
+        driverId: 'drv-1',
+        scheduledAt: new Date('2026-12-02T09:00:00.000Z'),
+        startedAt: null,
+        completedAt: null,
+        notes: null,
+        driver: { fullName: 'Raju', phone: '+919800000001' },
+        route: { vehicleNeeded: 'SEDAN' },
+        execution: { b2cLinkOtp: '7744' },
+        b2cDetail: {
+          customerName: 'Anjali Menon',
+          customerPhone: '+919847009900',
+          customerEmail: 'anjali@example.com',
+          extraContactPhone: '+919847009988',
+          trackingToken: 'tok-b2c-1',
+          packageId: 'pkg-1',
+          packageName: '4Hr / 40Km Standard',
+          customerRating: 5,
+          customerFeedback: 'Punctual driver',
+          package: { id: 'pkg-1', name: '4Hr / 40Km Standard' },
+        },
+      },
+    });
+
+    const findMany = vi.fn().mockResolvedValue([
+      vehicleChangeRow,
+      returnRow,
+      otherWorksUnscheduledRow,
+      b2cRow,
+    ]);
+    const repo = new PrismaAdminOrdersRepository({ order: { findMany } } as unknown as PrismaClient);
+
+    const entities = await repo.findTriageOrders({ skip: 0, take: 10 });
+    const dtos = entities.map((e) => e.toTriageJSON());
+
+    expect(dtos[0].vehicle).toMatchObject({ id: 'veh-p1', transmission: 'AUTOMATIC', vehicleNumber: 'KL-07-VC-1111' });
+    expect(dtos[0].secondaryVehicle).toMatchObject({ id: 'veh-s1', vehicleType: 'SEDAN', vehicleNumber: 'KL-07-VC-2222', makeAndModel: 'Hyundai Ioniq 5' });
+    expect(dtos[0].categoryDetails.vehicleChangeDetails?.secondaryVehicle?.vehicleNumber).toBe('KL-07-VC-2222');
+    expect(dtos[0].draftVehicleData).toEqual({ registrationNumber: 'KL-07-TEMP-9', vehicleType: 'SEDAN' });
+
+    expect(dtos[1].categoryDetails.returnDetails).toMatchObject({
+      collectionPointShortName: 'South Yard',
+      yardShortName: 'Infopark Phase 2',
+      yardReceiverOtp: '9912',
+      yardReceiverEmail: 'arun@kochimotors.in',
+      additionalPhones: ['+919847000112'],
+    });
+    expect(dtos[1].isCreditHeld).toBe(true);
+    expect(dtos[1].creditHeldReason).toBe('Credit limit exceeded');
+
+    expect(dtos[2].scheduledAt).toBeNull();
+    expect(dtos[2].reportingAt).toBeNull();
+    expect(dtos[2].categoryDetails.otherWorksDetails).toMatchObject({
+      workType: 'RTO Inspection & Fitness',
+      otpRequired: false,
+      yardRuleRequired: false,
+      customChecklistConfig: [{ id: 'chk-1', label: 'Emission certificate collected', type: 'BOOLEAN', required: true }],
+    });
+
+    expect(dtos[3].entityType).toBe('B2C');
+    expect(dtos[3].b2cType).toBe('ROUND_TRIP');
+    expect(dtos[3].categoryDetails.b2cDetails).toMatchObject({
+      b2cType: 'ROUND_TRIP',
+      customerName: 'Anjali Menon',
+      b2cLinkOtp: '7744',
+      packageName: '4Hr / 40Km Standard',
+      trackingToken: 'tok-b2c-1',
+    });
+  });
+
+  it('maps post-dispatch trip execution checklists, dual-vehicle photos, and B2C details in findOrderDetailsById', async () => {
+    const findUnique = vi.fn().mockResolvedValue(
+      makePrismaOrder({
+        id: 'vc-detail-1',
+        status: PrismaOrderStatus.COMPLETED,
+        category: 'VEHICLE_CHANGE',
+        vehicleRequirement: {
+          vehicleNeeded: 'SUV_MUV',
+          automatic: true,
+          isElectric: false,
+          vehicleId: 'veh-p1',
+          vehicle: {
+            id: 'veh-p1',
+            vehicleType: 'SUV_MUV',
+            fuelType: 'DIESEL',
+            transmission: 'AUTOMATIC',
+            registrationNumber: 'KL-07-AA-1111',
+            makeAndModel: 'Toyota Fortuner',
+          },
+          secondaryVehicleId: 'veh-s1',
+          secondaryVehicle: {
+            id: 'veh-s1',
+            vehicleType: 'SEDAN',
+            fuelType: 'PETROL',
+            transmission: 'MANUAL',
+            registrationNumber: 'KL-07-BB-2222',
+            makeAndModel: 'Honda City',
+          },
+          draftVehicleData: null,
+        },
+        trip: {
+          id: 'trip-vc-1',
+          code: 'TRP-VC-100',
+          status: 'COMPLETED',
+          driverId: 'drv-9',
+          scheduledAt: new Date('2026-12-02T09:00:00.000Z'),
+          startedAt: new Date('2026-12-02T09:02:00.000Z'),
+          completedAt: new Date('2026-12-02T09:40:00.000Z'),
+          notes: 'Both vehicles handed over cleanly',
+          driver: { fullName: 'Manoj K', phone: '+919800099999' },
+          route: { vehicleNeeded: 'SUV_MUV' },
+          execution: {
+            dropOtp: '4821',
+            yardReceiverOtp: null,
+            b2cLinkOtp: null,
+            vehiclePhotos: ['https://cdn.example/p1.jpg'],
+            secondaryVehiclePhotos: ['https://cdn.example/s1.jpg'],
+            handoverChecklist: { keyHandoverConfirmed: true, items: [{ id: 'k1', checked: true }] },
+            customChecklistItems: [{ id: 'c1', checked: true }],
+            startOdometerReading: 12000,
+            endOdometerReading: 12015,
+            odometerDistanceKm: 15,
+            gpsDistanceKm: 14.8,
+            discrepancyPercent: 1.35,
+            outcome: 'SUCCESS',
+          },
+          b2cDetail: null,
+        },
+      })
+    );
+    const repo = new PrismaAdminOrdersRepository({ order: { findUnique } } as unknown as PrismaClient);
+
+    const detail = await repo.findOrderDetailsById('vc-detail-1');
+    expect(detail).not.toBeNull();
+    const json = detail!.toDetailJSON();
+
+    expect(json.secondaryVehicle?.vehicleNumber).toBe('KL-07-BB-2222');
+    expect(json.categoryDetails?.vehicleChangeDetails?.keyHandoverConfirmed).toBe(true);
+    expect(json.categoryDetails?.vehicleChangeDetails?.primaryVehiclePhotos).toEqual(['https://cdn.example/p1.jpg']);
+    expect(json.categoryDetails?.vehicleChangeDetails?.secondaryVehiclePhotos).toEqual(['https://cdn.example/s1.jpg']);
+    expect(json.trip).toMatchObject({
+      vehicleNumber: 'KL-07-AA-1111',
+      secondaryVehicleNumber: 'KL-07-BB-2222',
+      vehiclePhotos: ['https://cdn.example/p1.jpg'],
+      secondaryVehiclePhotos: ['https://cdn.example/s1.jpg'],
+      handoverChecklist: { keyHandoverConfirmed: true, items: [{ id: 'k1', checked: true }] },
+      odometerDistanceKm: 15,
+      gpsDistanceKm: 14.8,
+      discrepancyPercent: 1.35,
+    });
   });
 });

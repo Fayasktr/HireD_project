@@ -1,3 +1,4 @@
+import { HTTP_STATUS } from '@/Lib/Constants'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { PAYROLL_ENDPOINTS } from './Endpoints'
@@ -51,11 +52,10 @@ export const payrollApi = {
     }
   },
 
-  async getDriverPayoutChart(): Promise<DriverPayoutChart> {
+  async getDriverPayoutChart(): Promise<DriverPayoutChart | null> {
     try {
       const res = await httpClient.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART)
-      const data = res.data?.data || res.data
-      return data
+      return res.data?.data === null ? null : (res.data?.data || res.data)
     } catch (err) {
       throw toApiError(err)
     }
@@ -69,7 +69,7 @@ export const payrollApi = {
         .put(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, payload)
         .catch(async (err) => {
           // If PUT is not supported or returns 404/405, fallback to POST as specified in PRD
-          if (err?.response?.status === 404 || err?.response?.status === 405) {
+          if (err?.response?.status === HTTP_STATUS.NOT_FOUND || err?.response?.status === HTTP_STATUS.METHOD_NOT_ALLOWED) {
             return httpClient.post(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, payload)
           }
           throw err

@@ -13,9 +13,17 @@ class TripManagementEndpointManager {
   static String tripStartSelfieUploadUrlApiEndpoint(String tripId) =>
       '$_base/$tripId/start-selfie/upload-url';
 
+  /// `POST /api/v1/driver/trips/:tripId/evidence/upload-url`
+  static String tripEvidenceUploadUrlApiEndpoint(String tripId) =>
+      '$_base/$tripId/evidence/upload-url';
+
   /// `POST /api/v1/driver/trips/:tripId/start`
   static String tripStartingApiEndpoint(String tripId) =>
       '$_base/$tripId/start';
+
+  /// `PATCH /api/v1/driver/trips/:tripId/checklist`
+  static String tripChecklistItemApiEndpoint(String tripId) =>
+      '$_base/$tripId/checklist';
 
   /// `POST /api/v1/driver/trips/:tripId/expenses/receipt/upload-url`
   static String tripExpenseReceiptUploadUrlApiEndpoint(String tripId) =>
@@ -25,9 +33,9 @@ class TripManagementEndpointManager {
   static String tripExpenseAddingApiEndpoint(String tripId) =>
       '$_base/$tripId/expenses';
 
-  /// `POST /api/v1/driver/trips/:tripId/emergencies`
-  static String tripEmergencyReportingApiEndpoint(String tripId) =>
-      '$_base/$tripId/emergencies';
+  /// `PUT /api/v1/driver/trips/:tripId/expenses/zero`
+  static String tripZeroExpensesApiEndpoint(String tripId) =>
+      '$_base/$tripId/expenses/zero';
 
   /// `POST /api/v1/driver/trips/:tripId/close-selfie/upload-url`
   static String tripCloseSelfieUploadUrlApiEndpoint(String tripId) =>
@@ -37,12 +45,19 @@ class TripManagementEndpointManager {
   static String tripCloseSelfieVerifyApiEndpoint(String tripId) =>
       '$_base/$tripId/close-selfie/verify';
 
+  /// `PUT /api/v1/driver/trips/:tripId/closure-evidence`
+  static String tripClosureEvidenceApiEndpoint(String tripId) =>
+      '$_base/$tripId/closure-evidence';
+
+  /// `POST /api/v1/driver/trips/:tripId/closure-otp`
+  static String tripClosureOtpApiEndpoint(String tripId) =>
+      '$_base/$tripId/closure-otp';
+
   /// `POST /api/v1/driver/trips/:tripId/close`
   static String tripClosingApiEndpoint(String tripId) =>
       '$_base/$tripId/close';
 
-  /// Reserved for when concerns ship on the backend.
-  /// `POST /api/v1/driver/trips/:tripId/concerns`
-  static String tripConcernRaisingApiEndpoint(String tripId) =>
-      '$_base/$tripId/concerns';
+  /// `POST /api/v1/driver/trips/:tripId/discrepancy-explanation`
+  static String tripDiscrepancyExplanationApiEndpoint(String tripId) =>
+      '$_base/$tripId/discrepancy-explanation';
 }

@@ -1,6 +1,6 @@
-import { IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
-import { DriverAuthStatus } from '../types/driver-auth.types.js';
-import { DriverTokenService, driverTokenService } from './driver-token.service.js';
+import { IDriverAuthRepository } from '../repositories/driver-auth.repository';
+import { DriverAuthStatus } from '../types/driver-auth.types';
+import { DriverTokenService, driverTokenService } from './driver-token.service';
 
 export interface DriverSessionIssuer {
   issue(driverId: string, status: DriverAuthStatus, ipAddress?: string, userAgent?: string): Promise<{ accessToken: string; refreshToken: string }>;

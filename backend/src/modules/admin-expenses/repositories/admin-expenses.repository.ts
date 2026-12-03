@@ -15,7 +15,7 @@ import {
   IAdminExpensesRepository,
   ListExpensesQueryDto,
   UpdateExpenseReviewInput,
-} from '../types/admin-expenses.types.js';
+} from '../types/admin-expenses.types';
 
 const expenseDetailInclude = {
   trip: {
@@ -126,9 +126,9 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
     };
   }
 
-  public async findById(id: string): Promise<AdminExpenseEntity | null> {
+  public async findById(id: string, regionIds?: string[]): Promise<AdminExpenseEntity | null> {
     const record = await this.prisma.tripExpense.findUnique({
-      where: { id },
+      where: { id, ...(regionIds ? { trip: { pickupRegionId: { in: regionIds } } } : {}) },
       include: expenseDetailInclude,
     });
 
@@ -139,7 +139,7 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
   public async findMany(
     query: ListExpensesQueryDto
   ): Promise<{ expenses: AdminExpenseEntity[]; total: number }> {
-    const where: Prisma.TripExpenseWhereInput = {};
+    const where: Prisma.TripExpenseWhereInput = query.regionIds ? { trip: { pickupRegionId: { in: query.regionIds } } } : {};
 
     if (query.status) {
       where.status = query.status;
@@ -202,17 +202,21 @@ export class PrismaAdminExpensesRepository implements IAdminExpensesRepository {
     return this.mapRecordToEntity(record);
   }
 
-  public async countByStatus(): Promise<{
+  public async countByStatus(regionIds?: string[]): Promise<{
     totalSubmitted: number;
     totalApproved: number;
     totalRejected: number;
   }> {
-    const [totalSubmitted, totalApproved, totalRejected] = await Promise.all([
-      this.prisma.tripExpense.count({ where: { status: 'SUBMITTED' } }),
-      this.prisma.tripExpense.count({ where: { status: 'APPROVED' } }),
-      this.prisma.tripExpense.count({ where: { status: 'REJECTED' } }),
-    ]);
-
-    return { totalSubmitted, totalApproved, totalRejected };
+    const scope = regionIds ? { trip: { pickupRegionId: { in: regionIds } } } : {};
+    const counts = await this.prisma.tripExpense.groupBy({
+      by: ['status'],
+      where: { ...scope, status: { in: ['SUBMITTED', 'APPROVED', 'REJECTED'] } },
+      _count: { _all: true },
+    });
+    return {
+      totalSubmitted: counts.find(({ status }) => status === 'SUBMITTED')?._count._all ?? 0,
+      totalApproved: counts.find(({ status }) => status === 'APPROVED')?._count._all ?? 0,
+      totalRejected: counts.find(({ status }) => status === 'REJECTED')?._count._all ?? 0,
+    };
   }
 }

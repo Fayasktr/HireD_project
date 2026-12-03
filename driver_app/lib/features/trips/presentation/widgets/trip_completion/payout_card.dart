@@ -5,34 +5,69 @@ import 'package:driver_app/features/trips/presentation/content/trips_strings.dar
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Dominant payout block on the completion screen: the amount counts up on a
 /// brand gradient so it is the first thing the driver sees.
 class PayoutHero extends StatelessWidget {
-  const PayoutHero({super.key, required this.amount, this.newBalance});
+  const PayoutHero({
+    super.key,
+    required this.amount,
+    this.newBalance,
+    this.payoutHeld = false,
+  });
 
   final double amount;
   final double? newBalance;
+  final bool payoutHeld;
 
   @override
   Widget build(BuildContext context) {
+    if (payoutHeld) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            TripsStrings.yourPayout,
+            style: AppTextStyles.bodyMedium(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space4),
+          Text(
+            '₹${amount.toStringAsFixed(0)}',
+            style: AppTextStyles.dataMono(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w700,
+            ).copyWith(fontSize: 32),
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          Text(
+            TripsStrings.payoutHeldSubtitle,
+            style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
+          ),
+        ],
+      );
+    }
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           TripsStrings.yourPayout,
           style: AppTextStyles.bodyMedium(
-            color: AppColors.primaryFixed,
+            color: AppColors.textSecondary,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: AppDimensions.space4),
         TripCountUpText(
           value: amount,
-          style: AppTextStyles.displayLarge(
-            color: AppColors.onPrimary,
-            fontWeight: FontWeight.w800,
-          ).copyWith(fontSize: 48),
+          style: AppTextStyles.dataMono(
+            color: AppColors.successDark,
+            fontWeight: FontWeight.w700,
+          ).copyWith(fontSize: 36),
         ),
         const SizedBox(height: AppDimensions.space12),
         const TripPill(
@@ -45,7 +80,7 @@ class PayoutHero extends StatelessWidget {
           Text(
             '${TripsStrings.newBalanceLabel} ₹${newBalance!.toStringAsFixed(0)}',
             style: AppTextStyles.caption(
-              color: AppColors.primaryFixed,
+              color: AppColors.textMuted,
               fontWeight: FontWeight.w600,
             ),
           ),

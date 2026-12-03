@@ -4,6 +4,7 @@ import 'package:driver_app/features/onboardings/domain/entities/picked_document_
 import 'package:driver_app/features/onboardings/domain/usecases/pick_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/resolve_profile_driver_name_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/onboarding_session_controller.dart';
 import 'package:flutter/foundation.dart';
 
 /// Presentation state for the mandatory onboarding profile-picture step.
@@ -13,11 +14,17 @@ class ProfilePictureController extends ChangeNotifier {
     this._uploadProfilePicture,
     this._resolveDriverName, {
     String? initialDriverName,
-  }) : _driverName = initialDriverName?.trim() ?? '';
+    OnboardingSessionController? session,
+  }) : _driverName = initialDriverName?.trim() ?? '',
+       _session = session,
+       _image = session?.profileImage;
 
   final PickProfilePictureUseCase _pickProfilePicture;
   final UploadProfilePictureUseCase _uploadProfilePicture;
   final ResolveProfileDriverNameUseCase _resolveDriverName;
+
+  /// Shared onboarding state — survives this screen being popped/rebuilt.
+  final OnboardingSessionController? _session;
 
   String _driverName;
   PickedDocumentImage? _image;
@@ -71,14 +78,12 @@ class ProfilePictureController extends ChangeNotifier {
     final result = await _pickProfilePicture(source);
 
     Failure? failure;
-    result.fold(
-      (error) => failure = error,
-      (picked) {
-        if (picked != null) {
-          _image = picked;
-        }
-      },
-    );
+    result.fold((error) => failure = error, (picked) {
+      if (picked != null) {
+        _image = picked;
+        _session?.setProfileImage(picked);
+      }
+    });
 
     _isPicking = false;
     notifyListeners();
@@ -88,10 +93,14 @@ class ProfilePictureController extends ChangeNotifier {
   void clearImage() {
     if (_isUploading) return;
     _image = null;
+    _session?.setProfileImage(null);
     notifyListeners();
   }
 
   /// Uploads the selected selfie. Requires [hasImage].
+  ///
+  /// No-op when this exact image was already uploaded in this session
+  /// (driver went back and came forward again without changing it).
   Future<Failure?> uploadSelected() async {
     final selected = _image;
     if (selected == null) {
@@ -100,6 +109,7 @@ class ProfilePictureController extends ChangeNotifier {
       );
     }
     if (_isUploading) return null;
+    if (_session?.isProfileImageUploaded(selected) ?? false) return null;
 
     _isUploading = true;
     notifyListeners();
@@ -107,10 +117,9 @@ class ProfilePictureController extends ChangeNotifier {
     final result = await _uploadProfilePicture(selected);
 
     Failure? failure;
-    result.fold(
-      (error) => failure = error,
-      (_) {},
-    );
+    result.fold((error) => failure = error, (_) {
+      _session?.markProfileImageUploaded(selected);
+    });
 
     _isUploading = false;
     notifyListeners();

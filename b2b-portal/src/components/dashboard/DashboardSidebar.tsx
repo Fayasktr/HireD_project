@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -8,11 +8,16 @@ import {
   Navigation,
   RotateCcw,
   Receipt,
+  BadgePercent,
+  Building2,
+  LogOut,
   X,
 } from 'lucide-react';
 import { HeaderLogo } from '../HeaderLogo';
 import { ROUTES } from '../../routes/paths';
 import { useDashboardCounts } from '../../hooks/useDashboardCounts';
+import { useLogout } from '../../hooks/useLogout';
+import { SignOutConfirmationModal } from './SignOutConfirmationModal';
 
 export interface DashboardSidebarProps {
   activeTab: string;
@@ -30,6 +35,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onCloseMobile,
 }) => {
   const navigate = useNavigate();
+  const [showSignOutModal, setShowSignOutModal] = useState(false);
+  const { logout: handleSignOut, isLoggingOut } = useLogout();
 
   /** Single, shared, cache-once API call for sidebar badge counts */
   const { data: counts } = useDashboardCounts();
@@ -66,6 +73,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           break;
         case 'invoices':
           navigate(ROUTES.INVOICES);
+          break;
+        case 'rate-card':
+          navigate(ROUTES.RATE_CARD);
+          break;
+        case 'profile':
+        case 'company-profile':
+          navigate(ROUTES.PROFILE);
           break;
         default:
           navigate(ROUTES.DASHBOARD);
@@ -200,8 +214,52 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <span>Invoices</span>
             </div>
           </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'rate-card' ? 'active' : ''}`}
+            onClick={() => handleNavClick('rate-card')}
+          >
+            <div className="sidebar-nav-left">
+              <BadgePercent size={17} />
+              <span>Rate Card</span>
+            </div>
+          </button>
+
+          <div className="sidebar-group-title">Account</div>
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => navigate(ROUTES.PROFILE)}
+          >
+            <div className="sidebar-nav-left">
+              <Building2 size={17} />
+              <span>Company Profile</span>
+            </div>
+          </button>
         </nav>
+
+        {/* Bottom Sign Out Action */}
+        <div className="p-3 border-t border-slate-100 mt-auto">
+          <button
+            type="button"
+            onClick={() => setShowSignOutModal(true)}
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer"
+          >
+            <LogOut size={16} />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </aside>
+
+      <SignOutConfirmationModal
+        isOpen={showSignOutModal}
+        isLoading={isLoggingOut}
+        onClose={() => {
+          if (!isLoggingOut) setShowSignOutModal(false);
+        }}
+        onConfirm={handleSignOut}
+      />
     </>
   );
 };

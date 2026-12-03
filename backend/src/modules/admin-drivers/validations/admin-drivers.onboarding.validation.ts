@@ -3,7 +3,7 @@ import {
   DriverDocumentType,
   DriverDocumentSide,
   DriverDocumentStatus,
-} from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.types';
 
 const INDIAN_MOBILE_REGEX = /^\+91[6-9]\d{9}$/;
 const PINCODE_REGEX = /^\d{6}$/;

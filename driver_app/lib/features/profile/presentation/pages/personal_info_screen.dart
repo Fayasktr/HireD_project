@@ -1,7 +1,9 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
+import 'package:driver_app/shared/widgets/app_status_badge.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
@@ -19,7 +21,7 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/widgets/app_alert_dialog.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Profile → Personal info (identity + editable contact / password).
@@ -285,95 +287,75 @@ class _LoadedPersonalInfo extends StatelessWidget {
           const SizedBox(height: AppDimensions.space24),
           Text(
             ProfileStrings.personalInfoAccountDetails,
-            style: AppTextStyles.caption(
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTextStyles.overline(color: AppColors.textMuted),
           ),
           const SizedBox(height: AppDimensions.space8),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCard,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(color: AppColors.borderDefault),
+          AppSurfaceCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space16,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.space16,
-              ),
-              child: Column(
-                children: [
-                  PersonalInfoDetailRow(
-                    icon: Icons.badge_outlined,
-                    label: ProfileStrings.driverTypeLabel,
-                    value: switch (info.driverType) {
-                      DriverType.salaried =>
-                        ProfileStrings.driverTypeSalaried,
-                      DriverType.commission =>
-                        ProfileStrings.driverTypeCommission,
-                      DriverType.outsourced =>
-                        ProfileStrings.driverTypeOutsourced,
-                    },
-                  ),
-                  PersonalInfoDetailRow(
-                    icon: Icons.phone_outlined,
-                    label: ProfileStrings.labelPhone,
-                    value: info.phone,
-                    onTap: () => _editPhone(context),
-                  ),
-                  PersonalInfoDetailRow(
-                    icon: Icons.mail_outline_rounded,
-                    label: ProfileStrings.labelEmail,
-                    value: info.email,
-                    onTap: info.emailVerified || !_hasEmail(info.email)
-                        ? () => _editEmail(context)
-                        : null,
-                    subtitle: _hasEmail(info.email)
-                        ? _emailStatusChip(info.emailVerified)
-                        : null,
-                    trailing: info.emailVerified
-                        ? null
-                        : TextButton(
-                            onPressed: () => _verifyEmail(context),
-                            child: Text(ProfileStrings.verifyEmailCta),
-                          ),
-                  ),
-                  PersonalInfoDetailRow(
-                    icon: Icons.calendar_today_outlined,
-                    label: ProfileStrings.labelMemberSince,
-                    value: _formatLocalDate(info.createdAt),
-                    showDivider: false,
-                  ),
-                ],
-              ),
+            child: Column(
+              children: [
+                PersonalInfoDetailRow(
+                  icon: Icons.badge_outlined,
+                  label: ProfileStrings.driverTypeLabel,
+                  value: switch (info.driverType) {
+                    DriverType.salaried =>
+                      ProfileStrings.driverTypeSalaried,
+                    DriverType.commission =>
+                      ProfileStrings.driverTypeCommission,
+                    DriverType.outsourced =>
+                      ProfileStrings.driverTypeOutsourced,
+                  },
+                ),
+                PersonalInfoDetailRow(
+                  icon: Icons.phone_outlined,
+                  label: ProfileStrings.labelPhone,
+                  value: info.phone,
+                  onTap: () => _editPhone(context),
+                ),
+                PersonalInfoDetailRow(
+                  icon: Icons.mail_outline_rounded,
+                  label: ProfileStrings.labelEmail,
+                  value: info.email,
+                  onTap: info.emailVerified || !_hasEmail(info.email)
+                      ? () => _editEmail(context)
+                      : null,
+                  subtitle: _hasEmail(info.email)
+                      ? _emailStatusChip(info.emailVerified)
+                      : null,
+                  trailing: info.emailVerified
+                      ? null
+                      : TextButton(
+                          onPressed: () => _verifyEmail(context),
+                          child: Text(ProfileStrings.verifyEmailCta),
+                        ),
+                ),
+                PersonalInfoDetailRow(
+                  icon: Icons.calendar_today_outlined,
+                  label: ProfileStrings.labelMemberSince,
+                  value: _formatLocalDate(info.createdAt),
+                  showDivider: false,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppDimensions.space20),
           Text(
             ProfileStrings.personalInfoSecurity,
-            style: AppTextStyles.caption(
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTextStyles.overline(color: AppColors.textMuted),
           ),
           const SizedBox(height: AppDimensions.space8),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCard,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-              border: Border.all(color: AppColors.borderDefault),
+          AppSurfaceCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space16,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.space16,
-              ),
-              child: PersonalInfoDetailRow(
-                icon: Icons.lock_outline_rounded,
-                label: ProfileStrings.labelPassword,
-                value: ProfileStrings.passwordMasked,
-                showDivider: false,
-                onTap: () => _changePassword(context),
-              ),
+            child: PersonalInfoDetailRow(
+              icon: Icons.lock_outline_rounded,
+              label: ProfileStrings.labelPassword,
+              value: ProfileStrings.passwordMasked,
+              showDivider: false,
+              onTap: () => _changePassword(context),
             ),
           ),
         ],
@@ -385,30 +367,14 @@ class _LoadedPersonalInfo extends StatelessWidget {
       email != null && email.trim().isNotEmpty;
 
   Widget _emailStatusChip(bool verified) {
-    final bg = verified ? AppColors.successLight : AppColors.warningLight;
-    final fg = verified ? AppColors.successText : AppColors.warningText;
-    final label = verified
-        ? ProfileStrings.emailVerifiedBadge
-        : ProfileStrings.emailUnverifiedBadge;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.space8,
-          vertical: AppDimensions.space2,
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.caption(
-            color: fg,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
+    return AppStatusBadge(
+      label: verified
+          ? ProfileStrings.emailVerifiedBadge
+          : ProfileStrings.emailUnverifiedBadge,
+      tone: verified ? AppStatusTone.success : AppStatusTone.warning,
+      icon: verified
+          ? Icons.check_circle_outline_rounded
+          : Icons.mark_email_unread_outlined,
     );
   }
 

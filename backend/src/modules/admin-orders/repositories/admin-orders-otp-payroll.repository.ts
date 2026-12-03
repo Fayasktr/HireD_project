@@ -1,7 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { rethrowLedgerConflict } from '@modules/financial-ledger/repositories/ledger-conflict.js';
-import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { ConflictError } from '@shared/errors/app.error.js';
+import { rethrowLedgerConflict } from '@modules/financial-ledger/repositories/ledger-conflict';
+import { postTripEarning } from '@modules/financial-ledger/repositories/ledger-posting.repository';
+import { ConflictError } from '@shared/errors/app.error';
 import {
   FreezeOrderPayrollRepoInput,
   FreezeOrderPayrollResult,
@@ -15,13 +15,13 @@ import {
   SplitPayoutAllocationResultItemDto,
   SplitPayoutRepoInput,
   SplitPayoutResponseDto,
-} from '../types/admin-orders.types.js';
-import { fromPrismaOrderStatus } from './admin-orders-analytics.repository.js';
+} from '../types/admin-orders.types';
+import { fromPrismaOrderStatus } from './admin-orders-analytics.repository';
 import {
   flattenTripChildren,
   parsePayrollFreezeFromNotes,
   tripChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export async function regenerateOrderOtp(
   prisma: PrismaClient,
@@ -294,7 +294,7 @@ export async function allocateSplitPayout(
     }
 
     for (const alloc of input.allocations) {
-      const trip = await tx.trip.findUnique({ where: { id: alloc.tripId }, include: { commercial: true } });
+      const trip = await tx.trip.findUnique({ where: { id: alloc.tripId }, include: { commercial: true, driver: { select: { driverType: true } } } });
       if (
         !trip ||
         trip.driverId !== alloc.driverId ||
@@ -304,6 +304,9 @@ export async function allocateSplitPayout(
         (trip.commercial?.walletCreditAmount && trip.commercial.walletCreditAmount.greaterThan(0))
       ) {
         throw new ConflictError('Trip earnings have already been recognized or ownership changed');
+      }
+      if (trip.driver?.driverType === 'OUTSOURCED') {
+        throw new ConflictError('Use the outsourced-share workflow to pay this trip.');
       }
       await postTripEarning(tx, trip, alloc.amount.toString(), input.allocatedAt);
 

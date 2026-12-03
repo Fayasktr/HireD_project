@@ -4,6 +4,7 @@
  * Provides itemized trip expense sheets, pop-up modal, and branded Tax Invoice download with HireD logo.
  */
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Receipt, Loader2 } from 'lucide-react';
 import type {
   InvoiceStatement,
@@ -12,11 +13,13 @@ import type {
   InvoicesViewMode,
 } from './invoicesTypes';
 import { InvoicesKpiCards } from './InvoicesKpiCards';
+import { CreditLimitCard } from '../dashboard/CreditLimitCard';
 import { InvoicesToolbar } from './InvoicesToolbar';
 import { InvoiceStatementCard } from './InvoiceStatementCard';
 import { InvoicesFinancialMatrix } from './InvoicesFinancialMatrix';
 import { WireInstructionsModal } from './WireInstructionsModal';
 import { StatementTripsModal } from './StatementTripsModal';
+import { TransactionLedgerTab } from './TransactionLedgerTab';
 import { printOrDownloadTaxInvoice } from './invoiceDownloader';
 import { getCompanyStatementById } from '../../services/statementService';
 import { useCompanyStatements } from '../../hooks/useCompanyStatements';
@@ -36,6 +39,9 @@ const DEFAULT_EMPTY_STATS: InvoicesStats = {
 };
 
 export const InvoicesView: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSubTab = searchParams.get('tab') === 'ledger' ? 'ledger' : 'statements';
+
   const company = useAuthStore((state) => state.company);
   const user = useAuthStore((state) => state.user);
   const companyName = company?.companyName || user?.companyName || 'Corporate Partner';
@@ -74,9 +80,8 @@ export const InvoicesView: React.FC = () => {
         const q = searchQuery.toLowerCase();
         const matchesCode = stm.statementCode.toLowerCase().includes(q);
         const matchesBatch = stm.batchName.toLowerCase().includes(q);
-        const matchesGstin = stm.gstin.toLowerCase().includes(q);
         const matchesTotal = stm.netTotalFormatted.toLowerCase().includes(q);
-        if (!matchesCode && !matchesBatch && !matchesGstin && !matchesTotal) {
+        if (!matchesCode && !matchesBatch && !matchesTotal) {
           return false;
         }
       }
@@ -127,7 +132,42 @@ export const InvoicesView: React.FC = () => {
         onOpenSeptemberTrips={filteredStatements[0] ? () => handleViewTrips(filteredStatements[0]) : undefined}
       />
 
-      {/* 2. Toolbar: Search, Month selector, Status Tabs, View Switcher */}
+      {/* Revolving Credit Limit Overview */}
+      <div className="mb-5">
+        <CreditLimitCard compact />
+      </div>
+
+      {/* Sub-tabs: Statements vs Transaction Ledger */}
+      <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setSearchParams({})}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeSubTab === 'statements'
+              ? 'bg-[#6F2794] text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Statements
+        </button>
+        <button
+          type="button"
+          onClick={() => setSearchParams({ tab: 'ledger' })}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeSubTab === 'ledger'
+              ? 'bg-[#6F2794] text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Transaction Ledger
+        </button>
+      </div>
+
+      {activeSubTab === 'ledger' ? (
+        <TransactionLedgerTab />
+      ) : (
+        <>
+          {/* 2. Toolbar: Search, Month selector, Status Tabs, View Switcher */}
       <InvoicesToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -182,13 +222,15 @@ export const InvoicesView: React.FC = () => {
           onViewTrips={handleViewTrips}
         />
       )}
+        </>
+      )}
 
       {/* 4. Wire Instructions Modal */}
       <WireInstructionsModal
         isOpen={wireModalOpen}
         onClose={() => setWireModalOpen(false)}
         statementCode={selectedWireStatement?.statementCode}
-        amount={selectedWireStatement?.netTotalFormatted}
+        amount={selectedWireStatement?.outstandingFormatted ?? selectedWireStatement?.netTotalFormatted}
       />
 
       {/* 6. September Completed Trips & Driver Expenses Pop-Up Modal */}

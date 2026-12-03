@@ -8,14 +8,17 @@ import 'package:driver_app/features/onboardings/presentation/widgets/bank_detail
 import 'package:driver_app/features/onboardings/presentation/widgets/image_source_sheet.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_app_bar.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/onboarding_step_progress.dart';
+import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/main_shell_screen.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Final onboarding step — passbook photo + payout bank account (DPDP).
 ///
-/// Static chrome (app bar / progress) is not rebuilt on controller ticks.
+/// Bank details are optional: the driver can skip and add them later
+/// from Profile. Static chrome is not rebuilt on controller ticks.
 class BankDetailsScreen extends StatefulWidget {
   const BankDetailsScreen({
     super.key,
@@ -23,16 +26,25 @@ class BankDetailsScreen extends StatefulWidget {
     this.currentStep = OnboardingSteps.bank,
     this.totalSteps = OnboardingSteps.total,
     this.onSaveSuccess,
+    this.onSkip,
+    this.allowBack = true,
   });
 
   /// Injectable for widget tests; production uses [OnboardingInjector].
   final BankDetailsController? controller;
+
+  /// False when reached as the final onboarding step: no back button
+  /// and system back is blocked. Profile's bank screen keeps back.
+  final bool allowBack;
 
   final int currentStep;
   final int totalSteps;
 
   /// When set (widget tests), called instead of navigating to [MainShellScreen].
   final VoidCallback? onSaveSuccess;
+
+  /// When set (widget tests), called instead of persisting skip + navigating.
+  final VoidCallback? onSkip;
 
   @override
   State<BankDetailsScreen> createState() => _BankDetailsScreenState();
@@ -53,6 +65,11 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     _ownsController = widget.controller == null;
     _controller =
         widget.controller ?? OnboardingInjector.createBankDetailsController();
+    // Restore entries kept in the shared onboarding session.
+    _holderNameController.text = _controller.holderName;
+    _accountNumberController.text = _controller.accountNumber;
+    _confirmAccountNumberController.text = _controller.confirmAccountNumber;
+    _ifscController.text = _controller.ifsc;
   }
 
   @override
@@ -89,7 +106,8 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     _syncFields();
 
     if (!_controller.canContinue) {
-      final message = !_controller.accountsMatch &&
+      final message =
+          !_controller.accountsMatch &&
               _accountNumberController.text.isNotEmpty &&
               _confirmAccountNumberController.text.isNotEmpty
           ? OnboardingStrings.bankAccountMismatch
@@ -112,62 +130,98 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       onSuccess();
       return;
     }
+    _goHome();
+  }
+
+  Future<void> _onSkip() async {
+    final onSkip = widget.onSkip;
+    if (onSkip != null) {
+      onSkip();
+      return;
+    }
+    await OnboardingInjector.createLocalDataSource().setBankDetailsSkipped(
+      value: true,
+    );
+    if (!mounted) return;
+    _goHome();
+  }
+
+  void _goHome() {
+    // Onboarding is complete — drop the shared session state.
+    OnboardingInjector.resetSession();
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => const MainShellScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const MainShellScreen()),
       (_) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: OnboardingAppBar(
-        title: OnboardingStrings.bankAppBarTitle,
-        currentStep: widget.currentStep,
-        totalSteps: widget.totalSteps,
-      ),
-      body: Column(
-        children: [
-          OnboardingStepProgress(
-            currentStep: widget.currentStep,
-            totalSteps: widget.totalSteps,
-          ),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) {
-                return Column(
-                  children: [
-                    Expanded(
-                      child: BankDetailsBody(
-                        passbookImage: _controller.passbookImage,
-                        isPickingPassbook: _controller.isPicking,
-                        onPassbookTap: _onPassbookTap,
-                        onRemovePassbook: _controller.clearPassbook,
-                        holderNameController: _holderNameController,
-                        accountNumberController: _accountNumberController,
-                        confirmAccountNumberController:
-                            _confirmAccountNumberController,
-                        ifscController: _ifscController,
-                        onChanged: _syncFields,
-                      ),
-                    ),
-                    PrimaryBottomBar(
-                      label: OnboardingStrings.bankContinueLabel,
-                      enabled: _controller.canContinue,
-                      isLoading: _controller.isSaving,
-                      onPressed: _onContinue,
-                    ),
-                  ],
-                );
-              },
+    return PopScope(
+      canPop: widget.allowBack,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: OnboardingAppBar(
+          title: OnboardingStrings.bankAppBarTitle,
+          currentStep: widget.currentStep,
+          totalSteps: widget.totalSteps,
+          showBackButton: widget.allowBack,
+        ),
+        body: Column(
+          children: [
+            OnboardingStepProgress(
+              currentStep: widget.currentStep,
+              totalSteps: widget.totalSteps,
             ),
-          ),
-        ],
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _controller,
+                builder: (context, _) {
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: BankDetailsBody(
+                          passbookImage: _controller.passbookImage,
+                          isPickingPassbook: _controller.isPicking,
+                          onPassbookTap: _onPassbookTap,
+                          onRemovePassbook: _controller.clearPassbook,
+                          holderNameController: _holderNameController,
+                          accountNumberController: _accountNumberController,
+                          confirmAccountNumberController:
+                              _confirmAccountNumberController,
+                          ifscController: _ifscController,
+                          onChanged: _syncFields,
+                        ),
+                      ),
+                      // Outlined secondary button so Skip stands apart
+                      // from the page background (step is optional).
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.space16,
+                          AppDimensions.space8,
+                          AppDimensions.space16,
+                          AppDimensions.space8,
+                        ),
+                        child: AppButton(
+                          label: OnboardingStrings.bankSkipLabel,
+                          variant: AppButtonVariant.secondary,
+                          onPressed: _controller.isSaving ? null : _onSkip,
+                        ),
+                      ),
+                      PrimaryBottomBar(
+                        label: OnboardingStrings.bankContinueLabel,
+                        enabled: _controller.canContinue,
+                        isLoading: _controller.isSaving,
+                        onPressed: _onContinue,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

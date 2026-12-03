@@ -1,3 +1,7 @@
+import type { TripSupportContact } from '@shared/ports/trip-support-contact.port';
+
+export type { TripSupportContact };
+
 export type TripStatus = 'assigned' | 'ongoing' | 'closed';
 export type TripEntityType = 'B2B' | 'B2C';
 export type TripCategory = 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
@@ -15,11 +19,96 @@ export type TripEvidenceType =
   | 'SECONDARY_VEHICLE_FRONT'
   | 'SECONDARY_VEHICLE_BACK'
   | 'SECONDARY_VEHICLE_LEFT'
-  | 'SECONDARY_VEHICLE_RIGHT';
+  | 'SECONDARY_VEHICLE_RIGHT'
+  | 'CUSTOM_STEP';
 
 export interface Coordinates {
   latitude: number;
   longitude: number;
+}
+
+export interface TripVehicleDetails {
+  id: string | null;
+  makeAndModel: string | null;
+  registrationNumber: string | null;
+  transmission: string | null;
+  fuelType: string | null;
+  vehicleType: string | null;
+  automatic?: boolean;
+  isElectric?: boolean;
+}
+
+export interface VehicleChangeRouteLeg {
+  leg: 1 | 2;
+  role: 'PRIMARY' | 'SECONDARY';
+  vehicle: TripVehicleDetails | null;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
+  routeShortLabel: string | null;
+  distanceKm: number;
+  etaMinutes: number;
+}
+
+export interface VehicleChangeDetailsDto {
+  primaryVehicle: TripVehicleDetails | null;
+  secondaryVehicle: TripVehicleDetails | null;
+  legs: [VehicleChangeRouteLeg, VehicleChangeRouteLeg];
+}
+
+export type VehicleChangeLegStatus = 'ASSIGNED' | 'ONGOING' | 'CLOSED';
+
+// Per-leg lifecycle snapshot stored on the trip (`vehicleChangeProgress`).
+export interface VehicleChangeLegProgress {
+  status: VehicleChangeLegStatus;
+  startedAt: string | null;
+  completedAt: string | null;
+  startOdometerReading: number | null;
+  endOdometerReading: number | null;
+  odometerDistanceKm: number | null;
+  discrepancyPercent: number | null;
+  payoutHold: boolean;
+  expenseCount: number;
+}
+
+export interface VehicleChangeProgressState {
+  leg1: VehicleChangeLegProgress;
+  leg2: VehicleChangeLegProgress;
+}
+
+export interface DriverTripLegDto {
+  id: string;
+  code: string;
+  legIndex: 1 | 2;
+  status: TripStatus;
+  pickup: Coordinates;
+  destination: Coordinates;
+  pickupAddress: string;
+  dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
+  vehicleNeeded: string;
+  distanceKm: number;
+  etaMinutes: number;
+  routeShortLabel: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  otpRequired: boolean;
+  hasExpenses: boolean;
+  expensesTotal: number;
+}
+
+export interface TripExpenseItem {
+  id: string;
+  type: string;
+  amount: number;
+  description: string | null;
+  receiptPath: string | null;
+  status: string;
+  createdAt: string;
 }
 
 export interface VehicleAnglePhotosDto {
@@ -34,17 +123,28 @@ export interface HandoverChecklistDto {
   notes?: string | null;
 }
 
+export type ChecklistStepType = 'checkbox' | 'photo' | 'number' | 'text';
+
 export interface CustomChecklistConfigItem {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   required: boolean;
 }
 
 export interface CustomChecklistItemDto {
   id: string;
   label: string;
+  type?: ChecklistStepType;
   completed: boolean;
+  value?: string | number | null;
+  photoPath?: string | null;
 }
+
+export type UpdateTripChecklistItemDto = Omit<CustomChecklistItemDto, 'id' | 'label' | 'type'> & {
+  id?: string;
+  label?: string;
+};
 
 export interface DriverPayoutRateConfig {
   perTripAllowance?: number | null;
@@ -78,7 +178,13 @@ export interface DriverTrip {
   b2cType: B2cTripType | null;
   otpRequired: boolean;
   customChecklistConfig: CustomChecklistConfigItem[] | null;
+  customChecklistItems?: CustomChecklistItemDto[];
+  /** OTHER_WORKS label from the source order; null for other categories. */
+  workType: string | null;
   scheduledAt: string;
+  scheduledStartAt?: string | null;
+  scheduledEndAt?: string | null;
+  reportingAt?: string | null;
   scheduledLabel: string;
   isToday: boolean;
   startLocked: boolean;
@@ -87,16 +193,24 @@ export interface DriverTrip {
   destination: Coordinates;
   pickupAddress: string;
   dropAddress: string;
+  pickupShortName: string | null;
+  dropShortName: string | null;
   routeShortLabel: string | null;
   company: string;
   vehicleNeeded: string;
+  vehicle: TripVehicleDetails | null;
+  secondaryVehicle?: TripVehicleDetails | null;
+  vehicleChangeDetails?: VehicleChangeDetailsDto | null;
+  legs?: DriverTripLegDto[];
   distanceKm: number;
   etaMinutes: number;
   contactName: string;
   contactPhone: string;
+  contactEmail: string;
   contactCompanyLabel: string;
   notes: string | null;
   startedAt: string | null;
+  startLocation: Coordinates | null;
   completedAt: string | null;
   startOdometerReading: number | null;
   endOdometerReading: number | null;
@@ -107,6 +221,10 @@ export interface DriverTrip {
   explanationRequired?: boolean;
   walletCreditAmount: number | null;
   hasCloseSelfie: boolean;
+  expenses: TripExpenseItem[];
+  closureProgress: TripClosureProgress | null;
+  pickupRegionId: string | null;
+  supportContact: TripSupportContact | null;
 }
 
 export interface DriverTripsResult {
@@ -114,7 +232,7 @@ export interface DriverTripsResult {
 }
 
 export interface StartTripDto {
-  selfiePath?: string | null;
+  selfiePath: string;
   startOdometerReading: number;
   startOdometerPhotoPath: string;
   vehiclePhotos?: VehicleAnglePhotosDto;
@@ -122,17 +240,45 @@ export interface StartTripDto {
   handoverChecklist?: HandoverChecklistDto;
   customChecklistItems?: CustomChecklistItemDto[];
   location?: Coordinates | null;
+  // Vehicle Change only: start one leg at a time (1 = primary, 2 = secondary).
+  legIndex?: 1 | 2;
 }
 
-export interface CloseTripDto {
-  otp?: string | null;
+export interface ClosureEvidenceDto {
   endOdometerReading: number;
   endOdometerPhotoPath: string;
+  vehiclePhotos?: VehicleAnglePhotosDto;
   gpsDistanceKm?: number | null;
   gpsSignalPoor?: boolean;
   driverExplanation?: string | null;
-  confirmZeroExpenses?: boolean;
   location?: Coordinates | null;
+  legIndex?: 1 | 2;
+}
+
+export interface CloseTripDto extends ClosureEvidenceDto {
+  otp?: string | null;
+  confirmZeroExpenses?: boolean;
+}
+
+export interface StagedCloseTripDto {
+  otp?: string | null;
+  legIndex?: 1 | 2;
+  confirmZeroExpenses?: never;
+}
+
+export interface TripClosureEmailDelivery {
+  status: 'PENDING' | 'SENDING' | 'ACCEPTED' | 'FAILED' | 'UNCERTAIN' | 'EXPIRED';
+  expiresAt: Date;
+}
+
+export interface TripClosureProgress {
+  expenseCount: number;
+  zeroExpensesConfirmed: boolean;
+  evidenceSubmitted: boolean;
+  otpRequired: boolean;
+  emailStatus: TripClosureEmailDelivery['status'] | 'NOT_REQUESTED' | 'UNAVAILABLE' | 'NOT_REQUIRED';
+  emailLinkExpiresAt: string | null;
+  nextStep: 'EXPENSES' | 'CLOSURE_EVIDENCE' | 'REQUEST_OTP' | 'ENTER_OTP' | 'READY_TO_CLOSE';
 }
 
 export interface RequestTripEvidenceUploadDto {
@@ -146,26 +292,12 @@ export interface TripEvidenceUploadResult {
   expiresAt: string;
 }
 
-export type TripConcernReason = 'scheduleConflict' | 'familyEmergency' | 'vehicleIssue' | 'unableToReachPickup' | 'other';
-
-export interface RaiseTripConcernDto {
-  reason: TripConcernReason;
-  description: string | null;
-}
-
 export type DriverConcernType = 'PRE_TRIP' | 'EMERGENCY';
 export type DriverConcernReason =
   | 'SCHEDULE_CONFLICT' | 'FAMILY_EMERGENCY' | 'VEHICLE_ISSUE'
   | 'UNABLE_TO_REACH_PICKUP' | 'ACCIDENT' | 'FLAT_TIRE'
   | 'VEHICLE_BREAKDOWN' | 'MEDICAL_EMERGENCY' | 'POLICE_ISSUE' | 'OTHER';
 export type DriverConcernStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
-
-export interface CreateDriverConcernDto {
-  type: DriverConcernType;
-  reason: DriverConcernReason;
-  description: string;
-  location?: Coordinates;
-}
 
 export interface DriverConcern {
   id: string;
@@ -201,6 +333,7 @@ export interface CloseSelfieUploadResult {
 
 export interface VerifyCloseSelfieDto {
   selfiePath: string;
+  deferOtpEmail?: boolean;
 }
 
 export interface SubmitDiscrepancyExplanationDto {

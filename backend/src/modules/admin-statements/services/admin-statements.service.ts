@@ -1,3 +1,4 @@
+import type { AdjustStatementDto } from '../validations/admin-statements.validation';
 import { Prisma } from '@prisma/client';
 import {
   BadRequestError,
@@ -5,9 +6,11 @@ import {
   DuplicateError,
   ForbiddenError,
   NotFoundError,
-} from '@shared/errors/app.error.js';
-import { emailUtil, IEmailService } from '@shared/utils/email.util.js';
-import { logger } from '@shared/utils/logger.util.js';
+} from '@shared/errors/app.error';
+import { emailUtil, IEmailService } from '@shared/utils/email.util';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
+import { ADMIN_STATEMENTS_ERRORS } from '../constants/admin-statements.constants';
 import {
   ExportFormat,
   ExportStatementResultDto,
@@ -28,7 +31,7 @@ import {
   StatementLineItemEntity,
   StatementSummaryDto,
   VerifyStatementDto,
-} from '../types/admin-statements.types.js';
+} from '../types/admin-statements.types';
 import {
   buildSingleStatementExport,
   buildStatementDraftInput,
@@ -37,10 +40,10 @@ import {
   mapStatementLineItemToDto,
   mapStatementToDetailDto,
   mapStatementToSummaryDto,
-} from './admin-statements.mapper.js';
-import { StatementBillingCalculator } from './statement-billing-calculator.js';
-import { IStatementExportPresenter, StatementExportPresenter } from './statement-export-presenter.js';
-import { HtmlStatementInvoicePresenter, IStatementInvoicePresenter } from './statement-invoice-presenter.js';
+} from './admin-statements.mapper';
+import { StatementBillingCalculator } from './statement-billing-calculator';
+import { IStatementExportPresenter, StatementExportPresenter } from './statement-export-presenter';
+import { HtmlStatementInvoicePresenter, IStatementInvoicePresenter } from './statement-invoice-presenter';
 
 export class AdminStatementsService implements IAdminStatementsService {
   private readonly billingCalculator: StatementBillingCalculator;
@@ -52,7 +55,8 @@ export class AdminStatementsService implements IAdminStatementsService {
     private readonly emailService: IEmailService = emailUtil,
     billingCalculator: StatementBillingCalculator = new StatementBillingCalculator(),
     invoicePresenter: IStatementInvoicePresenter = new HtmlStatementInvoicePresenter(),
-    exportPresenter: IStatementExportPresenter = new StatementExportPresenter()
+    exportPresenter: IStatementExportPresenter = new StatementExportPresenter(),
+    private readonly notificationService: INotificationPublisher = noopNotificationService
   ) {
     this.billingCalculator = billingCalculator;
     this.invoicePresenter = invoicePresenter;
@@ -61,9 +65,12 @@ export class AdminStatementsService implements IAdminStatementsService {
 
   public async generateStatementDraft(
     creatorAdminId: string | null,
-    dto: GenerateStatementDraftDto
+    dto: GenerateStatementDraftDto,
+    creatorRole?: string,
+    regionIds?: string[]
   ): Promise<StatementDetailDto> {
     const { companyId, month, notes } = dto;
+    await this.assertCompanyRegionAccess(companyId, regionIds);
     const existingStatement = await this.repository.findByCompanyAndMonth(companyId, month);
     if (existingStatement) {
       throw new DuplicateError('Statement', 'companyId and month', `${companyId} / ${month}`);
@@ -81,7 +88,7 @@ export class AdminStatementsService implements IAdminStatementsService {
     );
 
     if (!eligibleTrips || eligibleTrips.length === 0) {
-      throw new BadRequestError('No unbilled completed trips found for company and month');
+      throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.NO_UNBILLED_TRIPS);
     }
 
     const createdDraft = await this.repository.createDraftWithLineItems(
@@ -95,6 +102,9 @@ export class AdminStatementsService implements IAdminStatementsService {
         billingCalculator: this.billingCalculator,
       })
     );
+    if (creatorRole === 'ACCOUNTS' && creatorAdminId) {
+      return this.signOffStatement(createdDraft.id, creatorAdminId, { notes }, regionIds);
+    }
     return this.mapToDetailDto(createdDraft);
   }
 
@@ -112,15 +122,25 @@ export class AdminStatementsService implements IAdminStatementsService {
     };
   }
 
-  public async getStatementById(id: string): Promise<StatementDetailDto> {
-    const statement = await this.repository.findById(id);
-    if (!statement) throw new NotFoundError('Statement', id);
-    return this.mapToDetailDto(statement);
+  private async assertCompanyRegionAccess(companyId: string, regionIds?: string[], requireAll = false): Promise<void> {
+    if (regionIds && (!regionIds.length || !(await this.repository.companyHasRegionAccess(companyId, regionIds, requireAll)))) {
+      throw new ForbiddenError(ADMIN_STATEMENTS_ERRORS.PARTNER_BILLING_REGIONS_FORBIDDEN);
+    }
   }
 
-  public async getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto> {
+  private async findAccessibleStatement(id: string, regionIds?: string[], requireAll = false): Promise<StatementDetailWithRelations> {
     const statement = await this.repository.findById(id);
     if (!statement) throw new NotFoundError('Statement', id);
+    await this.assertCompanyRegionAccess(statement.companyId, regionIds, requireAll);
+    return statement;
+  }
+
+  public async getStatementById(id: string, regionIds?: string[], requireAll = false): Promise<StatementDetailDto> {
+    return this.mapToDetailDto(await this.findAccessibleStatement(id, regionIds, requireAll));
+  }
+
+  public async getStatementLineItems(id: string, query?: ListLineItemsQueryDto, regionIds?: string[], requireAll = false): Promise<PaginatedLineItemsDto> {
+    await this.findAccessibleStatement(id, regionIds, requireAll);
 
     const page = query?.page ?? 1;
     const limit = query?.limit ?? 50;
@@ -141,12 +161,12 @@ export class AdminStatementsService implements IAdminStatementsService {
   public async signOffStatement(
     id: string,
     firstApproverAdminId: string,
-    dto: SignOffStatementDto
+    dto: SignOffStatementDto,
+    regionIds?: string[]
   ): Promise<StatementDetailDto> {
-    const statement = await this.repository.findById(id);
-    if (!statement) throw new NotFoundError('Statement', id);
+    const statement = await this.findAccessibleStatement(id, regionIds);
     if (statement.status !== 'DRAFT') {
-      throw new ConflictError(`Statement cannot be signed off from state '${statement.status}'. Must be in 'DRAFT' status.`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.INVALID_SIGN_OFF_STATE(statement.status));
     }
 
     const updated = await this.repository.updateStatus(id, {
@@ -157,30 +177,33 @@ export class AdminStatementsService implements IAdminStatementsService {
       expectedUpdatedAt: new Date(statement.updatedAt),
       notes: dto.notes ?? statement.notes ?? undefined,
     });
+
     return this.mapToDetailDto(updated);
   }
 
   public async verifyStatement(
     id: string,
     verifierAdminId: string,
-    dto: VerifyStatementDto
+    dto: VerifyStatementDto,
+    regionIds?: string[],
+    approvalRequestId?: string
   ): Promise<StatementDetailDto> {
-    const statement = await this.repository.findById(id);
-    if (!statement) throw new NotFoundError('Statement', id);
+    const statement = await this.findAccessibleStatement(id, regionIds);
     if (statement.status !== 'PENDING_VERIFICATION') {
-      throw new ConflictError(`Statement cannot be verified from state '${statement.status}'. Must be in 'PENDING_VERIFICATION' status.`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.INVALID_VERIFY_STATE(statement.status));
     }
     if (!statement.firstApproverAdminId || !statement.firstVerifiedAt) {
-      throw new ConflictError('Statement must receive a recorded first approval before verification');
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.FIRST_APPROVAL_REQUIRED);
     }
-    if (statement.firstApproverAdminId === verifierAdminId) {
-      throw new ForbiddenError('Dual-admin governance violation: First approver cannot verify own statement. Two-person rule enforced.');
+    if ([statement.creatorAdminId, statement.firstApproverAdminId].includes(verifierAdminId)) {
+      throw new ForbiddenError(ADMIN_STATEMENTS_ERRORS.CREATOR_CANNOT_VERIFY);
     }
 
     if (dto.action === 'APPROVE') {
       const updated = await this.repository.updateStatus(id, {
         status: 'PUBLISHED',
         expectedStatus: 'PENDING_VERIFICATION',
+        approvalRequestId,
         expectedUpdatedAt: new Date(statement.updatedAt),
         publishedAt: new Date(),
         verifierAdminId,
@@ -190,10 +213,12 @@ export class AdminStatementsService implements IAdminStatementsService {
       return this.notifyPublication(updated);
     }
 
-    if (!dto.notes?.trim()) throw new BadRequestError('A rejection reason is required');
+    if (!dto.notes?.trim()) throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.REJECTION_REASON_REQUIRED);
 
     const updated = await this.repository.updateStatus(id, {
       status: 'DRAFT',
+      rejectionReviewerId: verifierAdminId,
+      approvalRequestId,
       expectedStatus: 'PENDING_VERIFICATION',
       expectedUpdatedAt: new Date(statement.updatedAt),
       firstApproverAdminId: null,
@@ -205,24 +230,24 @@ export class AdminStatementsService implements IAdminStatementsService {
     return this.mapToDetailDto(updated);
   }
 
-  public async publishStatement(id: string, _adminId: string, dto: PublishStatementDto): Promise<PublishStatementResultDto> {
-    const statement = await this.repository.findById(id);
-    if (!statement) throw new NotFoundError('Statement', id);
+  public async publishStatement(id: string, _adminId: string, dto: PublishStatementDto, regionIds?: string[]): Promise<PublishStatementResultDto> {
+    const statement = await this.findAccessibleStatement(id, regionIds);
 
     if (statement.status === 'PUBLISHED' || statement.status === 'PAID') {
       return { ...this.mapToDetailDto(statement), emailDispatched: false, emailRecipient: statement.company?.contactEmail };
     }
     if (statement.status !== 'VERIFIED') {
-      throw new ConflictError(`Statement cannot be published from state '${statement.status}'. Must be in 'VERIFIED' status.`);
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.INVALID_PUBLISH_STATE(statement.status));
     }
     if (
       !statement.firstApproverAdminId ||
       !statement.verifierAdminId ||
       statement.firstApproverAdminId === statement.verifierAdminId ||
+      statement.creatorAdminId === statement.verifierAdminId ||
       !statement.firstVerifiedAt ||
       !statement.secondVerifiedAt
     ) {
-      throw new ConflictError('Two distinct recorded admin approvals are required before publication');
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.TWO_APPROVALS_REQUIRED);
     }
 
     const updated = await this.repository.updateStatus(id, {
@@ -256,29 +281,49 @@ export class AdminStatementsService implements IAdminStatementsService {
       }
     }
 
+    if (updated.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      void this.notificationService.sendToCompany({
+        companyId: updated.companyId,
+        type: 'STATEMENT_PUBLISHED',
+        title: 'Monthly Statement Published',
+        body: `Statement ${updated.statementNumber} for ${updated.month} is ready for review.`,
+        data: {
+          statementId: updated.id,
+          statementNumber: updated.statementNumber,
+          month: updated.month,
+        },
+      });
+    }
+
     return { ...this.mapToDetailDto(updated), emailDispatched, emailRecipient: recipientEmail };
   }
 
-  public async settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto): Promise<StatementDetailDto> {
-    const statement = await this.repository.findById(id);
-    if (!statement) throw new NotFoundError('Statement', id);
-    if (statement.status === 'PAID') throw new BadRequestError('Statement has already been marked as paid');
+  public async adjustStatement(id: string, actorId: string, input: AdjustStatementDto, regionIds?: string[]): Promise<StatementDetailDto> {
+    await this.findAccessibleStatement(id, regionIds);
+    const result = await this.repository.adjustStatement(id, actorId, input);
+    return this.mapToDetailDto(result);
+  }
+
+  public async settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto, regionIds?: string[]): Promise<StatementDetailDto> {
+    const statement = await this.findAccessibleStatement(id, regionIds);
+    if (statement.status === 'PAID') throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.ALREADY_PAID);
     if (statement.status !== 'PUBLISHED') {
-      throw new BadRequestError('Bank payment can only be settled for published statements');
+      throw new BadRequestError(ADMIN_STATEMENTS_ERRORS.ONLY_PUBLISHED_SETTLEABLE);
     }
 
     const amountPaid = new Prisma.Decimal(dto.amountPaid.toString());
-    const billedAmount = new Prisma.Decimal(statement.totalTripAmount);
-    if (!amountPaid.equals(billedAmount)) {
+    const billedAmount = new Prisma.Decimal(statement.invoiceTotal ?? statement.totalTripAmount);
+    const outstanding = billedAmount.minus(statement.amountPaid ?? 0).minus(statement.creditNoteTotal ?? 0);
+    if (amountPaid.lte(0) || amountPaid.gt(outstanding)) {
       throw new BadRequestError(
-        `Amount paid (₹${dto.amountPaid.toFixed(2)}) must exactly equal the total statement amount (₹${Number(statement.totalTripAmount).toFixed(2)})`
+        ADMIN_STATEMENTS_ERRORS.PAYMENT_EXCEEDS_OUTSTANDING(outstanding.toFixed(2))
       );
     }
 
     const normalizedUtr = dto.utrNumber.trim().toUpperCase();
     const existing = await this.repository.findByUtrNumber(normalizedUtr);
-    if (existing && existing.id !== id) {
-      throw new ConflictError(`UTR number ${dto.utrNumber} has already been recorded for another statement`);
+    if (existing) {
+      throw new ConflictError(ADMIN_STATEMENTS_ERRORS.UTR_ALREADY_RECORDED(dto.utrNumber));
     }
 
     const notesSuffix = dto.notes?.trim() ? ` Notes: ${dto.notes.trim()}` : '';
@@ -286,15 +331,34 @@ export class AdminStatementsService implements IAdminStatementsService {
     const combinedNotes = statement.notes ? `${statement.notes}\n${auditStamp}` : auditStamp;
 
     const settled = await this.repository.settleBankPayment(id, {
-      status: 'PAID',
+      status: amountPaid.equals(outstanding) ? 'PAID' : 'PUBLISHED',
       utrNumber: normalizedUtr,
       paymentDate: new Date(dto.paymentDate),
       bankName: dto.bankName.trim(),
       amountPaid: amountPaid.toFixed(2),
       settledAt: new Date(),
       settledByAdminId: adminId,
+      receiptNotes: dto.notes,
       notes: combinedNotes.length > 2000 ? combinedNotes.slice(0, 2000) : combinedNotes,
     });
+
+    if (settled.companyId && typeof this.notificationService.sendToCompany === 'function') {
+      const isFullyPaid = settled.status === 'PAID';
+      void this.notificationService.sendToCompany({
+        companyId: settled.companyId,
+        type: isFullyPaid ? 'STATEMENT_SETTLED' : 'STATEMENT_PAYMENT_RECORDED',
+        title: isFullyPaid ? 'Statement Marked as Paid' : 'Statement Payment Recorded',
+        body: `Payment of ₹${amountPaid.toFixed(2)} recorded for statement ${settled.statementNumber} (UTR: ${normalizedUtr}).`,
+        data: {
+          statementId: settled.id,
+          statementNumber: settled.statementNumber,
+          utrNumber: normalizedUtr,
+          amountPaid: amountPaid.toFixed(2),
+          status: settled.status,
+        },
+      });
+    }
+
     return this.mapToDetailDto(settled);
   }
 
@@ -310,9 +374,8 @@ export class AdminStatementsService implements IAdminStatementsService {
     return mapStatementToDetailDto(entity);
   }
 
-  public async exportStatement(id: string, format: ExportFormat = 'pdf'): Promise<ExportStatementResultDto> {
-    const statement = await this.repository.findById(id);
-    if (!statement) throw new NotFoundError('Statement', id);
+  public async exportStatement(id: string, format: ExportFormat = 'pdf', regionIds?: string[], requireAll = false): Promise<ExportStatementResultDto> {
+    const statement = await this.findAccessibleStatement(id, regionIds, requireAll);
     return buildSingleStatementExport(this.exportPresenter, statement, format);
   }
 

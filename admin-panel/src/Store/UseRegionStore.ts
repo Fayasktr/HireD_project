@@ -1,16 +1,5 @@
 import { create } from 'zustand'
 
-export const SYSTEM_REGIONS = [
-  'NCR',
-  'Mumbai',
-  'Bengaluru',
-  'Chennai',
-  'Hyderabad',
-  'Kolkata',
-] as const
-
-export type SystemRegion = (typeof SYSTEM_REGIONS)[number]
-
 export interface RegionState {
   /**
    * The list of currently active regions selected by the user.

@@ -18,21 +18,21 @@ import {
   CreateCompanyLoginLogRepoInput,
   CreateCompanyPasskeyRepoInput,
   CompanyTokenService,
-} from '../../src/modules/company-auth/index.js';
+} from '../../src/modules/company-auth/index';
 import {
   AccountSuspendedError,
   BadRequestError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../src/shared/errors/app.error.js';
+} from '../../src/shared/errors/app.error';
 import {
   IEmailService,
   SendCompanyPasswordResetEmailInput,
   SendCompanyWelcomeEmailInput,
   SendEmailOptions,
   SendEmailResult,
-} from '../../src/shared/utils/email.util.js';
+} from '../../src/shared/utils/email.util';
 
 class MockEmailService implements IEmailService {
   public sentResetEmails: SendCompanyPasswordResetEmailInput[] = [];
@@ -440,6 +440,25 @@ describe('CompanyAuthService Unit Tests', () => {
           password: 'WrongPassword@999',
         })
       ).rejects.toThrow(InvalidCredentialsError);
+    });
+
+    it('accepts the same copied temporary password at login and initial setup', async () => {
+      const currentPassword = ` ${tempPassword} `;
+      const newPassword = 'SecurePermanentPassword@2026!';
+
+      const login = await service.loginWithPassword({
+        email: 'partner@acmefreight.com',
+        password: currentPassword,
+      });
+      expect(login.requiresPasswordChange).toBe(true);
+
+      const result = await service.setupInitialPassword(companyId, {
+        currentPassword,
+        newPassword,
+        confirmPassword: newPassword,
+      });
+      expect(result.company.isActive).toBe(true);
+      expect(result.company.mustChangePassword).toBe(false);
     });
 
     it('rejects password login when account is suspended (isActive=false and mustChangePassword=false)', async () => {

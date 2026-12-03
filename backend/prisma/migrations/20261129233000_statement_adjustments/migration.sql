@@ -1,0 +1,6 @@
+ALTER TABLE "statements"
+  ADD COLUMN "credit_note_total" DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN "refund_total" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+
+ALTER TYPE "TransactionCategory" ADD VALUE 'COMPANY_CREDIT_NOTE';
+ALTER TYPE "TransactionCategory" ADD VALUE 'COMPANY_REFUND';

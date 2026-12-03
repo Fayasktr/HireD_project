@@ -1,4 +1,6 @@
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { NotFoundError } from '@shared/errors/app.error';
+import { TripOutcome, TripStatus } from '@prisma/client';
+import { ADMIN_ORDERS_ERRORS } from '../constants/admin-orders.constants';
 import {
   IAdminOrdersRepository,
   OrderRecoveryTreeDbTripRecord,
@@ -8,7 +10,7 @@ import {
   RecoveryTreeConcernDto,
   RecoveryTreeInterruptionDto,
   RecoveryTreeNodeDto,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 function safeIso(d: unknown): string {
   if (d instanceof Date) return d.toISOString();
@@ -27,8 +29,8 @@ function toCoordinates(lat: number | null | undefined, lng: number | null | unde
 
 function isInterruptedTrip(trip: OrderRecoveryTreeDbTripRecord): boolean {
   return (
-    trip.status === 'INTERRUPTED' ||
-    trip.outcome === 'INTERRUPTED' ||
+    trip.status === TripStatus.INTERRUPTED ||
+    trip.outcome === TripOutcome.INTERRUPTED ||
     Boolean(trip.interruptedAt) ||
     Boolean(trip.interruptionReason)
   );
@@ -47,13 +49,15 @@ function buildInterruptionDto(trip: OrderRecoveryTreeDbTripRecord): RecoveryTree
 }
 
 export class OrderRecoveryTreeService {
-  constructor(private readonly repo: IAdminOrdersRepository) {}
+  constructor(private readonly repo: Pick<IAdminOrdersRepository, 'findOrderRecoveryTree'>) {}
 
   // build recursive recovery tree and operational timeline
-  public async getOrderRecoveryTree(orderId: string): Promise<OrderRecoveryTreeResponseDto> {
-    const record = await this.repo.findOrderRecoveryTree(orderId);
+  public async getOrderRecoveryTree(orderId: string, regionIds?: string[]): Promise<OrderRecoveryTreeResponseDto> {
+    const record = regionIds
+      ? await this.repo.findOrderRecoveryTree(orderId, regionIds)
+      : await this.repo.findOrderRecoveryTree(orderId);
     if (!record) {
-      throw new NotFoundError('Order not found');
+      throw new NotFoundError(ADMIN_ORDERS_ERRORS.ORDER_NOT_FOUND);
     }
 
     const pickupCoords = toCoordinates(record.pickupLatitude, record.pickupLongitude);

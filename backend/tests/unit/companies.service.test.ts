@@ -13,15 +13,73 @@ import {
   ICompaniesRepository,
   CompanyEntity,
   CompanyProps,
+  CompanyRegionSummary,
+  CompanyPriceChartSummary,
+  UpdateCompanyDetailsDto,
   CreateCompanyRepoInput,
   CreateCompanyDto,
   FindCompaniesQueryOptions,
-} from '../../src/modules/admin-company-management/index.js';
-import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/utils/email.util.js';
-import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+  CompanyCreditAdjustmentDto,
+  CompanyCreditLedgerEntryDto,
+  FindCreditHistoryOptions,
+} from '../../src/modules/admin-company-management/index';
+import { buildCompanyCreditSummary, CompanyCreditSummary } from '../../src/shared/credit/revolving-credit.helper';
+import { IEmailService, SendCompanyWelcomeEmailInput, SendEmailResult } from '../../src/shared/utils/email.util';
+import { DuplicateError, NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 class InMemoryCompaniesRepository implements ICompaniesRepository {
   public companies = new Map<string, CompanyEntity>();
+  public activeRegions = new Map<string, CompanyRegionSummary>([
+    ['11111111-1111-4111-8111-111111111111', { id: '11111111-1111-4111-8111-111111111111', name: 'Kochi', code: 'COK' }],
+    ['22222222-2222-4222-8222-222222222222', { id: '22222222-2222-4222-8222-222222222222', name: 'Bengaluru', code: 'BLR' }],
+  ]);
+
+  public async findActiveRegionIds(regionIds: string[]): Promise<string[]> {
+    return regionIds.filter((id) => this.activeRegions.has(id));
+  }
+  public ledger: CompanyCreditLedgerEntryDto[] = [];
+  public lastCreateInput: CreateCompanyRepoInput | null = null;
+
+  public async applyCreditAdjustment(
+    companyId: string,
+    dto: CompanyCreditAdjustmentDto,
+    actorAdminId?: string
+  ): Promise<CompanyCreditSummary> {
+    const existing = this.companies.get(companyId);
+    if (!existing) throw new NotFoundError('Company', companyId);
+    const used = Math.max(0, existing.credit.usedCredit - dto.amount);
+    const credit = buildCompanyCreditSummary({
+      creditLimit: existing.credit.creditLimit,
+      usedCredit: used,
+      reservedCredit: existing.credit.reservedCredit,
+    });
+    this.companies.set(companyId, new CompanyEntity({ ...(existing as any), credit }));
+    this.ledger.push({
+      id: randomUUID(),
+      companyId,
+      type: dto.type,
+      amount: dto.amount,
+      previousLimit: existing.credit.creditLimit,
+      newLimit: credit.creditLimit,
+      previousUsed: existing.credit.usedCredit,
+      newUsed: used,
+      previousReserved: existing.credit.reservedCredit,
+      newReserved: credit.reservedCredit,
+      referenceId: dto.referenceId ?? null,
+      reason: dto.reason,
+      createdById: actorAdminId ?? null,
+      createdAt: new Date(),
+    });
+    return credit;
+  }
+
+  public async findCreditHistory(
+    companyId: string,
+    options: FindCreditHistoryOptions
+  ): Promise<{ items: CompanyCreditLedgerEntryDto[]; total: number }> {
+    const rows = this.ledger.filter((r) => r.companyId === companyId && (!options.type || r.type === options.type));
+    return { items: rows.slice(options.skip, options.skip + options.take), total: rows.length };
+  }
 
   public async findDetailsById(id: string) {
     const company = await this.findById(id);
@@ -75,12 +133,45 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
     return Array.from(this.companies.values());
   }
 
+  public async countStatusSummary(regionIds?: string[]) {
+    const companies = (await this.findAll()).filter((company) =>
+      !regionIds || company.regionIds.some((id) => regionIds.includes(id))
+    );
+    const suspendedCompanies = companies.filter((company) => company.isSuspended).length;
+    const activeCompanies = companies.filter((company) => company.isActive && !company.isSuspended).length;
+    const invitedCompanies = companies.filter((company) =>
+      !company.isActive && !company.isSuspended && company.mustChangePassword
+    ).length;
+    const pendingCompanies = companies.length - activeCompanies - suspendedCompanies;
+    return {
+      totalCompanies: companies.length,
+      activeCompanies,
+      invitedCompanies,
+      inactiveCompanies: pendingCompanies - invitedCompanies,
+      suspendedCompanies,
+      pendingCompanies,
+    };
+  }
+
   public async findAndCountAll(
     options: FindCompaniesQueryOptions
   ): Promise<{ items: CompanyEntity[]; total: number }> {
     let list = Array.from(this.companies.values());
+    if (options.status === 'SUSPENDED') {
+      list = list.filter((c) => c.isSuspended);
+    } else if (options.status === 'ACTIVE') {
+      list = list.filter((c) => c.isActive && !c.isSuspended);
+    } else if (options.status === 'PENDING') {
+      list = list.filter((c) => !c.isActive && !c.isSuspended);
+    }
+    if (options.isSuspended !== undefined) {
+      list = list.filter((c) => c.isSuspended === options.isSuspended);
+    }
     if (options.isActive !== undefined) {
       list = list.filter((c) => c.isActive === options.isActive);
+    }
+    if (options.regionId) {
+      list = list.filter((c) => c.regionIds.includes(options.regionId!));
     }
     if (options.search && options.search.trim().length > 0) {
       const q = options.search.trim().toLowerCase();
@@ -102,6 +193,7 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
   }
 
   public async create(data: CreateCompanyRepoInput): Promise<CompanyEntity> {
+    this.lastCreateInput = data;
     const id = randomUUID();
     const entity = new CompanyEntity({
       id,
@@ -115,6 +207,26 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
       driverSplitPercent: data.driverSplitPercent,
       companySplitPercent: data.companySplitPercent,
       isActive: data.isActive,
+      isSuspended: data.isSuspended ?? false,
+      mustChangePassword: true,
+      credit: buildCompanyCreditSummary({ creditLimit: data.creditLimit ?? 0, usedCredit: 0, reservedCredit: 0 }),
+      regions: (data.regionIds ?? []).map((rid) => this.activeRegions.get(rid) ?? { id: rid, name: rid, code: 'REG' }),
+      priceChart: data.clientPriceChart
+        ? {
+            id: randomUUID(),
+            name: data.clientPriceChart.name.trim(),
+            effectiveFrom: data.clientPriceChart.effectiveFrom
+              ? new Date(data.clientPriceChart.effectiveFrom)
+              : new Date(),
+            bands: data.clientPriceChart.bands.map((b) => ({
+              id: randomUUID(),
+              minDistanceKm: b.minDistanceKm,
+              maxDistanceKm: b.maxDistanceKm ?? null,
+              ratePerKm: b.ratePerKm,
+              baseFare: b.baseFare ?? 0,
+            })),
+          }
+        : null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -124,24 +236,32 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
 
   public async update(
     id: string,
-    data: Partial<CompanyProps> | Partial<CompanyEntity>
+    data: Partial<CompanyProps> | Partial<CompanyEntity> | UpdateCompanyDetailsDto
   ): Promise<CompanyEntity> {
     const existing = this.companies.get(id);
     if (!existing) {
       throw new NotFoundError('Company', id);
     }
+    const pData = data as Partial<CompanyProps>;
     const updated = new CompanyEntity({
       id: existing.id,
-      companyName: data.companyName ?? existing.companyName,
-      contactPerson: data.contactPerson ?? existing.contactPerson,
-      contactEmail: data.contactEmail ?? existing.contactEmail,
-      contactPhone: data.contactPhone ?? existing.contactPhone,
-      address: data.address ?? existing.address,
-      notes: data.notes !== undefined ? data.notes : existing.notes,
+      companyName: pData.companyName ?? existing.companyName,
+      contactPerson: pData.contactPerson ?? existing.contactPerson,
+      contactEmail: pData.contactEmail ?? existing.contactEmail,
+      contactPhone: pData.contactPhone ?? existing.contactPhone,
+      address: pData.address ?? existing.address,
+      notes: pData.notes !== undefined ? pData.notes : existing.notes,
       passwordHash: existing.passwordHash,
-      driverSplitPercent: data.driverSplitPercent ?? existing.driverSplitPercent,
-      companySplitPercent: data.companySplitPercent ?? existing.companySplitPercent,
-      isActive: data.isActive !== undefined ? data.isActive : existing.isActive,
+      credit: existing.credit,
+      priceChart: existing.priceChart,
+      regions: (data as UpdateCompanyDetailsDto).regionIds !== undefined
+        ? ((data as UpdateCompanyDetailsDto).regionIds ?? []).map((rid) => this.activeRegions.get(rid) ?? { id: rid, name: rid, code: 'REG' })
+        : existing.regions,
+      driverSplitPercent: pData.driverSplitPercent ?? existing.driverSplitPercent,
+      companySplitPercent: pData.companySplitPercent ?? existing.companySplitPercent,
+      isActive: pData.isActive !== undefined ? pData.isActive : existing.isActive,
+      isSuspended: pData.isSuspended !== undefined ? pData.isSuspended : existing.isSuspended,
+      mustChangePassword: existing.mustChangePassword,
       createdAt: existing.createdAt,
       updatedAt: new Date(),
     });
@@ -149,12 +269,12 @@ class InMemoryCompaniesRepository implements ICompaniesRepository {
     return updated;
   }
 
-  public async updateStatus(id: string, isActive: boolean): Promise<CompanyEntity> {
+  public async updateStatus(id: string, isActive: boolean, isSuspended?: boolean): Promise<CompanyEntity> {
     const existing = this.companies.get(id);
     if (!existing) {
       throw new NotFoundError('Company', id);
     }
-    const updated = existing.withUpdatedStatus(isActive);
+    const updated = existing.withUpdatedStatus(isActive, isSuspended);
     this.companies.set(id, updated);
     return updated;
   }
@@ -249,6 +369,8 @@ describe('CompaniesService Unit Tests', () => {
       expect(result.company.companyName).toBe(validDto.companyName);
       expect(result.company.contactEmail).toBe(validDto.contactEmail);
       expect(result.company.isActive).toBe(false);
+      expect(result.company.isSuspended).toBe(false);
+      expect(result.company.mustChangePassword).toBe(true);
       expect((result.company as any).passwordHash).toBeUndefined(); // toJSON strips hash
       expect(result.emailDispatched).toBe(true);
       expect(result.generatedPassword).toMatch(/^AcmeFleetSolutions@[1-9]\d{3}$/);
@@ -462,56 +584,6 @@ describe('CompaniesService Unit Tests', () => {
     });
   });
 
-  describe('updateCompanySplits (US-016 / US-ADM-12)', () => {
-    it('successfully updates commission splits summing exactly to 100.00', async () => {
-      const created = await service.createCompany({
-        companyName: 'Split Test Co',
-        contactPerson: 'Manager',
-        contactEmail: 'manager@split.com',
-        contactPhone: '+919876543216',
-        address: 'Split Address',
-        driverSplitPercent: 70,
-        companySplitPercent: 30,
-      });
-
-      const updated = await service.updateCompanySplits(created.company.id, {
-        driverSplitPercent: 85,
-        companySplitPercent: 15,
-      });
-
-      expect(updated.driverSplitPercent).toBe(85);
-      expect(updated.companySplitPercent).toBe(15);
-    });
-
-    it('throws BadRequestError when splits do not sum to 100', async () => {
-      const created = await service.createCompany({
-        companyName: 'Invalid Split Co',
-        contactPerson: 'Manager',
-        contactEmail: 'invalid@split.com',
-        contactPhone: '+919876543217',
-        address: 'Split Address',
-        driverSplitPercent: 70,
-        companySplitPercent: 30,
-      });
-
-      await expect(
-        service.updateCompanySplits(created.company.id, {
-          driverSplitPercent: 60,
-          companySplitPercent: 30, // 90%
-        })
-      ).rejects.toThrow(BadRequestError);
-    });
-
-    it('throws NotFoundError when company does not exist', async () => {
-      await expect(
-        service.updateCompanySplits(randomUUID(), {
-          driverSplitPercent: 80,
-          companySplitPercent: 20,
-        })
-      ).rejects.toThrow(NotFoundError);
-    });
-  });
-
   describe('listCompanies', () => {
     it('returns paginated companies with default pagination metadata', async () => {
       for (let i = 1; i <= 15; i++) {
@@ -568,6 +640,13 @@ describe('CompaniesService Unit Tests', () => {
 
       const inactiveOnly = await service.listCompanies({ isActive: false });
       expect(inactiveOnly.items.every((c) => c.isActive === false)).toBe(true);
+
+      const pendingOnly = await service.listCompanies({ status: 'PENDING' });
+      expect(pendingOnly.items.every((c) => !c.isActive && !c.isSuspended)).toBe(true);
+
+      await service.updateCompanyStatus(c1.company.id, { isSuspended: true, reason: 'Overdue' });
+      const suspendedOnly = await service.listCompanies({ status: 'SUSPENDED' });
+      expect(suspendedOnly.items.some((c) => c.id === c1.company.id && c.isSuspended)).toBe(true);
     });
 
     it('filters companies by search query', async () => {
@@ -584,6 +663,184 @@ describe('CompaniesService Unit Tests', () => {
       const searchResult = await service.listCompanies({ search: 'Malabar' });
       expect(searchResult.items.length).toBeGreaterThanOrEqual(1);
       expect(searchResult.items.some((c) => c.companyName === 'Malabar Express Logistics')).toBe(true);
+    });
+  });
+
+  describe('company credit', () => {
+    const baseDto: CreateCompanyDto = {
+      companyName: 'Credit Co',
+      contactPerson: 'Anu',
+      contactEmail: 'credit@co.com',
+      contactPhone: '+919876540077',
+      address: 'Kochi, Kerala',
+      driverSplitPercent: 70,
+      companySplitPercent: 30,
+    };
+
+    it('creates company with the given credit limit and actor', async () => {
+      const res = await service.createCompany({ ...baseDto, creditLimit: 100000 }, 'admin-1');
+      expect(repo.lastCreateInput?.creditLimit).toBe(100000);
+      expect(repo.lastCreateInput?.createdByAdminId).toBe('admin-1');
+      expect(res.company.credit).toEqual({
+        creditLimit: 100000,
+        usedCredit: 0,
+        reservedCredit: 0,
+        availableCredit: 100000,
+        isCreditExceeded: false,
+      });
+    });
+
+    it('defaults split percents to 70/30 when omitted', async () => {
+      const { driverSplitPercent: _d, companySplitPercent: _c, ...withoutSplits } = baseDto;
+      const res = await service.createCompany(withoutSplits);
+      expect(res.company.driverSplitPercent).toBe(70);
+      expect(res.company.companySplitPercent).toBe(30);
+    });
+
+    it('defaults credit limit to zero when omitted', async () => {
+      const res = await service.createCompany(baseDto);
+      expect(repo.lastCreateInput?.creditLimit).toBe(0);
+      expect(res.company.credit.creditLimit).toBe(0);
+    });
+
+    it('returns credit status and 404s for unknown company', async () => {
+      const res = await service.createCompany({ ...baseDto, creditLimit: 5000 });
+      const credit = await service.getCompanyCreditStatus(res.company.id);
+      expect(credit.availableCredit).toBe(5000);
+      await expect(service.getCompanyCreditStatus(randomUUID())).rejects.toThrow(NotFoundError);
+    });
+
+    it('restores used credit on adjustment and logs ledger entry', async () => {
+      const res = await service.createCompany({ ...baseDto, creditLimit: 10000 });
+      const id = res.company.id;
+      const existing = repo.companies.get(id)!;
+      repo.companies.set(
+        id,
+        new CompanyEntity({
+          ...(existing as any),
+          credit: { creditLimit: 10000, usedCredit: 6000, reservedCredit: 1000, availableCredit: 3000, isCreditExceeded: false },
+        })
+      );
+
+      const credit = await service.applyCompanyCreditAdjustment(
+        id,
+        { type: 'PARTIAL_PAYMENT', amount: 2500, reason: 'Bank transfer', referenceId: 'UTR1' },
+        'admin-9'
+      );
+      expect(credit.usedCredit).toBe(3500);
+      expect(credit.availableCredit).toBe(5500);
+
+      const history = await service.listCompanyCreditHistory(id, { page: 1, limit: 10 });
+      expect(history.pagination.total).toBe(1);
+      expect(history.items[0]).toMatchObject({
+        type: 'PARTIAL_PAYMENT',
+        amount: 2500,
+        previousUsed: 6000,
+        newUsed: 3500,
+        referenceId: 'UTR1',
+        createdById: 'admin-9',
+      });
+    });
+
+    it('filters credit history by type and paginates', async () => {
+      const res = await service.createCompany({ ...baseDto, creditLimit: 1000 });
+      const id = res.company.id;
+      await service.applyCompanyCreditAdjustment(id, { type: 'CREDIT_NOTE', amount: 10, reason: 'note one' });
+      await service.applyCompanyCreditAdjustment(id, { type: 'REFUND', amount: 20, reason: 'refund one' });
+      const refunds = await service.listCompanyCreditHistory(id, { type: 'REFUND' });
+      expect(refunds.items).toHaveLength(1);
+      expect(refunds.items[0].type).toBe('REFUND');
+      const paged = await service.listCompanyCreditHistory(id, { page: 2, limit: 1 });
+      expect(paged.items).toHaveLength(1);
+      expect(paged.pagination).toEqual({ page: 2, limit: 1, total: 2, totalPages: 2 });
+    });
+
+    it('404s adjustment and history for unknown company without touching ledger', async () => {
+      const ghost = randomUUID();
+      await expect(
+        service.applyCompanyCreditAdjustment(ghost, { type: 'REFUND', amount: 5, reason: 'nope' })
+      ).rejects.toThrow(NotFoundError);
+      await expect(service.listCompanyCreditHistory(ghost, {})).rejects.toThrow(NotFoundError);
+      expect(repo.ledger).toHaveLength(0);
+    });
+  });
+
+  describe('company custom price chart', () => {
+    const baseDto: CreateCompanyDto = {
+      companyName: 'Chart Co',
+      contactPerson: 'Dev',
+      contactEmail: 'chart@co.com',
+      contactPhone: '+919876540099',
+      address: 'Kochi, Kerala',
+    };
+
+    it('creates company with custom clientPriceChart and returns priceChart summary', async () => {
+      const res = await service.createCompany({
+        ...baseDto,
+        clientPriceChart: {
+          name: 'VIP Tier Chart',
+          bands: [
+            { minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 18, baseFare: 250 },
+            { minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 14, baseFare: 350 },
+          ],
+        },
+      });
+      expect(res.company.priceChart).toMatchObject({
+        name: 'VIP Tier Chart',
+        bands: [
+          expect.objectContaining({ minDistanceKm: 0, maxDistanceKm: 10, ratePerKm: 18, baseFare: 250 }),
+          expect.objectContaining({ minDistanceKm: 10, maxDistanceKm: null, ratePerKm: 14, baseFare: 350 }),
+        ],
+      });
+    });
+
+    it('returns priceChart as null when omitted', async () => {
+      const res = await service.createCompany(baseDto);
+      expect(res.company.priceChart).toBeNull();
+    });
+  });
+
+  describe('company regions', () => {
+    const baseDto: CreateCompanyDto = {
+      companyName: 'Region Co',
+      contactPerson: 'Meera',
+      contactEmail: 'region@co.com',
+      contactPhone: '+919876540088',
+      address: 'Kochi, Kerala',
+      driverSplitPercent: 70,
+      companySplitPercent: 30,
+    };
+
+    it('creates company with deduplicated active regionIds', async () => {
+      const r1 = '11111111-1111-4111-8111-111111111111';
+      const r2 = '22222222-2222-4222-8222-222222222222';
+      const res = await service.createCompany({ ...baseDto, regionIds: [r1, r1, r2] });
+      expect(repo.lastCreateInput?.regionIds).toEqual([r1, r2]);
+      expect(res.company.regionIds).toEqual([r1, r2]);
+      expect(res.company.regions.map((r) => r.code)).toEqual(['COK', 'BLR']);
+    });
+
+    it('rejects unknown or inactive regionIds on create and update', async () => {
+      const badRegion = '99999999-9999-4999-8999-999999999999';
+      await expect(service.createCompany({ ...baseDto, regionIds: [badRegion] })).rejects.toThrow(BadRequestError);
+
+      const created = await service.createCompany(baseDto);
+      await expect(
+        service.updateCompanyDetails(created.company.id, { regionIds: [badRegion] })
+      ).rejects.toThrow(BadRequestError);
+    });
+
+    it('updates regions and filters listCompanies by regionId', async () => {
+      const r1 = '11111111-1111-4111-8111-111111111111';
+      const r2 = '22222222-2222-4222-8222-222222222222';
+      const created = await service.createCompany({ ...baseDto, regionIds: [r1] });
+      const updated = await service.updateCompanyDetails(created.company.id, { regionIds: [r2] });
+      expect(updated.regionIds).toEqual([r2]);
+
+      const match = await service.listCompanies({ regionId: r2 });
+      const none = await service.listCompanies({ regionId: r1 });
+      expect(match.items.some((c) => c.id === created.company.id)).toBe(true);
+      expect(none.items.some((c) => c.id === created.company.id)).toBe(false);
     });
   });
 

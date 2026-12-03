@@ -1,4 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { HTTP_STATUS } from '../constants/httpStatus';
+import { API_ERROR_CODES } from '../constants/errorCodes';
+import { PORTAL_MESSAGES } from '../constants/messages';
 import { useAuthStore, getAuthEpoch, type CompanyUser } from '../store/useAuthStore';
 import { tokenStorage } from './tokenStorage';
 import { triggerSessionExpiration } from './sessionExpirationManager';
@@ -91,7 +94,7 @@ export interface CompanyProfileResponse {
 export class AuthApiError extends AppApiError {
   constructor(
     message: string,
-    statusCode: number = 400,
+    statusCode: number = HTTP_STATUS.BAD_REQUEST,
     code: string = 'AUTH_ERROR',
     fieldErrors: Record<string, string> = {},
     rawDetails?: unknown,
@@ -149,7 +152,10 @@ function handleApiError(data: any, statusCode: number, defaultMessage: string): 
     }
   }
 
-  if (code === 'ACCOUNT_SUSPENDED' || (statusCode === 403 && code === 'ACCOUNT_SUSPENDED')) {
+  if (
+    code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+    (statusCode === HTTP_STATUS.FORBIDDEN && code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
+  ) {
     triggerAccountSuspension({ reason: reason || message, immediateRedirect: true });
   }
 
@@ -213,7 +219,7 @@ export async function loginCompanyApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -238,7 +244,11 @@ export async function setupPasswordApi(
   console.log('[API Service] POST request to setup-password endpoint:', API_ENDPOINTS.AUTH.SETUP_PASSWORD);
 
   if (!setupToken) {
-    throw new AuthApiError('Setup token is missing or expired. Please sign in again.', 401, 'UNAUTHORIZED');
+    throw new AuthApiError(
+      'Setup token is missing or expired. Please sign in again.',
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
+    );
   }
 
   try {
@@ -282,7 +292,7 @@ export async function setupPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or devtunnel connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -294,7 +304,7 @@ export async function setupPasswordApi(
   }
 }
 
-export const DEFAULT_SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
+export const DEFAULT_SESSION_EXPIRED_MESSAGE = PORTAL_MESSAGES.AUTH.SESSION_EXPIRED;
 
 /**
  * Triggers session expiration alert and countdown.
@@ -347,15 +357,18 @@ async function doSilentRefresh(): Promise<string> {
         ? detailsCandidate
         : undefined;
 
-    if (code === 'ACCOUNT_SUSPENDED' || (status === 403 && code === 'ACCOUNT_SUSPENDED')) {
+    if (
+      code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+      (status === HTTP_STATUS.FORBIDDEN && code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
+    ) {
       triggerAccountSuspension({ reason, immediateRedirect: true });
-    } else if (status === 401 || status === 403) {
+    } else if (status === HTTP_STATUS.UNAUTHORIZED || status === HTTP_STATUS.FORBIDDEN) {
       triggerSessionExpiration();
     }
     throw new AuthApiError(
       data?.error?.message || data?.message || 'Session expired. Please log in again.',
       response.status,
-      code || 'UNAUTHORIZED',
+      code || API_ERROR_CODES.UNAUTHORIZED,
       {},
       detailsCandidate,
       reason
@@ -366,7 +379,7 @@ async function doSilentRefresh(): Promise<string> {
   const expiresIn = data.data?.expiresIn || 900;
 
   if (!newAccessToken || typeof newAccessToken !== 'string') {
-    throw new AuthApiError('Malformed refresh response: missing accessToken', 500);
+    throw new AuthApiError('Malformed refresh response: missing accessToken', HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 
   if (getAuthEpoch() !== currentEpoch) {
@@ -458,7 +471,7 @@ export async function getCompanyProfileApi(
   accessToken: string
 ): Promise<CompanyProfileResponse> {
   if (!accessToken || !accessToken.trim()) {
-    throw new AuthApiError('Access token is required', 401, 'UNAUTHORIZED');
+    throw new AuthApiError('Access token is required', HTTP_STATUS.UNAUTHORIZED, API_ERROR_CODES.UNAUTHORIZED);
   }
 
   console.log('[API Service] GET request to profile endpoint:', API_ENDPOINTS.AUTH.ME);
@@ -491,7 +504,7 @@ export async function getCompanyProfileApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -562,7 +575,7 @@ export async function requestForgotPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -628,7 +641,7 @@ export async function verifyResetTokenApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -697,7 +710,7 @@ export async function resetPasswordApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -734,9 +747,9 @@ export async function changePasswordCompanyApi(
   const token = tokenStorage.getAccessToken();
   if (!token || !token.trim()) {
     throw new AuthApiError(
-      'Your session has expired. Please sign in again.',
-      401,
-      'UNAUTHORIZED'
+      PORTAL_MESSAGES.AUTH.SESSION_EXPIRED,
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -767,9 +780,9 @@ export async function changePasswordCompanyApi(
       const errorMsg =
         data.error?.message ||
         data.message ||
-        (response.status === 404
+        (response.status === HTTP_STATUS.NOT_FOUND
           ? 'Password change service is currently unavailable. Please contact support.'
-          : response.status === 401
+          : response.status === HTTP_STATUS.UNAUTHORIZED
           ? 'Current password is incorrect or session expired.'
           : 'Failed to update password. Please check your credentials.');
       throw new AuthApiError(
@@ -787,7 +800,7 @@ export async function changePasswordCompanyApi(
 
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new AuthApiError(
-        'Unable to reach authentication server. Please check your network or server connection.',
+        'Unable to reach authentication server. Please check your network',
         0,
         'NETWORK_ERROR'
       );
@@ -795,6 +808,80 @@ export async function changePasswordCompanyApi(
 
     throw new AuthApiError(
       (error as Error).message || 'An unexpected error occurred while changing your password.'
+    );
+  }
+}
+
+export interface UpdateCompanyProfilePayload {
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+}
+
+/**
+ * Updates editable primary contact details on the company profile.
+ * PATCH /api/v1/company/profile
+ */
+export async function updateCompanyProfileApi(
+  payload: UpdateCompanyProfilePayload
+): Promise<CompanyProfileResponse> {
+  const token = tokenStorage.getAccessToken();
+  if (!token || !token.trim()) {
+    throw new AuthApiError(
+      PORTAL_MESSAGES.AUTH.SESSION_EXPIRED,
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
+    );
+  }
+
+  try {
+    const response = await fetch(API_ENDPOINTS.COMPANY.PROFILE, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data: CompanyProfileResponse = isJson
+      ? await response.json().catch(() => ({} as CompanyProfileResponse))
+      : ({ message: await response.text() } as CompanyProfileResponse);
+
+    if (!response.ok || data.success === false) {
+      const errorMsg =
+        data.error?.message ||
+        data.message ||
+        (response.status === HTTP_STATUS.NOT_FOUND
+          ? 'Profile update endpoint is not yet available on the backend.'
+          : 'Failed to update company contact details.');
+      throw new AuthApiError(
+        errorMsg,
+        response.status,
+        data.error?.code || 'UPDATE_PROFILE_ERROR'
+      );
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw error;
+    }
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      throw new AuthApiError(
+        'Unable to reach server. Please check your network connection.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    throw new AuthApiError(
+      (error as Error).message || 'An unexpected error occurred while updating profile.'
     );
   }
 }

@@ -7,15 +7,16 @@
  */
 
 import { randomBytes, createHash } from 'node:crypto';
-import { IAuthRepository } from '../repositories/auth.repository.js';
-import { IPasswordHasher } from '../../../shared/security/password-hasher.js';
-import { Argon2PasswordHasher } from './argon2-password-hasher.js';
-import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer.js';
-import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store.js';
-import { env } from '../../../config/env.config.js';
-import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
-import { logger } from '../../../shared/utils/logger.util.js';
-import { BadRequestError } from '../../../shared/errors/app.error.js';
+import { IAuthRepository } from '../repositories/auth.repository';
+import { IPasswordHasher } from '../../../shared/security/password-hasher';
+import { Argon2PasswordHasher } from './argon2-password-hasher';
+import { IAccessTokenIssuer, JwtAccessTokenIssuer } from './access-token-issuer';
+import { ILoginLockoutStore, InMemoryLoginLockoutStore } from './login-lockout-store';
+import { env } from '../../../config/env.config';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util';
+import { logger } from '../../../shared/utils/logger.util';
+import { BadRequestError, ConflictError, PasswordReusedError } from '@shared/errors/app.error';
+import type { AdminChangePasswordInput } from '@modules/auth/validations/auth.validation';
 import {
   UserEntity,
   UserRole,
@@ -29,7 +30,9 @@ import {
   InvalidCredentialsError,
   AccountLockedError,
   AccountSuspendedError,
-} from '../types/auth.types.js';
+  DomainError,
+  UnauthorizedError,
+} from '../types/auth.types';
 
 export interface IAuthService {
   loginAdmin(input: AdminLoginInput, ip?: string, userAgent?: string): Promise<AdminAuthResult>;
@@ -40,6 +43,7 @@ export interface IAuthService {
   getProfile(userId: string): Promise<UserEntity>;
   forgotPassword(input: { email: string }): Promise<void>;
   setPassword(input: { token: string; newPassword: string }): Promise<void>;
+  changePassword(userId: string, input: AdminChangePasswordInput): Promise<void>;
 }
 
 export class AuthService implements IAuthService {
@@ -171,6 +175,10 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
         regionIds: user.regionIds,
         canViewPrices: user.canViewPrices,
+        ...(user.role === UserRole.OPERATIONS_EXECUTIVE
+          ? { canCreateBackdatedTrips: env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(user.id) }
+          : {}),
+        ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
       },
     };
   }
@@ -267,21 +275,16 @@ export class AuthService implements IAuthService {
     const newTokenHash = this.hashToken(newRawRefreshToken);
     const expiresAt = new Date(Date.now() + this.refreshExpiryDays * 24 * 60 * 60 * 1000);
 
-    if (this.authRepository.rotateRefreshToken) {
-      const rotated = await this.authRepository.rotateRefreshToken(
-        tokenHash,
-        user.id,
-        newTokenHash,
-        expiresAt,
-        ip ?? null,
-        userAgent ?? null
-      );
-      if (!rotated) {
-        throw new InvalidCredentialsError('Invalid or expired refresh token.');
-      }
-    } else {
-      await this.authRepository.revokeRefreshToken(tokenHash);
-      await this.authRepository.createRefreshToken(user.id, newTokenHash, expiresAt, ip ?? null, userAgent ?? null);
+    const rotated = await this.authRepository.rotateRefreshToken(
+      tokenHash,
+      user.id,
+      newTokenHash,
+      expiresAt,
+      ip ?? null,
+      userAgent ?? null
+    );
+    if (!rotated) {
+      throw new InvalidCredentialsError('Invalid or expired refresh token.');
     }
 
     return {
@@ -296,6 +299,10 @@ export class AuthService implements IAuthService {
         isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
         regionIds: user.regionIds,
         canViewPrices: user.canViewPrices,
+        ...(user.role === UserRole.OPERATIONS_EXECUTIVE
+          ? { canCreateBackdatedTrips: env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(user.id) }
+          : {}),
+        ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
       },
     };
   }
@@ -352,6 +359,22 @@ export class AuthService implements IAuthService {
     const reset = await this.authRepository.resetAdminPassword(this.hashToken(input.token), passwordHash);
     if (!reset) {
       throw new BadRequestError('This password reset link is invalid or has expired. Please request a new link.');
+    }
+  }
+
+  public async changePassword(userId: string, input: AdminChangePasswordInput): Promise<void> {
+    const user = await this.authRepository.findById(userId);
+    if (!user?.isStaffRole()) throw new UnauthorizedError();
+    if (!user.isActive()) throw new AccountSuspendedError();
+
+    if (!(await this.passwordHasher.verify(user.passwordHash, input.currentPassword))) {
+      throw new DomainError('Current password is incorrect.', 'INVALID_CURRENT_PASSWORD');
+    }
+    if (input.currentPassword === input.newPassword) throw new PasswordReusedError();
+
+    const newHash = await this.passwordHasher.hash(input.newPassword);
+    if (!(await this.authRepository.changeAdminPassword(user.id, user.passwordHash, newHash))) {
+      throw new ConflictError('Password could not be changed. Please try again.');
     }
   }
 }

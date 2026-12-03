@@ -10,8 +10,8 @@ import {
   TripsSummaryDashboardDto,
   HourlyTripVolumeDto,
   TripStatusDistributionDto,
-} from '../../types/admin-reports.types.js';
-import { round1, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round1, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
 
 export class TripsSummaryReportService implements ITripsSummaryReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -38,27 +38,40 @@ export class TripsSummaryReportService implements ITripsSummaryReportService {
       endDate = new Date(`${targetDateStr}T23:59:59.999Z`);
     }
 
-    const trips = await this.repository.findTripsForReports({ startDate, endDate });
-    const activeDriversOnline = await this.repository.countActiveDrivers();
-    const allDrivers = await this.repository.findDriversForReports({});
-    const totalFleetSize = allDrivers.length;
+    const scope = dto.regionIds ? { regionIds: dto.regionIds } : {};
+    const [trips, fleet] = await Promise.all([
+      this.repository.findTripsForSummary({ startDate, endDate, ...scope }),
+      this.repository.countFleet(dto.regionIds),
+    ]);
 
-    let todayOrders = trips.length;
-    let inTransitCount = 0;
-    let assignedCount = 0;
+    const todayOrders = trips.length;
     let completedToday = 0;
     let cancelledToday = 0;
     let missedToday = 0;
     let totalCompletedDurationMinutes = 0;
     let completedDurationCount = 0;
+    const statusCounts = new Map<TripStatus, number>();
+    const hourlyCounts = Array.from({ length: 24 }, () => ({ orders: 0, completed: 0, inTransit: 0 }));
 
     for (const trip of trips) {
-      if (trip.status === TripStatus.ASSIGNED) assignedCount++;
-      if (trip.status === TripStatus.ONGOING) inTransitCount++;
+      const scheduledAt = new Date(trip.scheduledAt);
+      const startedAt = trip.startedAt ? new Date(trip.startedAt) : null;
+      const completedAt = trip.completedAt ? new Date(trip.completedAt) : null;
+      const scheduledHour = hourlyCounts[scheduledAt.getUTCHours()];
+      if (scheduledHour) scheduledHour.orders++;
+      if (completedAt) {
+        const completedHour = hourlyCounts[completedAt.getUTCHours()];
+        if (completedHour) completedHour.completed++;
+      }
+      statusCounts.set(trip.status, (statusCounts.get(trip.status) ?? 0) + 1);
+      if (trip.status === TripStatus.ONGOING) {
+        const startedHour = startedAt && hourlyCounts[startedAt.getUTCHours()];
+        if (startedHour) startedHour.inTransit++;
+      }
       if (trip.status === TripStatus.CLOSED || trip.outcome === TripOutcome.COMPLETED) {
         completedToday++;
-        if (trip.startedAt && trip.completedAt) {
-          const duration = Math.max(0, Math.round((new Date(trip.completedAt).getTime() - new Date(trip.startedAt).getTime()) / 60000));
+        if (startedAt && completedAt) {
+          const duration = Math.max(0, Math.round((completedAt.getTime() - startedAt.getTime()) / 60000));
           totalCompletedDurationMinutes += duration;
           completedDurationCount++;
         }
@@ -71,40 +84,18 @@ export class TripsSummaryReportService implements ITripsSummaryReportService {
       ? round1(totalCompletedDurationMinutes / completedDurationCount)
       : 0;
 
-    const activeWorkingDrivers = inTransitCount + assignedCount;
-    const fleetUtilizationRate = calculatePercentage(activeWorkingDrivers, totalFleetSize);
-
-    // 24-Hour Activity Buckets
-    const hourlyActivity: HourlyTripVolumeDto[] = [];
-    for (let h = 0; h < 24; h++) {
-      const hourLabel = `${h.toString().padStart(2, '0')}:00`;
-      let hourOrders = 0;
-      let hourCompleted = 0;
-      let hourInTransit = 0;
-
-      for (const trip of trips) {
-        const schedHour = new Date(trip.scheduledAt).getUTCHours();
-        if (schedHour === h) {
-          hourOrders++;
-        }
-        if (trip.completedAt && new Date(trip.completedAt).getUTCHours() === h) {
-          hourCompleted++;
-        }
-        if (trip.startedAt && new Date(trip.startedAt).getUTCHours() === h && trip.status === TripStatus.ONGOING) {
-          hourInTransit++;
-        }
-      }
-
-      hourlyActivity.push({
-        hour: hourLabel,
-        ordersCount: hourOrders,
-        completedCount: hourCompleted,
-        inTransitCount: hourInTransit,
-        ordersPlaced: hourOrders,
-        completed: hourCompleted,
-        inTransit: hourInTransit,
-      });
-    }
+    const assignedCount = statusCounts.get(TripStatus.ASSIGNED) ?? 0;
+    const inTransitCount = statusCounts.get(TripStatus.ONGOING) ?? 0;
+    const fleetUtilizationRate = calculatePercentage(inTransitCount + assignedCount, fleet.totalDrivers);
+    const hourlyActivity: HourlyTripVolumeDto[] = hourlyCounts.map(({ orders, completed, inTransit }, hour) => ({
+      hour: `${hour.toString().padStart(2, '0')}:00`,
+      ordersCount: orders,
+      completedCount: completed,
+      inTransitCount: inTransit,
+      ordersPlaced: orders,
+      completed,
+      inTransit,
+    }));
 
     // Status Distribution
     const statuses: TripStatus[] = [
@@ -117,7 +108,7 @@ export class TripsSummaryReportService implements ITripsSummaryReportService {
     ];
 
     const statusDistribution: TripStatusDistributionDto[] = statuses.map((status) => {
-      const count = trips.filter((t) => t.status === status).length;
+      const count = statusCounts.get(status) ?? 0;
       return {
         status,
         count,
@@ -135,8 +126,8 @@ export class TripsSummaryReportService implements ITripsSummaryReportService {
         cancelledToday,
         missedToday,
         avgDurationMinutes,
-        activeDriversOnline,
-        totalFleetSize,
+        activeDriversOnline: fleet.activeDrivers,
+        totalFleetSize: fleet.totalDrivers,
         fleetUtilizationRate,
       },
       hourlyActivity,

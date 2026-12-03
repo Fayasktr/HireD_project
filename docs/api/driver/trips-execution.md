@@ -23,10 +23,9 @@ Coordinates active trip assignments, departure selfie upload & validation, in-tr
 | `POST` | `/api/v1/driver/trips/{tripId}/close` | Submit Delivery OTP & Close Trip | `N/A` |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses/receipt/upload-url` | Request Expense Receipt Upload URL | `N/A` |
 | `POST` | `/api/v1/driver/trips/{tripId}/expenses` | Log In-Transit Trip Expense | `N/A` |
-| `POST` | `/api/v1/driver/trips/{tripId}/concerns` | Raise Pre-Trip Concern or Emergency | `N/A` |
 | `GET` | `/api/v1/drivers/me/trips/history` | List Driver Historical Trips Roster | `N/A` |
 | `GET` | `/api/v1/drivers/me/trips/{tripId}/history-details` | Get Historical Trip Details | `N/A` |
-| `GET` | `/api/v1/driver/concerns/{concernId}` | Inspect Trip Incident Concern Details | `getDriverConcernById` |
+| `GET` | `/api/v1/driver/concerns/{concernId}` | Read Historical Trip Concern Details | `getDriverConcernById` |
 
 ---
 
@@ -357,28 +356,21 @@ Content-Type: `application/json`
 
 ### POST `/api/v1/driver/trips/{tripId}/close`
 
-**Operation ID:** `N/A`  
-**Summary:** Submit Delivery OTP & Close Trip  
-
-> **Description:** Validates OTP handshake, closes trip, completes parent order, and credits wallet.
+Closes an ongoing trip after validating closure evidence. The closure progress indicates whether a six-digit OTP is required. If the trip does not require one, omit `otp` or send `null`.
 
 **Authentication:** DriverBearerAuth
 
-#### Parameters
+`tripId` is a required UUID path parameter.
 
-| Name | In | Type | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `tripId` | `path` | `string` | **Yes** |  |
+#### Request body
 
-#### Request Body
-
-Content-Type: `application/json`
+For staged closure, first submit evidence to `PUT /api/v1/driver/trips/{tripId}/closure-evidence`. When required, request an OTP with `POST /api/v1/driver/trips/{tripId}/closure-otp` and send the six-digit code as a string.
 
 ```json
-{
-  "otp": "8492"
-}
+{ "otp": "012345" }
 ```
+
+For legacy closure, submit `endOdometerReading` and `endOdometerPhotoPath` in the close request along with any required vehicle photos, closure OTP, and expense confirmation. The [OpenAPI request](../openapi.json) describes both payload shapes.
 
 #### Responses
 
@@ -503,57 +495,6 @@ Content-Type: `application/json`
 
 ---
 
-### POST `/api/v1/driver/trips/{tripId}/concerns`
-
-**Operation ID:** `N/A`  
-**Summary:** Raise Pre-Trip Concern or Emergency  
-
-> **Description:** Alerts operations desk of highway delays, accidents, or breakdowns.
-
-**Authentication:** DriverBearerAuth
-
-#### Parameters
-
-| Name | In | Type | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `tripId` | `path` | `string` | **Yes** |  |
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "type": "BREAKDOWN",
-  "description": "Flat tire on highway kilometer stone 42",
-  "latitude": 12.9716,
-  "longitude": 77.5946
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
-
 ### GET `/api/v1/drivers/me/trips/history`
 
 **Operation ID:** `N/A`  
@@ -637,7 +578,7 @@ Content-Type: `application/json`
 ### GET `/api/v1/driver/concerns/{concernId}`
 
 **Operation ID:** `getDriverConcernById`  
-**Summary:** Inspect Trip Incident Concern Details  
+**Summary:** Read Historical Trip Concern Details
 
 > **Description:** Fetches status, reason, remark, and GPS coordinate metadata of an incident concern previously reported by the authenticated driver.
 
@@ -682,3 +623,25 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+## Phase 2 Trip Execution, Concerns & Odometer Endpoints
+
+### Driver Concerns
+- `GET /api/v1/driver/concerns/{concernId}` — Retrieve details and status of a raised driver concern (`DriverBearerAuth`)
+
+### Pre-Start Checklist, Closure Evidence & Zero-Expense Declaration
+- `POST /api/v1/driver/trips/{tripId}/evidence/upload-url` — Request pre-signed S3 upload URL for trip evidence
+- `PATCH /api/v1/driver/trips/{tripId}/checklist` — Update dynamic work-type checklist items
+- `PUT /api/v1/driver/trips/{tripId}/closure-evidence` — Submit closure evidence before OTP verification
+- `POST /api/v1/driver/trips/{tripId}/closure-otp` — Request the closure OTP and return closure progress
+- `POST /api/v1/driver/trips/{tripId}/discrepancy-explanation` — Submit discrepancy explanation
+- `PUT /api/v1/driver/trips/{tripId}/expenses/zero` — Explicitly declare zero in-transit expenses for the trip
+
+### Trip Odometer Verification (`/api/v1/driver/trips/{tripId}/*`)
+- `GET /api/v1/driver/trips/{tripId}` — Fetch trip odometer verification state
+- `POST /api/v1/driver/trips/{tripId}/odometer/start` (also handled on `POST /{tripId}/start` when `readingKm` is present)
+- `POST /api/v1/driver/trips/{tripId}/odometer/end` (also handled on `POST /{tripId}/end` when `readingKm` is present)
+- `POST /api/v1/driver/trips/{tripId}/odometer/explanation` (also `POST /{tripId}/explanation`)

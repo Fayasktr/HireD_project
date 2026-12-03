@@ -8,6 +8,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { TransportationRequestItem } from './myRequestsTypes';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
 import { STATUS_DOT_CLASS } from './myRequestsData';
 import {
   canShowDetails,
@@ -43,7 +44,7 @@ const formatINR = (val?: number | string | null): string => {
   if (val === undefined || val === null) return '—';
   const num = typeof val === 'number' ? val : parseFloat(String(val));
   if (isNaN(num)) return '—';
-  return `₹${num.toLocaleString('en-IN')}`;
+  return `₹${Math.round(num).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 };
 
 export interface RequestCardProps {
@@ -65,6 +66,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
 }) => {
   const {
     refCode,
+    tripTypeDisplay,
     timingLabel,
     scheduledDateLabel,
     origin,
@@ -78,9 +80,17 @@ export const RequestCard: React.FC<RequestCardProps> = ({
     assignedDriver,
     rejectionNotice,
     tripAmount,
+    estimatedAmount,
     totalExpenses,
     totalAmount,
   } = request;
+
+  const isAcceptedOrActive =
+    status === ORDER_STATUS.ACCEPTED ||
+    status === ORDER_STATUS.DRIVER_ASSIGNED ||
+    status === ORDER_STATUS.ONGOING;
+  const completedAmount = totalAmount ?? tripAmount ?? estimatedAmount;
+  const preAcceptAmount = estimatedAmount ?? tripAmount;
 
   const showDetailsAction = canShowDetails(status, request.rawApiData?.status);
   const showEditAction = canEditRequest(request);
@@ -93,7 +103,14 @@ export const RequestCard: React.FC<RequestCardProps> = ({
       {/* 1. Top Header Row: Order number & Scheduled Pickup in single row */}
       <header className="card-top-header">
         <div className="card-top-row">
-          <span className="card-ref-code">{refCode}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="card-ref-code">{refCode}</span>
+            {tripTypeDisplay && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3E8FA] text-[#6F2794] border border-[#E9D5F5]">
+                {tripTypeDisplay}
+              </span>
+            )}
+          </div>
           <div className="card-timing-block">
             <span className="card-timing-label">{timingLabel}</span>
             <span className="card-timing-val">{scheduledDateLabel}</span>
@@ -108,21 +125,6 @@ export const RequestCard: React.FC<RequestCardProps> = ({
           )}
 
           <div className="card-status-badge-wrap">
-            {/* Top scanning amount pill */}
-            {status === 'COMPLETED' && (totalAmount !== undefined || tripAmount !== undefined) ? (
-              <span className="card-amount-pill completed" title="Total Trip Amount">
-                Total: {formatINR(totalAmount ?? tripAmount)}
-              </span>
-            ) : tripAmount !== undefined && (status === 'ACCEPTED' || status === 'DRIVER_ASSIGNED' || status === 'ONGOING') ? (
-              <span className="card-amount-pill" title="Accepted Amount">
-                {formatINR(tripAmount)}
-              </span>
-            ) : tripAmount !== undefined ? (
-              <span className="card-amount-pill" title="Estimated Fare">
-                {formatINR(tripAmount)}
-              </span>
-            ) : null}
-
             <span className={`status-badge-pill ${statusColor}`}>
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT_CLASS[statusColor] || 'bg-slate-400'}`}
@@ -192,24 +194,24 @@ export const RequestCard: React.FC<RequestCardProps> = ({
         {/* Right Allocation & Actions Column */}
         <div className="card-side-col">
           {/* 1. Fare / Amount Breakdown Box */}
-          {status === 'COMPLETED' ? (
+          {status === ORDER_STATUS.COMPLETED && completedAmount !== undefined ? (
             <div className="card-fare-badge completed">
               <div className="card-fare-header">
                 <span className="card-fare-label">Total Trip Amount</span>
                 <span className="card-fare-amount font-mono">
-                  {formatINR(totalAmount ?? tripAmount)}
+                  {formatINR(completedAmount)}
                 </span>
               </div>
               {totalExpenses !== undefined && totalExpenses > 0 && (
                 <div className="card-fare-breakdown font-mono">
-                  <span>Fare: {formatINR(tripAmount)}</span>
+                  <span>Fare: {formatINR(tripAmount ?? estimatedAmount)}</span>
                   <span className="card-fare-plus">+</span>
                   <span className="card-fare-exp">Expenses: {formatINR(totalExpenses)}</span>
                 </div>
               )}
             </div>
-          ) : (status === 'ACCEPTED' || status === 'DRIVER_ASSIGNED' || status === 'ONGOING') && tripAmount !== undefined ? (
-            <div className={`card-fare-badge ${status === 'DRIVER_ASSIGNED' ? 'purple' : 'blue'}`}>
+          ) : isAcceptedOrActive && tripAmount !== undefined ? (
+            <div className={`card-fare-badge ${status === ORDER_STATUS.DRIVER_ASSIGNED ? 'purple' : 'blue'}`}>
               <div className="card-fare-header">
                 <span className="card-fare-label">Accepted Amount</span>
                 <span className="card-fare-amount font-mono">
@@ -217,11 +219,14 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 </span>
               </div>
             </div>
-          ) : tripAmount !== undefined ? (
+          ) : (isAcceptedOrActive ? estimatedAmount : preAcceptAmount) !== undefined &&
+            status !== ORDER_STATUS.COMPLETED ? (
             <div className="card-fare-badge default">
               <div className="card-fare-header">
                 <span className="card-fare-label">Estimated Fare</span>
-                <span className="card-fare-amount font-mono">{formatINR(tripAmount)}</span>
+                <span className="card-fare-amount font-mono">
+                  {formatINR(isAcceptedOrActive ? estimatedAmount : preAcceptAmount)}
+                </span>
               </div>
             </div>
           ) : null}
@@ -264,7 +269,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({
                 </button>
               )}
             </div>
-          ) : status === 'REJECTED' && rejectionNotice ? (
+          ) : status === ORDER_STATUS.REJECTED && rejectionNotice ? (
             <div className="card-notice-box rose">
               <div className="card-notice-title">
                 <AlertTriangle size={13} className="text-rose-600" />

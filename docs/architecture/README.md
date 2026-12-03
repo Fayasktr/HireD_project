@@ -4,15 +4,15 @@
 | :--- | :--- |
 | **Document Title** | HireD Master Architecture Documentation Hub & Engineering Index |
 | **Deliverable ID** | Master Deliverable 05 (Architecture Series Hub) |
-| **Document Version** | 1.0.0 (Production-Grade Release Baseline) |
-| **System Classification** | Enterprise B2B Commercial Driver Dispatch & Fleet Mobility Platform |
+| **Document Version** | 2.0.0 (Current Production Release Baseline) |
+| **System Classification** | Enterprise B2B & B2C Commercial Driver Dispatch & Fleet Mobility Platform |
 | **Target Audience** | Principal Architects, Backend Engineers, Frontend Engineers, Mobile Developers, QA Engineers, SREs |
-| **Architecture Paradigm** | Pragmatic Modular Monolith (Controller → Service → Repository) |
+| **Architecture Paradigm** | Pragmatic Modular Monolith (Routes → Controller → Service → Repository) |
 | **Primary Runtime** | Node.js 20 LTS with TypeScript (Strict Mode) & Express.js |
-| **Database Engine** | PostgreSQL 15+ via Prisma ORM (ACID Multi-Entity Transactions, Row Locking) |
-| **Monorepo Directory** | [`docs/architecture/`](file:///c:/Users/FAYAS/Desktop/Buildathon/docs/architecture) |
+| **Database Engine** | PostgreSQL 18 via Prisma ORM (63 Models, ACID Multi-Entity Transactions, Row Locking) |
+| **Monorepo Directory** | [`docs/architecture/`](./) |
 | **Status** | Approved & Authoritative Architectural Index |
-| **Last Updated** | October 2026 |
+| **Last Updated** | December 2026 |
 
 ---
 
@@ -27,7 +27,7 @@ The platform is designed around an **Asset-Light Workforce Orchestration Paradig
 
 ### The Modular Monolith Advantage
 Rather than fragmenting a 4-week buildathon project into dozens of distributed microservices that incur heavy network serialization overhead, distributed transaction failures, and complex deployments, HireD is built as a **Pragmatic Modular Monolith**:
-1. **Single Deployed Kernel:** All 21 domain modules execute within a single Node.js 20 process sharing an optimized PostgreSQL connection pool and in-memory event buses.
+1. **Single Deployed Kernel:** All 35 domain modules and 7 scheduled background jobs execute within a single Node.js 20 process sharing an optimized PostgreSQL 18 connection pool and shared infrastructure services.
 2. **Encapsulated Domain Sandboxes:** Modules enforce strict physical directory boundaries, private repositories, and public interface facades (`index.ts`). No module executes raw database queries against another module's tables.
 3. **Atomic Financial Safety:** Critical workflows (trip closure, commission split snapshot, driver wallet credit) execute inside native PostgreSQL ACID transactions (`$transaction` with `SELECT ... FOR UPDATE` row locks).
 
@@ -38,26 +38,27 @@ Rather than fragmenting a 4-week buildathon project into dozens of distributed m
 ```mermaid
 flowchart TD
     subgraph CLIENT_SURFACES["Tier 1: Client Surfaces"]
-        B2B_PORTAL["B2B Corporate Web Portal<br/>(React + Vite + TailwindCSS)"]
-        ADMIN_PORTAL["Operations Command Center<br/>(React + Vite + TailwindCSS)"]
+        B2B_PORTAL["B2B Corporate Web Portal<br/>(React 19 + Vite 8 + TailwindCSS 4)"]
+        ADMIN_PORTAL["Operations Command Center<br/>(React 19 + Vite 8 + TailwindCSS 4)"]
         DRIVER_APP["Driver Mobile Application<br/>(Flutter Android / iOS)"]
     end
 
     subgraph INGRESS_LAYER["Tier 2: Ingress & Security Edge"]
         NGINX["Nginx Reverse Proxy<br/>(TLS 1.3 Termination, Header Hardening)"]
         RATE_LIMIT["IP Rate Limiter & Honeypot<br/>(Anti-Bot Defense & Silent Drop)"]
-        AUTH_GUARD["JWT Authentication Guard<br/>(ECDSA Claims & Tenant Context)"]
+        AUTH_GUARD["JWT & WebAuthn Guard<br/>(Role Claims, Cookies & Tenant Context)"]
         ZOD_VAL["Zod Boundary Validator<br/>(Strict DTO Request Sanitization)"]
     end
 
     subgraph MONOLITH_KERNEL["Tier 3: Modular Monolith Application Kernel"]
-        subgraph SUBSYSTEMS["The 21 Domain Modules (6 Functional Subsystems)"]
-            SUB_A["Subsystem A: Identity & Governance<br/>(auth, super-admin, company-auth, driver-auth)"]
-            SUB_B["Subsystem B: Fleet & Partners<br/>(admin-company, company-vehicles, company-dashboard)"]
-            SUB_C["Subsystem C: Driver Onboarding & Duty<br/>(driver-onboarding, admin-drivers, driver-details, availability, status)"]
-            SUB_D["Subsystem D: Order Triage & Smart Dispatch<br/>(company-trip-requests, admin-orders, driver-trips, admin-telemetry)"]
-            SUB_E["Subsystem E: Trip Recovery<br/>(admin-recovery breakdown triage)"]
-            SUB_F["Subsystem F: Finance, Wallet & Invoicing<br/>(admin-expenses, driver-wallet, admin-statements, admin-reports)"]
+        subgraph SUBSYSTEMS["The 35 Domain Modules & 7 Background Jobs"]
+            SUB_A["Subsystem A: Identity & Governance<br/>(auth, admin-profile, admin-recovery, super-admin-management, regions, company-auth, driver-auth)"]
+            SUB_B["Subsystem B: Fleet & Corporate Partners<br/>(admin-company-management, company-vehicles, company-dashboard, company-statements)"]
+            SUB_C["Subsystem C: Driver Onboarding & Duty<br/>(driver-onboarding, admin-drivers, driver-details, driver-availability, driver-online-status, leave-requests)"]
+            SUB_D["Subsystem D: Orders, Trips & Telemetry<br/>(company-trip-requests, admin-orders, admin-dashboard, driver-trips, b2c-trips, trip-logs, trip-odometer, admin-telemetry, work-type-templates, support-contacts)"]
+            SUB_E["Subsystem E: Trip Recovery & Notifications<br/>(admin-recovery, notifications)"]
+            SUB_F["Subsystem F: Finance, Approvals & Billing<br/>(financial-ledger, admin-price-charts, admin-approvals, admin-expenses, driver-wallet, admin-statements, admin-reports)"]
+            SUB_JOBS["Background Jobs (7 Schedulers)<br/>(monthly-statements, pickup-delay, trip-otp-email, approval-escalation, leave-escalation, driver-availability-prompt, driver-review-escalation)"]
         end
 
         subgraph SHARED_CORE["Shared Infrastructure Core"]
@@ -70,12 +71,12 @@ flowchart TD
     end
 
     subgraph PERSISTENCE_EXTERNAL["Tier 4: Persistence & Cloud Infrastructure"]
-        POSTGRES[("PostgreSQL 15 Relational DB<br/>(37 Prisma Models, Row Locks, CHECK Constraints)")]
-        AWSS3[("AWS S3 Object Storage<br/>(Private Encrypted KYC & Public Avatars)")]
+        POSTGRES[("PostgreSQL 18 Relational DB<br/>(63 Prisma Models, Row Locks, CHECK Constraints)")]
+        AWSS3[("AWS S3 Object Storage<br/>(Private Encrypted KYC & Trip Evidence)")]
         TWILIO["Twilio Verify API<br/>(Driver SMS OTP Telephony)"]
-        BREVO["Brevo Email API<br/>(Monthly PDF Statements & Alerts)"]
-        MAPS["Google Maps Platform<br/>(Distance Matrix & Geocoding)"]
-        FCM["Firebase Cloud Messaging<br/>(Low-Latency Driver Push Alerts)"]
+        BREVO["Brevo Email API<br/>(Trip OTP & Monthly Statements)"]
+        MAPS["Google Maps & OpenStreetMap<br/>(Distance Matrix, Routing & Geocoding)"]
+        FCM["Firebase Cloud Messaging<br/>(Low-Latency Driver & B2B Push Alerts)"]
     end
 
     %% Client to Ingress
@@ -107,7 +108,7 @@ flowchart TD
 
     class B2B_PORTAL,ADMIN_PORTAL,DRIVER_APP clientStyle;
     class NGINX,RATE_LIMIT,AUTH_GUARD,ZOD_VAL edgeStyle;
-    class SUB_A,SUB_B,SUB_C,SUB_D,SUB_E,SUB_F,PRISMA_CLIENT,APP_ERROR,PINO_LOG,DECIMAL_MATH,S3_ADAPTER kernelStyle;
+    class SUB_A,SUB_B,SUB_C,SUB_D,SUB_E,SUB_F,SUB_JOBS,PRISMA_CLIENT,APP_ERROR,PINO_LOG,DECIMAL_MATH,S3_ADAPTER kernelStyle;
     class POSTGRES,AWSS3,TWILIO,BREVO,MAPS,FCM externalStyle;
 ```
 
@@ -120,9 +121,9 @@ The architecture suite has been consolidated into authoritative, production-grad
 | Document Name | File Path & Link | Primary Scope & Architectural Deliverables |
 | :--- | :--- | :--- |
 | **Master System Architecture** | [`system-architecture.md`](./system-architecture.md) | **The Definitive System Specification:** Complete C4 Level 1–3 models, Architecture Decision Record (ADR-001 evaluating Modular Monolith & Express vs. Fastify), Layered Clean Architecture rules, Financial Decimal invariants, Enterprise ASVS v4.0 security, S3 presigned upload protocols, fail-fast boot engine, and multi-phase scalability roadmap. |
-| **Master Codebase & Folder Structure** | [`folder-structure.md`](./folder-structure.md) | **The Definitive Directory & Codebase Baseline:** Master file-by-file directory tree covering all 21 modular monolith domains, Full Dot Notation rules (`<domain>.<surface>.<role>.ts`), prohibited code smells, domain responsibility matrix, and 10-phase end-to-end developer guide for adding new features. |
+| **Master Codebase & Folder Structure** | [`folder-structure.md`](./folder-structure.md) | **The Definitive Directory & Codebase Baseline:** Master file-by-file directory tree covering all 35 modular monolith domains, 7 background jobs, Full Dot Notation rules (`<domain>.<surface>.<role>.ts`), prohibited code smells, domain responsibility matrix, and 10-phase end-to-end developer guide for adding new features. |
 | **Master System Visual Diagrams** | [`system-diagrams.md`](./system-diagrams.md) | **The Definitive Operational Blueprint:** All 5 operational sequence diagrams, state machines, and concurrency flowcharts: (1) B2B Corporate Auth & SQL Isolation, (2) Order Intake (`source = 'MANUAL_PHONE'`) & 85/15 Split Freeze, (3) Driver 1-Click KYC & 4-Step Stepper, (4) Atomic 6-Digit Destination OTP Trip Closure & Row Locking, (5) Rule INV-4 Two-Person Invoicing Verification. |
-| **Master Visual Diagram Suite** | [`diagrams/README.md`](./diagrams/README.md) | **The Comprehensive Architectural Visual Catalog:** 8 specialized visual specifications covering (1) User Identity & Role Architecture, (2) Complete 37-Model 3NF ER Diagram, (3) B2B WebAuthn & Multi-Tenant SQL Isolation, (4) Dual-Channel Intake & Price Split Freeze, (5) Driver KYC & 4-Step Stepper, (6) Atomic Drop OTP Closure & Row Locking, (7) Rule INV-4 Two-Person Invoicing, (8) C4 System Context & Container Topology. |
+| **Master Visual Diagram Suite** | [`diagrams/README.md`](./diagrams/README.md) | **The Comprehensive Architectural Visual Catalog:** 8 specialized visual specifications covering (1) User Identity & Role Architecture, (2) Complete 63-Model 3NF ER Diagram, (3) B2B WebAuthn & Multi-Tenant SQL Isolation, (4) Dual-Channel Intake & Price Split Freeze, (5) Driver KYC & 4-Step Stepper, (6) Atomic Drop OTP Closure & Row Locking, (7) Rule INV-4 Two-Person Invoicing, (8) C4 System Context & Container Topology. |
 
 ---
 
@@ -152,7 +153,7 @@ All engineering contributions to the HireD repository must strictly adhere to th
 │    │ (OWASP ASVS v4.0 Compliance)          │ Argon2id hashing. Cryptographic token segregation.  │
 ├────┼───────────────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 6  │ Tooling Hygiene & Traceability        │ Proactive code inspection, precise non-destructive  │
-│    │                                       │ edits, and strict markdown linking (`file:///...`). │
+│    │                                       │ edits, and repository-relative Markdown links. │
 ├────┼───────────────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 7  │ Git Hygiene & Professional Standards  │ Conventional semantic commits (`feat`, `fix`, etc.),│
 │    │                                       │ atomic changes, and concise engineering reporting.  │
@@ -164,9 +165,9 @@ All engineering contributions to the HireD repository must strictly adhere to th
 ## 5. Automated Verification & Quality Assurance Gate
 
 The integrity of this architectural standard is continuously verified through automated gates:
-- **TypeScript Compilation:** `npm --prefix CodeCrew/backend run build` passes with **0 errors**.
-- **Automated Test Coverage:** `npm --prefix CodeCrew/backend test -- --run` executes with **100% pass rate across all suites**.
-- **Dual-Directory Parity:** All files in `docs/architecture/` and `CodeCrew/docs/architecture/` maintain **100% exact byte parity**.
+- **TypeScript Compilation:** `npm --prefix backend run build` passes with **0 errors**.
+- **Automated Test Coverage:** `npm --prefix backend test` executes with **100% pass rate across all suites**.
+- **Single Source of Truth:** `docs/architecture/` is the canonical architecture reference for the `CodeCrew` monorepo.
 
 ---
 

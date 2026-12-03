@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
 import 'package:driver_app/features/expenses/presentation/models/logged_expense.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ExpenseListSection extends StatelessWidget {
   const ExpenseListSection({
@@ -40,17 +41,17 @@ class ExpenseListSection extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.space8,
+                  horizontal: AppDimensions.space10,
                   vertical: AppDimensions.space4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.brandLight,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                  color: AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
                 ),
                 child: Text(
                   'Total ₹${total.toStringAsFixed(0)}',
-                  style: AppTextStyles.caption(
-                    color: AppColors.primary,
+                  style: AppTextStyles.dataMono(
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -59,31 +60,28 @@ class ExpenseListSection extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space8),
           if (expenses.isEmpty)
-            Container(
-              width: double.infinity,
+            AppSurfaceCard(
+              elevated: false,
               padding: const EdgeInsets.all(AppDimensions.space24),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceCard,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
               child: Column(
                 children: [
                   const Icon(
                     Icons.receipt_long_outlined,
-                    size: 36,
+                    size: AppDimensions.iconLg,
                     color: AppColors.textMuted,
                   ),
                   const SizedBox(height: AppDimensions.space8),
                   Text(
                     ExpensesStrings.emptyTitle,
-                    style: AppTextStyles.bodyMedium(fontWeight: FontWeight.w600),
+                    style: AppTextStyles.titleSmall(),
                   ),
                   const SizedBox(height: AppDimensions.space4),
                   Text(
                     ExpensesStrings.emptySubtitle,
                     textAlign: TextAlign.center,
-                    style: AppTextStyles.bodySmall(color: AppColors.textMuted),
+                    style: AppTextStyles.bodyMedium(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -120,13 +118,10 @@ class _ExpenseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final receiptPath = expense.receiptPath;
 
-    return Container(
+    return AppSurfaceCard(
+      elevated: false,
       padding: const EdgeInsets.all(AppDimensions.space12),
-      decoration: BoxDecoration(
-        color: enabled ? AppColors.surfaceCard : AppColors.buttonDisabledFill,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
+      color: enabled ? AppColors.surface : AppColors.buttonDisabledFill,
       child: Row(
         children: [
           _TypeOrReceiptThumb(
@@ -146,14 +141,14 @@ class _ExpenseRow extends StatelessWidget {
                 if (expense.note != null)
                   Text(
                     expense.note!,
-                    style: AppTextStyles.bodySmall(
+                    style: AppTextStyles.bodyMedium(
                       color: AppColors.textSecondary,
                     ),
                   )
                 else if (receiptPath != null)
                   Text(
                     'Receipt attached',
-                    style: AppTextStyles.bodySmall(
+                    style: AppTextStyles.bodyMedium(
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -162,12 +157,14 @@ class _ExpenseRow extends StatelessWidget {
           ),
           Text(
             '₹${expense.amount.toStringAsFixed(0)}',
-            style: AppTextStyles.bodyMedium(fontWeight: FontWeight.w700),
+            style: AppTextStyles.dataMono(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           IconButton(
             onPressed: enabled ? onDelete : null,
             icon: const Icon(Icons.delete_outline_rounded),
-            color: enabled ? AppColors.error : AppColors.textMuted,
+            color: enabled ? AppColors.errorText : AppColors.textMuted,
           ),
         ],
       ),
@@ -217,13 +214,13 @@ class _TypeIcon extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: AppColors.brandLight,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
       ),
       child: Icon(
         _iconFor(type),
-        color: enabled ? AppColors.primary : AppColors.textMuted,
-        size: 20,
+        color: enabled ? AppColors.textSecondary : AppColors.textMuted,
+        size: AppDimensions.iconSm,
       ),
     );
   }

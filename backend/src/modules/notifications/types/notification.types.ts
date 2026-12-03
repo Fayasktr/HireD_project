@@ -75,6 +75,17 @@ export interface SendCompanyNotificationPayload {
   body: string;
   type?: string;
   data?: Record<string, string>;
+  skipPersist?: boolean;
+}
+
+export interface RegisterCompanyDevicePayload {
+  fcmToken: string;
+  platform?: string;
+}
+
+export interface RegisterAdminDevicePayload {
+  fcmToken: string;
+  platform?: string;
 }
 
 export interface SendAdminNotificationPayload {
@@ -83,6 +94,7 @@ export interface SendAdminNotificationPayload {
   body: string;
   type?: string;
   data?: Record<string, string>;
+  skipPersist?: boolean;
 }
 
 export interface NotificationScope {
@@ -113,8 +125,7 @@ export interface INotificationRepository {
   markAllAsRead(scope: NotificationScope): Promise<number>;
 }
 
-export interface INotificationService {
-  // Push + DB ingestion
+export interface INotificationPublisher {
   sendToDriver(payload: SendDriverNotificationPayload): Promise<boolean>;
   sendToDrivers(
     driverIds: string[],
@@ -125,22 +136,27 @@ export interface INotificationService {
   ): Promise<number>;
   sendToCompany(payload: SendCompanyNotificationPayload): Promise<boolean>;
   sendToAdmin(payload: SendAdminNotificationPayload): Promise<boolean>;
+}
 
-  // Driver Queries & Mutations
+export interface IDriverNotificationService {
   getDriverNotifications(driverId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   getDriverUnreadNotifications(driverId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   getDriverReadNotifications(driverId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   markDriverNotificationRead(driverId: string, notificationId: string): Promise<MarkNotificationReadResult>;
   markAllDriverNotificationsRead(driverId: string): Promise<MarkAllNotificationsReadResult>;
+}
 
-  // Company Queries & Mutations
+export interface ICompanyNotificationService {
   getCompanyNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   getCompanyUnreadNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   getCompanyReadNotifications(companyId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   markCompanyNotificationRead(companyId: string, notificationId: string): Promise<MarkNotificationReadResult>;
   markAllCompanyNotificationsRead(companyId: string): Promise<MarkAllNotificationsReadResult>;
+  registerCompanyDevice(companyId: string, payload: RegisterCompanyDevicePayload): Promise<void>;
+  deactivateCompanyDevice(companyId: string, fcmToken: string): Promise<void>;
+}
 
-  // Admin Queries & Mutations
+export interface IAdminNotificationService {
   getAdminNotifications(
     userId: string,
     query?: ListNotificationsQuery & { driverId?: string; companyId?: string; all?: boolean }
@@ -149,4 +165,12 @@ export interface INotificationService {
   getAdminReadNotifications(userId: string, query?: ListNotificationsQuery): Promise<NotificationListResponse>;
   markAdminNotificationRead(userId: string, notificationId: string): Promise<MarkNotificationReadResult>;
   markAllAdminNotificationsRead(userId: string): Promise<MarkAllNotificationsReadResult>;
+  registerAdminDevice(userId: string, payload: RegisterAdminDevicePayload): Promise<void>;
+  deactivateAdminDevice(userId: string, fcmToken: string): Promise<void>;
 }
+
+export interface INotificationService
+  extends INotificationPublisher,
+    IDriverNotificationService,
+    ICompanyNotificationService,
+    IAdminNotificationService {}

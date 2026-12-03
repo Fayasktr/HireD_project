@@ -1,13 +1,13 @@
 import { Prisma, TripPayoutStatus } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service.js';
-import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository.js';
-import { StatementBillingCalculator } from '@modules/admin-statements/services/statement-billing-calculator.js';
-import { presentMonthlyPayout } from '@modules/admin-drivers/payouts/monthly-payout.service.js';
-import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service.js';
-import { liveTripsQuerySchema } from '@modules/admin-telemetry/validations/admin-telemetry.validation.js';
-import { listTriageOrdersQuerySchema } from '@modules/admin-orders/validations/admin-orders.validation.js';
-import { BadRequestError } from '@shared/errors/app.error.js';
+import { TripOdometerService } from '@modules/trip-odometer/services/trip-odometer.service';
+import { TripOdometerRepository } from '@modules/trip-odometer/repositories/trip-odometer.repository';
+import { StatementBillingCalculator } from '@modules/admin-statements/services/statement-billing-calculator';
+import { presentMonthlyPayout } from '@modules/admin-drivers/payouts/monthly-payout.service';
+import { PriceChartsService } from '@modules/admin-price-charts/services/price-charts.service';
+import { liveTripsQuerySchema } from '@modules/admin-telemetry/validations/admin-telemetry.validation';
+import { listTriageOrdersQuerySchema } from '@modules/admin-orders/validations/admin-orders.validation';
+import { BadRequestError } from '@shared/errors/app.error';
 
 describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
   describe('Workstream 3: Odometer Hold, Adjustment Audit & Chart Billing', () => {
@@ -58,6 +58,7 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
 
     it('preserves original odometer distance in editAuditLog and recalculates payout snapshot on ADJUST', async () => {
       const tx: any = {
+        $queryRaw: vi.fn(),
         tripOdometerVerification: {
           update: vi.fn().mockResolvedValue({
             id: 'odo-1',
@@ -69,8 +70,10 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
         trip: {
           findUnique: vi.fn().mockResolvedValue({
             id: 'trip-1',
+            driverId: 'drv-1',
             editAuditLog: [],
             driver: { driverType: 'COMMISSION', salaryPayoutPercent: new Prisma.Decimal(25) },
+            odometerVerification: { isDiscrepancyHeld: true },
             execution: { startedAt: new Date('2026-11-24T05:00:00.000Z'), completedAt: null },
             payoutSnapshot: { id: 'snap-1' },
             commercial: { tripId: 'trip-1' },
@@ -92,9 +95,16 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
         },
         tripPayoutSnapshot: {
           upsert: vi.fn().mockResolvedValue({}),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         tripCommercial: {
+          findUnique: vi.fn().mockResolvedValue({ walletCreditAmount: new Prisma.Decimal(450) }),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        financialTransaction: {
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUnique: vi.fn().mockImplementation(async () =>
+            tx.financialTransaction.createMany.mock.calls[0][0].data[0]),
         },
       };
       const prisma: any = {
@@ -140,29 +150,73 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
           where: { tripId: 'trip-1' },
           data: expect.objectContaining({
             walletCreditAmount: new Prisma.Decimal(450),
-            payoutHoldStatus: 'APPROVED',
           }),
         }),
       );
+      expect(tx.tripCommercial.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ tripId: 'trip-1', payoutCreditedAt: null }),
+        data: expect.objectContaining({ payoutHoldStatus: 'APPROVED', payoutStatus: 'CREDITED' }),
+      }));
+      expect(tx.financialTransaction.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ category: 'TRIP_EARNING', driverId: 'drv-1', amount: '450.00' })],
+        skipDuplicates: true,
+      });
     });
 
     it('calculates client statement tripAmount from reviewed odometerDistanceKm when override is unset', () => {
       const calc = new StatementBillingCalculator();
-      const amount = calc.resolveTripAmount(
+      const bands = [
+        { minDistanceKm: 0, maxDistanceKm: 50, baseFare: 200, ratePerKm: 15 },
+        { minDistanceKm: 50, maxDistanceKm: null, baseFare: 300, ratePerKm: 12 },
+      ];
+
+      // default EXCESS_KM: 300 + (60 - 50) * 12 = 420.00
+      const excessAmount = calc.resolveTripAmount(
         {
           tripAmount: null,
           walletCreditAmount: '300.00',
           companyShareAmount: null,
           driverSplitPercent: '80.00',
           odometerDistanceKm: '60.00',
+          clientPriceChartBands: bands,
+        },
+        '80.00',
+      );
+      expect(excessAmount).toBe('420.00');
+
+      // TOTAL_KM legacy: 300 + 60 * 12 = 1020.00
+      const totalAmount = calc.resolveTripAmount(
+        {
+          tripAmount: null,
+          walletCreditAmount: '300.00',
+          companyShareAmount: null,
+          driverSplitPercent: '80.00',
+          odometerDistanceKm: '60.00',
+          clientPricingMode: 'TOTAL_KM',
+          clientPriceChartBands: bands,
+        },
+        '80.00',
+      );
+      expect(totalAmount).toBe('1020.00');
+
+      // PROGRESSIVE: 300 flat for 0-10 + 10*20 for 10-20 + 5*15 for 20-25 = 575.00
+      const progAmount = calc.resolveTripAmount(
+        {
+          tripAmount: null,
+          walletCreditAmount: '300.00',
+          companyShareAmount: null,
+          driverSplitPercent: '80.00',
+          odometerDistanceKm: '25.00',
+          clientPricingMode: 'PROGRESSIVE',
           clientPriceChartBands: [
-            { minDistanceKm: 0, maxDistanceKm: 50, baseFare: 200, ratePerKm: 15 },
-            { minDistanceKm: 50, maxDistanceKm: null, baseFare: 300, ratePerKm: 12 },
+            { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 0 },
+            { minDistanceKm: 10, maxDistanceKm: 20, baseFare: 0, ratePerKm: 20 },
+            { minDistanceKm: 20, maxDistanceKm: null, baseFare: 0, ratePerKm: 15 },
           ],
         },
         '80.00',
       );
-      expect(amount).toBe('1020.00'); // 300 + 60 * 12
+      expect(progAmount).toBe('575.00');
     });
   });
 
@@ -249,12 +303,13 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
           id: 'trip-1',
           code: 'TRP-1',
           driverId: 'drv-1',
+          pickupRegionId: 'region-1',
           editAuditLog: [],
           driver: { id: 'drv-1', driverType: 'OUTSOURCED' },
           odometerVerification: { odometerDistanceKm: new Prisma.Decimal(45) },
           execution: { startedAt: new Date() },
         }),
-        saveOutsourcedShareUpdate: vi.fn().mockResolvedValue({ id: 'snap-1' }),
+        saveOutsourcedShareUpdate: vi.fn().mockResolvedValue({ snapshot: { id: 'snap-1' }, approvalRequestId: 'appr-1' }),
         saveStaffTripEvidence: vi.fn().mockResolvedValue({ id: 'odo-1' }),
       };
       const approvals: any = {
@@ -266,26 +321,24 @@ describe('Phase 2 Workstreams 3, 4, 5, 6', () => {
       const held = await service.updateOutsourcedShare(
         'trip-1',
         { outsourcedAmount: 1200, notes: 'Long highway run' },
-        { sub: 'admin-1', role: 'ADMIN' },
+        { sub: 'admin-1', role: 'ADMIN', regionIds: ['region-1'] },
       );
       expect(held.isHeldForReview).toBe(true);
       expect(held.approvalRequestId).toBe('appr-1');
-      expect(approvals.createApprovalRequest).toHaveBeenCalledWith(
-        'admin-1',
-        expect.objectContaining({
-          requestType: 'OUTSOURCED_PAYOUT',
-          targetType: 'TRIP',
-          targetId: 'trip-1',
-        }),
-      );
+      expect(repo.saveOutsourcedShareUpdate).toHaveBeenCalledWith(expect.objectContaining({
+        tripId: 'trip-1',
+        reviewStage: 'LEAD_HEAD_SIGN_OFF',
+        editorAdminId: 'admin-1',
+      }));
 
       // non-outsourced driver rejected
       repo.findTripWithDriver.mockResolvedValueOnce({
         id: 'trip-2',
+        pickupRegionId: 'region-1',
         driver: { id: 'drv-2', driverType: 'COMMISSION' },
       });
       await expect(
-        service.updateOutsourcedShare('trip-2', { outsourcedAmount: 500 }, { sub: 'admin-1', role: 'ADMIN' }),
+        service.updateOutsourcedShare('trip-2', { outsourcedAmount: 500 }, { sub: 'admin-1', role: 'ADMIN', regionIds: ['region-1'] }),
       ).rejects.toThrow(BadRequestError);
 
       // staff evidence entry sets manualEvidence = true

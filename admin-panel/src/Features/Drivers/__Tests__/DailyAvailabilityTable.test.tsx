@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -24,6 +25,11 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
       },
     })
     vi.clearAllMocks()
+    useAuthStore.setState({ admin: { id: 'admin', name: 'Admin', email: 'admin@example.test', role: 'ADMIN', isSuperAdmin: false } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   const mockLeaveData: LeaveRequestListResponse = {
@@ -35,7 +41,8 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
         responseStatus: 'NO',
         requestStatus: 'PENDING',
         reason: 'Family emergency',
-        createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(), // 30 mins ago
+        createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
+        slaDueAt: new Date(Date.now() + 150 * 60 * 1000).toISOString(),
         updatedAt: new Date().toISOString(),
         driver: {
           id: 'drv-1',
@@ -51,7 +58,8 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
         responseStatus: 'NO',
         requestStatus: 'PENDING',
         reason: 'Medical checkup',
-        createdAt: new Date(Date.now() - 190 * 60 * 1000).toISOString(), // 190 mins ago (> 3 hours)
+        createdAt: new Date(Date.now() - 190 * 60 * 1000).toISOString(),
+        slaDueAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
         updatedAt: new Date().toISOString(),
         driver: {
           id: 'drv-2',
@@ -70,7 +78,30 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
   }
 
   it('renders leave requests table with 3-hour SLA countdown and overdue indicators', async () => {
-    vi.mocked(driverApi.getLeaveRequests).mockResolvedValue(mockLeaveData)
+    // Pin to 10:00 AM IST (operating hours 9 AM - 9 PM IST) so 150m SLA isn't shrunk by overnight gap
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-11-25T10:00:00+05:30'))
+
+    const nowMs = Date.now()
+    const timedLeaveData: LeaveRequestListResponse = {
+      ...mockLeaveData,
+      items: [
+        {
+          ...mockLeaveData.items[0],
+          createdAt: new Date(nowMs - 12 * 60 * 60 * 1000).toISOString(),
+          slaDueAt: new Date(nowMs + 150 * 60 * 1000).toISOString(),
+          updatedAt: new Date(nowMs).toISOString(),
+        },
+        {
+          ...mockLeaveData.items[1],
+          createdAt: new Date(nowMs - 190 * 60 * 1000).toISOString(),
+          slaDueAt: new Date(nowMs - 10 * 60 * 1000).toISOString(),
+          updatedAt: new Date(nowMs).toISOString(),
+        },
+      ],
+    }
+
+    vi.mocked(driverApi.getLeaveRequests).mockResolvedValue(timedLeaveData)
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -82,11 +113,26 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
     expect(await screen.findByText('Anil Kumar')).toBeInTheDocument()
     expect(screen.getByText('Sunil Menon')).toBeInTheDocument()
 
-    // req-1 is 30 mins old -> ~2h 30m remaining
+    // The overnight request is still within operating-hours SLA.
     expect(screen.getByText(/remaining/i)).toBeInTheDocument()
 
-    // req-2 is 190 mins old -> SLA breached / escalated
-    expect(screen.getByText(/SLA BREACHED • ESCALATED/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Overdue$/i)).toBeInTheDocument()
+    expect(screen.queryByText(/ESCALATED TO HEAD/i)).not.toBeInTheDocument()
+  })
+
+  it('allows Lead/Head to see escalated leave with read-only access', async () => {
+    const admin = useAuthStore.getState().admin!
+    useAuthStore.setState({ admin: { ...admin, role: 'LEAD_HEAD' } })
+    vi.mocked(driverApi.getLeaveRequests).mockResolvedValue({
+      ...mockLeaveData,
+      items: [{ ...mockLeaveData.items[1], escalatedAt: new Date().toISOString() }],
+    })
+
+    render(<QueryClientProvider client={queryClient}><DailyAvailabilityTable /></QueryClientProvider>)
+
+    expect(await screen.findByText(/Escalated to Head/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Approve$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Configure Schedule/i })).not.toBeInTheDocument()
   })
 
   it('allows approving a pending driver leave request', async () => {
@@ -105,8 +151,8 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
 
     expect(await screen.findByText('Anil Kumar')).toBeInTheDocument()
 
-    const approveButtons = screen.getAllByRole('button', { name: /^Approve$/i })
-    await user.click(approveButtons[0])
+    await user.click(screen.getByRole('button', { name: 'Actions for Anil Kumar' }))
+    await user.click(screen.getByRole('button', { name: /^Approve$/i }))
 
     expect(driverApi.reviewLeaveRequest).toHaveBeenCalledWith(
       'req-1',
@@ -130,8 +176,8 @@ describe('Daily Availability & Leave Requests Desk (FR-401 to FR-406)', () => {
 
     expect(await screen.findByText('Anil Kumar')).toBeInTheDocument()
 
-    const rejectButtons = screen.getAllByRole('button', { name: /^Reject$/i })
-    await user.click(rejectButtons[0])
+    await user.click(screen.getByRole('button', { name: 'Actions for Anil Kumar' }))
+    await user.click(screen.getByRole('button', { name: /^Reject$/i }))
 
     expect(screen.getByText(/Reject Driver Leave Request/i)).toBeInTheDocument()
 

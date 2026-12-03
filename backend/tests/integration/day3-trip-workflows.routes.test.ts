@@ -2,14 +2,14 @@ import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { describe, expect, it, vi } from 'vitest';
-import { env } from '@config/env.config.js';
-import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware.js';
-import { ConflictError, ForbiddenError } from '@shared/errors/app.error.js';
-import { createAdminTripsRouter } from '@modules/admin-orders/routes/admin-trips.routes.js';
-import { AdminOrdersController } from '@modules/admin-orders/controllers/admin-orders.controller.js';
-import { createStaffB2CRouter } from '@modules/b2c-trips/routes/b2c-trips.routes.js';
-import { B2CTripsController } from '@modules/b2c-trips/controllers/b2c-trips.controller.js';
-import { PRESTART_EDIT_LOCKED_MESSAGE } from '@modules/admin-orders/services/trip-prestart-edit.service.js';
+import { env } from '@config/env.config';
+import { errorHandlerMiddleware } from '@shared/middleware/error.handler.middleware';
+import { ConflictError, ForbiddenError } from '@shared/errors/app.error';
+import { createAdminTripsRouter } from '@modules/admin-orders/routes/admin-trips.routes';
+import { AdminOrdersController } from '@modules/admin-orders/controllers/admin-orders.controller';
+import { createStaffB2CRouter } from '@modules/b2c-trips/routes/b2c-trips.routes';
+import { B2CTripsController } from '@modules/b2c-trips/controllers/b2c-trips.controller';
+import { PRESTART_EDIT_LOCKED_MESSAGE } from '@modules/admin-orders/services/trip-prestart-edit.service';
 
 const TRIP_ID = '11111111-1111-4111-8111-111111111111';
 const DRIVER_ID = '22222222-2222-4222-8222-222222222222';
@@ -92,7 +92,7 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
     expect(lockedRes.body.error?.message ?? lockedRes.body.message).toBe(PRESTART_EDIT_LOCKED_MESSAGE);
   });
 
-  it('Offline trip endpoints require ADMIN_LEVEL and validate inputs', async () => {
+  it('Offline trip create requires an explicit Operations grant and review requires ADMIN_LEVEL', async () => {
     const { app } = buildTripsApp();
     const pastIso = new Date(Date.now() - 86_400_000).toISOString();
     const payload = {
@@ -108,6 +108,12 @@ describe('Day 3 Staff Trip & B2C Routes RBAC and Validation', () => {
       endOdometerReading: 1050,
       justification: 'Offline emergency trip executed without app connectivity.',
     };
+
+    const hrForbidden = await request(app)
+      .post('/api/v1/staff/trips/offline')
+      .set('Authorization', `Bearer ${signStaffToken('HR')}`)
+      .send(payload);
+    expect(hrForbidden.status).toBe(403);
 
     const opsForbidden = await request(app)
       .post('/api/v1/staff/trips/offline')

@@ -7,7 +7,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { DecimalLike } from './admin-telemetry.types.js';
+import { DecimalLike } from './admin-telemetry.types';
 
 /**
  * Route parameters for PATCH /api/v1/admin/trips/:id/replace-vehicle
@@ -118,6 +118,8 @@ export interface VehicleForReplacementRecord {
  * Input for atomic vehicle replacement database transaction
  */
 export interface ReplaceVehicleTxInput {
+  expectedVehicleId?: string | null;
+  expectedCompanyId?: string;
   tripId: string;
   orderId: string;
   newVehicleId: string;
@@ -147,6 +149,7 @@ export interface ReplaceVehicleTxResult {
  * Repository interface contract (Dependency Inversion Principle)
  */
 export interface IAdminVehicleReplacementRepository {
+  listReplacementVehicles(companyId: string, currentVehicleId: string | null): Promise<Array<Pick<VehicleForReplacementRecord, 'id' | 'registrationNumber' | 'makeAndModel'>>>;
   findTripForReplacement(tripId: string): Promise<TripForReplacementRecord | null>;
   findVehicleById(vehicleId: string): Promise<VehicleForReplacementRecord | null>;
   isVehicleEngagedInActiveTrip(vehicleId: string, excludeTripId?: string): Promise<boolean>;
@@ -157,9 +160,11 @@ export interface IAdminVehicleReplacementRepository {
  * Service interface contract
  */
 export interface IAdminVehicleReplacementService {
+  listReplacementVehicles(tripId: string): Promise<Array<Pick<VehicleForReplacementRecord, 'id' | 'registrationNumber' | 'makeAndModel'>>>;
   replaceVehicle(
     tripId: string,
-    dto: ReplaceVehicleRequestDto
+    dto: ReplaceVehicleRequestDto,
+    actorAdminId?: string
   ): Promise<ReplacedVehicleResponseDto>;
 }
 
@@ -167,5 +172,6 @@ export interface IAdminVehicleReplacementService {
  * Controller interface contract
  */
 export interface IAdminVehicleReplacementController {
+  listReplacementVehicles(req: Request, res: Response, next: NextFunction): Promise<void>;
   replaceVehicle(req: Request, res: Response, next?: NextFunction): Promise<void>;
 }

@@ -1,5 +1,6 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
@@ -21,6 +22,14 @@ abstract class OnboardingProfileRepository {
 
   /// Best-effort name for avatar initials (status API / local cache).
   Future<String?> readDriverName();
+
+  /// `PUT /driver-onboarding/profile/address` — sets local [isAddressSubmitted].
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  );
+
+  /// `GET /driver-onboarding/profile/address` — resume / profile view.
+  Future<Either<Failure, DriverResidentialAddress>> getResidentialAddress();
 
   Future<Either<Failure, Unit>> saveVehicleDetails(
     DriverVehicleCapabilities capabilities,

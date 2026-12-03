@@ -2,7 +2,7 @@ import type {
   DriverDocumentSide,
   DriverDocumentStatus,
   DriverDocumentType,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
 
 export {
   DRIVER_DOCUMENT_TYPES,
@@ -18,7 +18,7 @@ export {
   type DriverDocumentRecord,
   type CompletePassbookUploadDto,
   type UploadUrlResult,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
 
 export interface DriverOnboardingRecord {
   id: string;
@@ -33,6 +33,7 @@ export interface DriverOnboardingRecord {
   bankAccountHolderName: string | null;
   bankAccountNumber: string | null;
   bankIfscCode: string | null;
+  addressCompleted?: boolean;
 }
 
 export const DRIVER_VEHICLE_CAPABILITIES = ['CAR', 'PICKUP', 'VAN', 'TRAVELLER'] as const;
@@ -116,6 +117,7 @@ export interface DriverOnboardingStatus {
   driverId: string;
   name: string;
   status: DriverOnboardingRecord['status'] | 'REJECTED';
+  addressCompleted: boolean;
   nextStep: 'LOCATION' | 'VEHICLE' | 'UPLOAD_DOCUMENTS' | 'UNDER_REVIEW' | 'COMPLETE';
   location: Pick<DriverOnboardingRecord, 'zone'>;
   vehicle: DriverVehicleCapabilities;

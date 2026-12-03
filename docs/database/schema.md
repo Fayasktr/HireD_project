@@ -1,12 +1,14 @@
-# HireD — Production PostgreSQL 15+ DDL & Relational Schema Specification
+# HireD — Production PostgreSQL 18 DDL & Relational Schema Specification
+
+> October 2026 SQL snapshot. Use the [current migrations](../../backend/prisma/migrations/) for schema changes after this baseline.
 
 | Metadata Attribute | Specification Value |
 | :--- | :--- |
-| **Document Title** | HireD Production PostgreSQL 15+ DDL & Relational Schema Specification |
+| **Document Title** | HireD Production PostgreSQL 18 DDL & Relational Schema Specification |
 | **Deliverable ID** | Master Deliverable 05-D (Relational DDL & Type Catalogs) |
 | **Document Version** | 3.0.0 (Production Codebase 1:1 Implementation Baseline) |
-| **Database Engine** | PostgreSQL 15+ (Relational SQL Engine with JSONB and Row-Level Locking) |
-| **Source of Truth** | [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) |
+| **Database Engine** | PostgreSQL 18 (Relational SQL Engine with JSONB and Row-Level Locking) |
+| **Source of Truth** | [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) |
 | **Model Scope** | All 38 Normalized Tables across 7 Domain Clusters |
 | **Enum Scope** | All 27 PostgreSQL Native Enums |
 | **Temporal Standard** | ISO 8601 UTC Storage (`TIMESTAMPTZ(6)`) / Local IST Presentation (UTC+05:30) |
@@ -17,7 +19,7 @@
 
 ## 1. Executive Summary & Implementation Standards
 
-This document specifies the exact, production-grade ANSI SQL / PostgreSQL 15+ Data Definition Language (DDL) schema for the **HireD Platform**. It reflects the living production schema compiled directly from [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) and executed across all 63 production Prisma migrations.
+This document specifies the exact, production-grade ANSI SQL / PostgreSQL 18 Data Definition Language (DDL) schema for the **HireD Platform**. It reflects the living production schema compiled directly from [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) and executed across all 63 production Prisma migrations.
 
 ### 1.1 Architectural Standards
 1. **Third Normal Form (3NF):** Atomic attributes, full functional dependency, zero transitive dependencies across all 38 relational models.
@@ -29,13 +31,13 @@ This document specifies the exact, production-grade ANSI SQL / PostgreSQL 15+ Da
 
 ---
 
-## 2. Production PostgreSQL 15+ DDL Script
+## 2. Production PostgreSQL 18 DDL Script
 
 ```sql
 -- ============================================================================
 -- HIRED — PRODUCTION POSTGRESQL 15+ DDL SCHEMA SPECIFICATION
 -- ============================================================================
--- Engine: PostgreSQL 15+ (Relational SQL Engine with JSONB and Row-Level Locking)
+-- Engine: PostgreSQL 18 (Relational SQL Engine with JSONB and Row-Level Locking)
 -- Standards: ANSI SQL, 3NF Normalization, Strict Referential Integrity
 -- Currency Precision: DECIMAL(12, 2) (Exact fixed-point integer cents)
 -- Percentage Precision: DECIMAL(5, 2) (e.g. 85.00% driver / 15.00% company)
@@ -1153,4 +1155,4 @@ ALTER TABLE "driver_payout_batch_items" ADD CONSTRAINT "driver_payout_batch_item
 * 🗺️ **Master 38-Model ER Diagram:** [`er-diagram.md`](./er-diagram.md)
 * 📋 **Database Normalization Review & Verification:** [`normalization-review.md`](./normalization-review.md)
 * 🔒 **Concurrency Controls & MVCC Locking Manual:** [`edge-cases-and-concurrency.md`](./edge-cases-and-concurrency.md)
-* ⚙️ **Living Prisma Schema:** [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma)
+* ⚙️ **Living Prisma Schema:** [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma)

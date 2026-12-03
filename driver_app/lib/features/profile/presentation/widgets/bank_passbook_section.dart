@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/document_upload_slot.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Passbook photo preview + change controls for Profile → Bank details.
 class BankPassbookSection extends StatelessWidget {

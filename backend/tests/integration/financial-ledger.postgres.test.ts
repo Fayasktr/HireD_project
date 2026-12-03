@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { postLedgerEntry, postTripEarning, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository.js';
-import { PrismaFinancialLedgerRepository } from '../../src/modules/financial-ledger/repositories/financial-ledger.repository.js';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { PrismaAdminStatementsRepository } from '../../src/modules/admin-statements/repositories/admin-statements.repository.js';
-import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository.js';
-import { importHistoricalLedger } from '../../src/modules/financial-ledger/services/historical-ledger-import.js';
+import { postLedgerEntry, postTripEarning, reverseLedgerEntry } from '../../src/modules/financial-ledger/repositories/ledger-posting.repository';
+import { PrismaFinancialLedgerRepository } from '../../src/modules/financial-ledger/repositories/financial-ledger.repository';
+import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository';
+import { PrismaAdminStatementsRepository } from '../../src/modules/admin-statements/repositories/admin-statements.repository';
+import { PrismaAdminOrdersRepository } from '../../src/modules/admin-orders/repositories/admin-orders.repository';
+import { importHistoricalLedger } from '../../src/modules/financial-ledger/services/historical-ledger-import';
 
 // Opt in with an isolated DB initialized with the schema and ledger migration.
 // Never falls back to DATABASE_URL. Tests only insert uniquely named fixtures.
@@ -36,10 +36,26 @@ async function fixture() {
 }
 
 describe.skipIf(!url)('Financial ledger on PostgreSQL', () => {
+  it('rejects a selected trip in a held UTC month without settling the ledger', async () => {
+    const { input, driver, trip } = await fixture();
+    await db!.tripExecution.create({
+      data: { tripId: trip.id, completedAt: new Date('2045-02-01T00:00:00.000Z') },
+    });
+    await db!.driverMonthlyPayout.createMany({
+      data: [
+        { driverId: driver.id, month: '2045-01', onHold: true },
+        { driverId: driver.id, month: '2045-02', onHold: true },
+      ],
+    });
+    await expect(new PrismaAdminDriversRepository(db!).createPayoutBatch(input))
+      .rejects.toThrow('Payout includes a month that is on hold');
+    expect(await db!.financialTransaction.count({ where: { partyId: driver.id } })).toBe(0);
+  });
+
   it('atomically records legacy credit and payout debit and replays an existing posting', async () => {
     const { trip, driver, input } = await fixture();
     const repository = new PrismaAdminDriversRepository(db!);
-    const batch = await repository.createPayoutBatch(input);
+    const { batch } = await repository.createPayoutBatch(input);
     expect((await db!.tripCommercial.findUniqueOrThrow({ where: { tripId: trip.id } })).payoutBatchId).toBe(batch.id);
     const rows = await db!.financialTransaction.findMany({ where: { partyId: driver.id } });
     expect(rows.map(r => r.type).sort()).toEqual(['CREDIT', 'DEBIT']);

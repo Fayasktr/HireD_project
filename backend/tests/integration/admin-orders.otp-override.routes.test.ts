@@ -14,15 +14,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / US-061)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -76,7 +76,6 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Pickup A',
         pickupLatitude: 10,
         pickupLongitude: 76,
@@ -110,7 +109,6 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Pickup A',
         pickupLatitude: 10,
         pickupLongitude: 76,
@@ -154,7 +152,6 @@ describe('Admin Orders OTP Lockout Override Routes Integration Tests (ADM-025 / 
         status: OrderStatus.RECEIVED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Pickup A',
         pickupLatitude: 10,
         pickupLongitude: 76,

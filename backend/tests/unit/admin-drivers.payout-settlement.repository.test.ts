@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
-import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository.js';
-import { ConflictError } from '../../src/shared/errors/app.error.js';
+import { PrismaAdminDriversRepository } from '../../src/modules/admin-drivers/repositories/admin-drivers.repository';
+import { ConflictError } from '../../src/shared/errors/app.error';
 
 function setup() {
   const input = {
@@ -42,14 +42,21 @@ function setup() {
 describe('Payout settlement persistence', () => {
   it('blocks held periods even when discovery occurred before the hold', async () => {
     const { repository, tx, input } = setup();
-    tx.driverMonthlyPayout.findMany.mockResolvedValue([{driverId:'driver',month:'2026-01'}] as any);
+    tx.driverMonthlyPayout.findMany.mockResolvedValue([
+      { driverId: 'driver', month: '2025-12' },
+      { driverId: 'driver', month: '2026-01' },
+    ]);
     tx.trip.findFirst.mockResolvedValue({id:'trip'} as any);
     await expect(repository.createPayoutBatch(input)).rejects.toThrow('on hold');
     expect(tx.driverPayoutBatch.create).not.toHaveBeenCalled();
+    expect(tx.trip.findFirst).toHaveBeenCalledTimes(1);
+    expect(tx.trip.findFirst.mock.calls[0][0].where.OR).toHaveLength(2);
   });
   it('records a batch and claims pending earnings in a serializable transaction', async () => {
     const { repository, prisma, tx, input } = setup();
-    expect((await repository.createPayoutBatch(input)).id).toBe('batch');
+    await expect(repository.createPayoutBatch(input)).resolves.toMatchObject({
+      batch: { id: 'batch' }, created: true,
+    });
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
     expect(tx.tripCommercial.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ payoutBatchId: null, walletCreditAmount: { gt: 0 } }),
@@ -84,7 +91,9 @@ describe('Payout settlement persistence', () => {
     const { repository, prisma, input, batch } = setup();
     prisma.$transaction.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('race', { code, clientVersion: '5' }));
     prisma.driverPayoutBatch.findUnique.mockResolvedValue(batch);
-    expect((await repository.createPayoutBatch(input)).id).toBe('batch');
+    await expect(repository.createPayoutBatch(input)).resolves.toMatchObject({
+      batch: { id: 'batch' }, created: false,
+    });
     expect(prisma.driverPayoutBatch.findUnique).toHaveBeenCalledWith(expect.objectContaining({
       where: { idempotencyKey: input.idempotencyKey },
     }));

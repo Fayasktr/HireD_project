@@ -7,13 +7,14 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { resolveRegionScope } from '@shared/utils/region-scope.util.js';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { ForbiddenError } from '@shared/errors/app.error';
 import {
   IAdminTelemetryController,
   IAdminTelemetryService,
   LiveTripsQueryDto,
-} from '../types/admin-telemetry.types.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
+} from '../types/admin-telemetry.types';
+import { sendSuccess } from '../../../shared/utils/response.util';
 
 export class AdminTelemetryController implements IAdminTelemetryController {
   constructor(private readonly service: IAdminTelemetryService) {}
@@ -27,13 +28,13 @@ export class AdminTelemetryController implements IAdminTelemetryController {
       const rawQuery = (req.query ?? {}) as LiveTripsQueryDto;
       const actor = (req as any).admin ?? (req as any).user;
       let query = rawQuery;
-      if (rawQuery.regionId || Array.isArray(actor?.regionIds)) {
+      if (rawQuery.delayed || rawQuery.regionId || Array.isArray(actor?.regionIds) || actor?.role === 'OPERATIONS_EXECUTIVE') {
         const scope = resolveRegionScope(actor, rawQuery.regionId);
         if (scope.empty) {
           sendSuccess(
             res,
             {
-              summary: { totalOngoing: 0, totalAssigned: 0, totalWithConcerns: 0, totalDelayed: 0 },
+              summary: { totalOngoing: 0, totalAssigned: 0, totalDelayed: 0 },
               trips: [],
               pagination: { total: 0, page: rawQuery.page ?? 1, limit: rawQuery.limit ?? 50, totalPages: 1 },
             },
@@ -47,7 +48,7 @@ export class AdminTelemetryController implements IAdminTelemetryController {
           query = { ...rawQuery, regionIds: scope.regionIds };
         }
       }
-      const result = await this.service.getLiveTrips(query);
+      const result = await this.service.getLiveTrips(query, actor?.role, actor?.canViewPrices);
 
       sendSuccess(
         res,
@@ -76,8 +77,17 @@ export class AdminTelemetryController implements IAdminTelemetryController {
   public async getLiveTripById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const tripId = req.params.id;
-      const viewerRole = (req as any).admin?.role ?? (req as any).user?.role;
-      const result = await this.service.getLiveTripById(tripId, viewerRole);
+      const actor = (req as any).admin ?? (req as any).user;
+      const viewerRole = actor?.role;
+      let regionIds: string[] | undefined;
+      if (actor && (Array.isArray(actor.regionIds) || viewerRole === 'OPERATIONS_EXECUTIVE')) {
+        const scope = resolveRegionScope({ role: viewerRole, regionIds: actor.regionIds });
+        if (scope.empty) {
+          throw new ForbiddenError('You do not have access to any regions.');
+        }
+        regionIds = scope.regionIds;
+      }
+      const result = await this.service.getLiveTripById(tripId, viewerRole, regionIds, actor?.canViewPrices);
 
       sendSuccess(
         res,

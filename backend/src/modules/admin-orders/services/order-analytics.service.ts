@@ -3,10 +3,13 @@ import {
   OrderAnalyticsQueryDto,
   OrderAnalyticsResponseDto,
   OrderAnalyticsTimeframe,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
+const weekLabel = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: '2-digit', timeZone: 'UTC' });
+const dayLabel = new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' });
+const monthLabel = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 
 function utcDayStart(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -34,12 +37,12 @@ function analyticsLabel(date: Date, timeframe: OrderAnalyticsTimeframe): string 
     return `${String(date.getUTCHours()).padStart(2, '0')}:00`;
   }
   if (timeframe === 'WEEK') {
-    return new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+    return weekLabel.format(date);
   }
   if (timeframe === 'MONTH') {
-    return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(date);
+    return dayLabel.format(date);
   }
-  return new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(date);
+  return monthLabel.format(date);
 }
 
 export class OrderAnalyticsService {
@@ -89,8 +92,11 @@ export class OrderAnalyticsService {
         precedingEndDate,
         timeframe,
         companyId: query.companyId,
+        ...(query.regionIds && { regionIds: query.regionIds }),
       }),
-      this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
+      query.regionIds
+        ? this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId, query.regionIds)
+        : this.repo.getOrderAnalyticsCounts(precedingStartDate, precedingEndDate, query.companyId),
     ]);
 
     const bucketStarts: Date[] = [];

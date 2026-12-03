@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Car,
   Building2,
@@ -7,9 +7,15 @@ import {
   MapPin,
   ArrowRight,
   Phone,
+  KeyRound,
+  Copy,
+  Loader2,
 } from 'lucide-react';
 import type { ActiveTripItem } from './activeTripsTypes';
 import { formatINR } from './activeTripsData';
+import { useOrderDeliveryOtp } from '../../hooks/useTripRequests';
+import { getClosureOtpLabel } from '../../services/tripRequestService';
+import { toast } from '../../store/useToastStore';
 
 interface ActiveTripCardProps {
   trip: ActiveTripItem;
@@ -24,6 +30,38 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
   onSelect,
   onCallDriver,
 }) => {
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const otpDisabled = trip.otpRequired === false;
+  const {
+    data: otpData,
+    isLoading: isOtpLoading,
+    isError: isOtpError,
+    refetch: refetchOtp,
+  } = useOrderDeliveryOtp(trip.id, otpRequested && !otpDisabled);
+
+  const handleViewOtpClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!otpRequested) {
+      setOtpRequested(true);
+    } else if (isOtpError) {
+      void refetchOtp();
+    }
+  };
+
+  const handleCopyOtp = async (e: React.MouseEvent, code: string) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard?.writeText(code);
+      setCopied(true);
+      toast.success('Closure OTP copied');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Unable to copy OTP');
+    }
+  };
+
   return (
     <div
       onClick={onSelect}
@@ -196,7 +234,51 @@ export const ActiveTripCard: React.FC<ActiveTripCardProps> = ({
           </div>
         </div>
 
-        <div className="driver-actions">
+        <div className="driver-actions flex items-center gap-2 flex-wrap">
+          {!otpDisabled && (
+            otpData?.otpRequired === false ? null : otpData?.deliveryOtp ? (
+              <button
+                type="button"
+                onClick={(e) => void handleCopyOtp(e, otpData.deliveryOtp!)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F3E8FA] border border-[#D8B4FE] text-[#6F2794] hover:bg-[#EBD6F7] text-xs font-semibold transition-colors cursor-pointer"
+                title={
+                  otpData.expiresAt
+                    ? `Copy ${getClosureOtpLabel(otpData.category, otpData.otpChannel)} (Valid until ${new Date(otpData.expiresAt).toLocaleString()})`
+                    : `Copy ${getClosureOtpLabel(otpData.category, otpData.otpChannel)}`
+                }
+              >
+                <KeyRound size={12} />
+                <span>{getClosureOtpLabel(otpData.category, otpData.otpChannel)}:</span>
+                <span className="font-mono font-bold tracking-wider">{otpData.deliveryOtp}</span>
+                {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+              </button>
+            ) : otpData ? (
+              <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
+                {otpData.reason || otpData.instructions || 'OTP is not available yet.'}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleViewOtpClick}
+                disabled={isOtpLoading}
+                className="btn-driver-action"
+              >
+                {isOtpLoading ? (
+                  <Loader2 size={13} className="animate-spin text-[#6F2794]" />
+                ) : (
+                  <KeyRound size={13} className="text-[#6F2794]" />
+                )}
+                <span>
+                  {isOtpLoading
+                    ? 'Loading OTP...'
+                    : isOtpError
+                      ? 'Retry Closure OTP'
+                      : 'View Closure OTP'}
+                </span>
+              </button>
+            )
+          )}
+
           <button
             type="button"
             onClick={(e) => {

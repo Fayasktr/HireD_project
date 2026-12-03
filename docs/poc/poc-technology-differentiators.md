@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/package.json`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/package.json), [`backend/prisma/schema.prisma`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma), [`backend/src/config/env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts), [`backend/src/infrastructure/storage/s3-private-object-storage.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/infrastructure/storage/s3-private-object-storage.ts), [`backend/src/shared/security/password-hasher.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/security/password-hasher.ts), [`backend/src/shared/utils/email.util.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/utils/email.util.ts), [`backend/src/config/twilio.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/twilio.config.ts), [`backend/src/modules/driver-auth/services/phone-otp.verifier.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/services/phone-otp.verifier.ts), [`backend/src/modules/company-auth/services/company-passkey.service.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/services/company-passkey.service.ts), [`backend/src/shared/logging/logger.streams.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/logger.streams.ts), [`backend/src/shared/logging/logger.handlers.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/logging/logger.handlers.ts), [`driver_app/pubspec.yaml`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/pubspec.yaml) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/package.json`](../../backend/package.json), [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma), [`backend/src/config/env.config.ts`](../../backend/src/config/env.config.ts), [`backend/src/infrastructure/storage/s3-private-object-storage.ts`](../../backend/src/infrastructure/storage/s3-private-object-storage.ts), [`backend/src/shared/security/password-hasher.ts`](../../backend/src/shared/security/password-hasher.ts), [`backend/src/shared/utils/email.util.ts`](../../backend/src/shared/utils/email.util.ts), [`backend/src/config/twilio.config.ts`](../../backend/src/config/twilio.config.ts), [`backend/src/modules/driver-auth/services/phone-otp.verifier.ts`](../../backend/src/modules/driver-auth/services/phone-otp.verifier.ts), [`backend/src/modules/company-auth/services/company-passkey.service.ts`](../../backend/src/modules/company-auth/services/company-passkey.service.ts), [`backend/src/shared/logging/logger.streams.ts`](../../backend/src/shared/logging/logger.streams.ts), [`backend/src/shared/logging/logger.handlers.ts`](../../backend/src/shared/logging/logger.handlers.ts), [`driver_app/pubspec.yaml`](../../driver_app/pubspec.yaml) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -20,7 +20,7 @@
 
 For early-stage prototyping or simple social networks, the traditional **MERN stack** (MongoDB, Express, React, Node.js) offers a low barrier to entry. However, when applied to mission-critical B2B fleet logistics, high-volume automated dispatch, and regulated financial ledgering, the naive MERN paradigm collapses under operational weight.
 
-Logistics and fintech platforms operate in a world of physical reality and strict legal liability. Packages have physical mass; trucks burn real diesel; drivers earn livelihood-defining pay; and corporate partners demand auditable invoicing. A system failure is not an inconvenient screen refresh; it is a stranded vehicle on an expressway, an untracked hazardous cargo load, or an unauthorized double-payout that permanently drains company working capital.
+The [POC overview](./poc-overview-and-strategy.md) explains the logistics and financial risks behind the technology selection. The sections below describe how each technology addresses those risks.
 
 ```mermaid
 flowchart TD
@@ -36,7 +36,7 @@ flowchart TD
     end
 
     subgraph HireD_Enterprise["The HireD Engineered Architecture"]
-        E1["PostgreSQL 15 + Prisma ORM<br/>(ACID Transactions & Exact Decimal Math)"]
+        E1["PostgreSQL 18 + Prisma ORM<br/>(ACID Transactions & Exact Decimal Math)"]
         E2["AWS S3 Direct Presigned URLs<br/>(Zero-Hop Object Storage, 0 KB Server RAM)"]
         E3["Flutter 3.x + Dart AOT<br/>(Hardware Skia/Impeller 60 FPS Native Client)"]
         E4["Argon2id + FIDO2 Passkeys<br/>(Hardware-backed TPM & Memory-Hard Defense)"]
@@ -53,40 +53,40 @@ flowchart TD
 
 | Architectural Dimension | Naive MERN Convention | HireD Enterprise Stack | Operational Impact on Fleet Operations | Dedicated Modular PoC |
 | :--- | :--- | :--- | :--- | :--- |
-| **Database Engine** | MongoDB (NoSQL Document Store) | **PostgreSQL 15 Relational Engine** | Enforces strict schemas, foreign keys, and multi-table ACID isolation. | [`postgresql-relational-acid.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/postgresql-relational-acid.md) |
-| **ORM & Data Mapping** | Mongoose (Dynamic Schema Wrapper) | **Prisma ORM 5.22 (Type-Safe Client)** | Generates end-to-end type-safe queries directly from schema, catching query bugs at compile time. | [`postgresql-relational-acid.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/postgresql-relational-acid.md) |
-| **Financial Decimal Precision** | IEEE-754 Floating-Point (`Number`) | **Arbitrary Precision `DECIMAL(12, 2)`** | Eliminates floating-point drift (`0.1 + 0.2 = 0.30000000000000004`). Guarantees exact penny conservation. | [`postgresql-relational-acid.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/postgresql-relational-acid.md) |
-| **Mobile Client Runtime** | React Native (JS Bridge) / PWA | **Flutter 3.x + Dart AOT Compilation** | AOT compiles to native ARM64 instructions, ensuring locked 60 FPS graphics and native thread isolation. | [`flutter-mobile-tracking.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/flutter-mobile-tracking.md) |
-| **Document & Image Ingestion** | Express Server `multer` Streaming | **AWS S3 Direct Presigned URLs** | S3 direct uploads bypass backend nodes entirely, preserving 100% server throughput (0 KB server RAM). | [`aws-s3-presigned-urls.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/aws-s3-presigned-urls.md) |
-| **Logging & Live Tracking** | `console.log` / Unrotated Winston | **Pino 9.5 Asynchronous NDJSON** | Non-blocking asynchronous destination buffers with automated multi-stream file rotation (10MB caps). | [`pino-structured-logging.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/pino-structured-logging.md) |
-| **Transactional Email** | Nodemailer (Stateful SMTP Sockets) | **Brevo REST API v3 (Stateless HTTP)** | Stateless HTTPS REST calls eliminate port-blocking drops and maintain high delivery rates. | [`brevo-transactional-email.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/brevo-transactional-email.md) |
-| **Driver Phone Verification** | Self-Rolled DB OTP / Mock Gateway | **Twilio Verify v2 Carrier Engine** | SS7 carrier priority routing (<10s delivery) with built-in fraud prevention and rate limiting. | [`twilio-carrier-verify.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/twilio-carrier-verify.md) |
-| **Enterprise Portal Auth** | Passwords + JWT in LocalStorage | **FIDO2 / SimpleWebAuthn Passkeys** | Hardware-backed cryptographic key pairs anchored in device TPM/Secure Enclave (phishing immune). | [`biometric-passkeys.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/biometric-passkeys.md) |
-| **Password Cryptography** | Bcrypt (Cost 10) / Raw SHA-256 | **Argon2id (Memory-Hard Standard)** | Requires 19MB+ RAM per hash evaluation, rendering GPU/ASIC cracking mathematically infeasible. | [`argon2id-password-hashing.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/argon2id-password-hashing.md) |
+| **Database Engine** | MongoDB (NoSQL Document Store) | **PostgreSQL 18 Relational Engine** | Enforces strict schemas, foreign keys, and multi-table ACID isolation. | [`postgresql-relational-acid.md`](./postgresql-relational-acid.md) |
+| **ORM & Data Mapping** | Mongoose (Dynamic Schema Wrapper) | **Prisma ORM 5.22 (Type-Safe Client)** | Generates end-to-end type-safe queries directly from schema, catching query bugs at compile time. | [`postgresql-relational-acid.md`](./postgresql-relational-acid.md) |
+| **Financial Decimal Precision** | IEEE-754 Floating-Point (`Number`) | **Arbitrary Precision `DECIMAL(12, 2)`** | Eliminates floating-point drift (`0.1 + 0.2 = 0.30000000000000004`). Guarantees exact penny conservation. | [`postgresql-relational-acid.md`](./postgresql-relational-acid.md) |
+| **Mobile Client Runtime** | React Native (JS Bridge) / PWA | **Flutter 3.x + Dart AOT Compilation** | AOT compiles to native ARM64 instructions, ensuring locked 60 FPS graphics and native thread isolation. | [`flutter-mobile-tracking.md`](./flutter-mobile-tracking.md) |
+| **Document & Image Ingestion** | Express Server `multer` Streaming | **AWS S3 Direct Presigned URLs** | S3 direct uploads bypass backend nodes entirely, preserving 100% server throughput (0 KB server RAM). | [`aws-s3-presigned-urls.md`](./aws-s3-presigned-urls.md) |
+| **Logging & Live Tracking** | `console.log` / Unrotated Winston | **Pino 9.5 Asynchronous NDJSON** | Non-blocking asynchronous destination buffers with automated multi-stream file rotation (10MB caps). | [`pino-structured-logging.md`](./pino-structured-logging.md) |
+| **Transactional Email** | Nodemailer (Stateful SMTP Sockets) | **Brevo REST API v3 (Stateless HTTP)** | Stateless HTTPS REST calls eliminate port-blocking drops and maintain high delivery rates. | [`brevo-transactional-email.md`](./brevo-transactional-email.md) |
+| **Driver Phone Verification** | Self-Rolled DB OTP / Mock Gateway | **Twilio Verify v2 Carrier Engine** | SS7 carrier priority routing (<10s delivery) with built-in fraud prevention and rate limiting. | [`twilio-carrier-verify.md`](./twilio-carrier-verify.md) |
+| **Enterprise Portal Auth** | Passwords + JWT in LocalStorage | **FIDO2 / SimpleWebAuthn Passkeys** | Hardware-backed cryptographic key pairs anchored in device TPM/Secure Enclave (phishing immune). | [`biometric-passkeys.md`](./biometric-passkeys.md) |
+| **Password Cryptography** | Bcrypt (Cost 10) / Raw SHA-256 | **Argon2id (Memory-Hard Standard)** | Uses `argon2` (`^0.45.1`) memory-hard Argon2id hashing, rendering GPU/ASIC cracking economically infeasible. | [`argon2id-password-hashing.md`](./argon2id-password-hashing.md) |
 
 ---
 
 ## 3. Modular Proof of Concept (PoC) Specification Index
 
-The complete enterprise feasibility and benchmark analysis is structured across 9 focused, independent specifications located in the [`docs/03-technical/poc/`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/03-technical/poc/) directory:
+The complete enterprise feasibility and benchmark analysis is structured across focused, independent specifications located in the [`docs/poc/`](./) directory:
 
-1. **[`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md)**  
+1. **[`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md)**  
    *Executive Architecture Strategy, System Invariants, and Technology Selection Framework.*
-2. **[`flutter-mobile-tracking.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/flutter-mobile-tracking.md)**  
+2. **[`flutter-mobile-tracking.md`](./flutter-mobile-tracking.md)**  
    *Flutter 3.x Mobile Engine: ARM64 AOT Compilation, Hardware Impeller 60 FPS, SQLite Offline Queue, and Resilient Background GPS Live Tracking.*
-3. **[`postgresql-relational-acid.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/postgresql-relational-acid.md)**  
-   *PostgreSQL 15 + Prisma ORM: Relational ACID Invariance, `DECIMAL(12, 2)` Monetary Math, Row Locking (`FOR UPDATE`), and Atomic 85/15 Settlement.*
-4. **[`aws-s3-presigned-urls.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/aws-s3-presigned-urls.md)**  
+3. **[`postgresql-relational-acid.md`](./postgresql-relational-acid.md)**  
+   *PostgreSQL 18 + Prisma ORM: Relational ACID Invariance, `DECIMAL(12, 2)` Monetary Math, Row Locking (`FOR UPDATE`), and Decoupled Rate-Card / Credit Settlement.*
+4. **[`aws-s3-presigned-urls.md`](./aws-s3-presigned-urls.md)**  
    *AWS S3 Zero-Hop Storage Engine: Presigned Client-to-Object Uploads via SigV4, 0 KB API Server Memory Footprint, and Cryptographic Checksums.*
-5. **[`biometric-passkeys.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/biometric-passkeys.md)**  
+5. **[`biometric-passkeys.md`](./biometric-passkeys.md)**  
    *SimpleWebAuthn FIDO2 Engine: Hardware-Backed Biometric Authentication for Corporate Portals, TPM Challenge-Response, and Anti-Phishing Security.*
-6. **[`argon2id-password-hashing.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/argon2id-password-hashing.md)**  
+6. **[`argon2id-password-hashing.md`](./argon2id-password-hashing.md)**  
    *Argon2id Cryptographic Hasher: OWASP ASVS v4.0 Memory-Hard Parameters, GPU/ASIC Resistance, and Zero Plaintext Password Leakage.*
-7. **[`pino-structured-logging.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/pino-structured-logging.md)**  
+7. **[`pino-structured-logging.md`](./pino-structured-logging.md)**  
    *Pino 9.5 Logging Subsystem: Non-Blocking High-Throughput NDJSON Live Tracking, Worker Thread Sinks, 4 Dedicated Rotating Log Files, and PII Redaction.*
-8. **[`twilio-carrier-verify.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/twilio-carrier-verify.md)**  
+8. **[`twilio-carrier-verify.md`](./twilio-carrier-verify.md)**  
    *Twilio Verify v2 Phone Engine: SS7 Priority Telecom Routing (<10s OTP delivery), E.164 Phone Normalization, and Zero Plaintext OTP Database Storage.*
-9. **[`brevo-transactional-email.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/brevo-transactional-email.md)**  
+9. **[`brevo-transactional-email.md`](./brevo-transactional-email.md)**  
    *Brevo REST API v3 Direct Mailer: Stateless HTTPS Delivery, Firewall Port-Blocking Immunity, Automated Corporate Invoicing, and Priority Reset Delivery.*
 
 ---
@@ -101,7 +101,7 @@ sequenceDiagram
     participant Flutter as Flutter App (Dart AOT)
     participant API as Central Operations Monolith
     participant S3 as AWS S3 Private Storage
-    participant DB as PostgreSQL 15 (Prisma)
+    participant DB as PostgreSQL 18 (Prisma)
     participant Brevo as Brevo REST API v3
     participant Pino as Pino 9.5 Live Tracking
 
@@ -128,7 +128,7 @@ sequenceDiagram
     Flutter->>S3: Stream raw photo bytes directly to S3 loading dock
 
     Note over Driver,DB: 5. Atomic Settlement & Balance Ledgering (Pillars 1 & 4)
-    Driver->>API: Submit Drop-Off OTP: 8492
+    Driver->>API: Submit Drop-Off OTP: 012345
     API->>DB: BEGIN TRANSACTION (PostgreSQL ACID)
     DB->>DB: Lock trip row: SELECT * FOR UPDATE
     DB->>DB: Compute split: 85% Driver Payout / 15% Platform Commission via Decimal(12, 2)

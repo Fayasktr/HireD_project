@@ -1,50 +1,66 @@
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { INotificationService, noopNotificationService } from '@modules/notifications/index.js';
-import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { INotificationPublisher, noopNotificationService } from '@modules/notifications/index';
+import {
+  ITripActivityLogger,
+  noopTripActivityLogger,
+} from '@shared/ports/trip-activity-logger.port';
+import {
+  ITripSupportContactResolver,
+  noopTripSupportContactResolver,
+  TripSupportContact,
+} from '@shared/ports/trip-support-contact.port';
+import { IDriverTripsRepository } from '../repositories/driver-trips.repository';
 import {
   AddTripExpenseDto,
+  ClosureEvidenceDto,
   CloseSelfieUploadResult,
   CloseTripDto,
-  CreateDriverConcernDto,
+  CustomChecklistItemDto,
   DriverConcern,
   DriverTrip,
   DriverTripsResult,
   ExpenseReceiptUploadResult,
-  RaiseTripConcernDto,
   RequestCloseSelfieUploadDto,
   RequestExpenseReceiptUploadDto,
   RequestStartSelfieUploadDto,
   RequestTripEvidenceUploadDto,
   StartSelfieUploadResult,
   StartTripDto,
+  StagedCloseTripDto,
   SubmitDiscrepancyExplanationDto,
   SubmitDiscrepancyExplanationResult,
+  TripClosureProgress,
   TripEvidenceUploadResult,
   TripHistoryDetails,
   TripHistoryPage,
   TripHistoryQuery,
+  UpdateTripChecklistItemDto,
   VerifyCloseSelfieDto,
-} from '../types/driver-trips.types.js';
-import { DriverConcernService } from './driver-concern.service.js';
-import { DriverTripLifecycleService } from './driver-trip-lifecycle.service.js';
-import { TripCategoryPolicyService } from './trip-category-policy.service.js';
-import { TripExpenseService } from './trip-expense.service.js';
-import { TripHistoryQueryService } from './trip-history-query.service.js';
-import { TripOdometerCrosscheckService } from './trip-odometer-crosscheck.service.js';
-import { TripPresentationMapper } from './trip-presentation.mapper.js';
-import { TripSelfieService } from './trip-selfie.service.js';
-import { TripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { DriverConcernService } from './driver-concern.service';
+import { DriverTripLifecycleService } from './driver-trip-lifecycle.service';
+import { TripCategoryPolicyService } from './trip-category-policy.service';
+import { TripExpenseService } from './trip-expense.service';
+import { TripHistoryQueryService } from './trip-history-query.service';
+import { TripOdometerCrosscheckService } from './trip-odometer-crosscheck.service';
+import { TripPresentationMapper } from './trip-presentation.mapper';
+import { TripSelfieService } from './trip-selfie.service';
+import { TripStatePolicy } from './trip-state.policy';
 
 export interface IDriverTripsService {
   getMyTrips(driverId: string): Promise<DriverTripsResult>;
-  raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void>;
+  getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null>;
   requestStartSelfieUpload(driverId: string, tripId: string, dto: RequestStartSelfieUploadDto): Promise<StartSelfieUploadResult>;
   requestCloseSelfieUpload(driverId: string, tripId: string, dto: RequestCloseSelfieUploadDto): Promise<CloseSelfieUploadResult>;
   requestEvidenceUpload(driverId: string, tripId: string, dto: RequestTripEvidenceUploadDto): Promise<TripEvidenceUploadResult>;
   verifyCloseSelfie(driverId: string, tripId: string, dto: VerifyCloseSelfieDto): Promise<void>;
   startTrip(driverId: string, tripId: string, dto: StartTripDto): Promise<DriverTrip>;
-  closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip>;
+  saveChecklistItem(driverId: string, tripId: string, dto: UpdateTripChecklistItemDto): Promise<CustomChecklistItemDto[]>;
+  closeTrip(driverId: string, tripId: string, dto: CloseTripDto | StagedCloseTripDto): Promise<DriverTrip>;
+  confirmZeroExpenses(driverId: string, tripId: string): Promise<TripClosureProgress>;
+  saveClosureEvidence(driverId: string, tripId: string, dto: ClosureEvidenceDto): Promise<TripClosureProgress>;
+  requestClosureOtp(driverId: string, tripId: string): Promise<TripClosureProgress>;
   submitDiscrepancyExplanation(
     driverId: string,
     tripId: string,
@@ -52,7 +68,6 @@ export interface IDriverTripsService {
   ): Promise<SubmitDiscrepancyExplanationResult>;
   requestExpenseReceiptUpload(driverId: string, tripId: string, dto: RequestExpenseReceiptUploadDto): Promise<ExpenseReceiptUploadResult>;
   addExpense(driverId: string, tripId: string, dto: AddTripExpenseDto): Promise<void>;
-  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern>;
   getConcern(driverId: string, concernId: string): Promise<DriverConcern>;
   getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage>;
   getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails>;
@@ -69,8 +84,10 @@ export class DriverTripsService implements IDriverTripsService {
     repository: IDriverTripsRepository,
     storage: PrivateObjectStorage,
     now: () => Date = () => new Date(),
-    notificationService: INotificationService = noopNotificationService,
+    notificationService: INotificationPublisher = noopNotificationService,
     routeDistanceProvider?: IRouteDistanceProvider,
+    activityLogger: ITripActivityLogger = noopTripActivityLogger,
+    supportContactResolver: ITripSupportContactResolver = noopTripSupportContactResolver,
   ) {
     this.selfie = new TripSelfieService(repository, storage);
     this.lifecycle = new DriverTripLifecycleService(
@@ -83,6 +100,8 @@ export class DriverTripsService implements IDriverTripsService {
       new TripOdometerCrosscheckService(),
       notificationService,
       routeDistanceProvider,
+      activityLogger,
+      supportContactResolver,
     );
     this.expense = new TripExpenseService(repository, storage);
     this.concern = new DriverConcernService(repository);
@@ -93,20 +112,16 @@ export class DriverTripsService implements IDriverTripsService {
     return this.lifecycle.getMyTrips(driverId);
   }
 
+  getTripSupportContact(driverId: string, tripId: string): Promise<TripSupportContact | null> {
+    return this.lifecycle.getTripSupportContact(driverId, tripId);
+  }
+
   getHistory(driverId: string, query: TripHistoryQuery): Promise<TripHistoryPage> {
     return this.history.getHistory(driverId, query);
   }
 
   getHistoryDetails(driverId: string, tripId: string): Promise<TripHistoryDetails> {
     return this.history.getHistoryDetails(driverId, tripId);
-  }
-
-  raiseConcern(driverId: string, tripId: string, dto: RaiseTripConcernDto): Promise<void> {
-    return this.concern.raiseConcern(driverId, tripId, dto);
-  }
-
-  createConcern(driverId: string, tripId: string, dto: CreateDriverConcernDto): Promise<DriverConcern> {
-    return this.concern.createConcern(driverId, tripId, dto);
   }
 
   getConcern(driverId: string, concernId: string): Promise<DriverConcern> {
@@ -133,6 +148,10 @@ export class DriverTripsService implements IDriverTripsService {
     return this.lifecycle.startTrip(driverId, tripId, dto);
   }
 
+  saveChecklistItem(driverId: string, tripId: string, dto: UpdateTripChecklistItemDto): Promise<CustomChecklistItemDto[]> {
+    return this.lifecycle.saveChecklistItem(driverId, tripId, dto);
+  }
+
   requestCloseSelfieUpload(
     driverId: string,
     tripId: string,
@@ -141,8 +160,20 @@ export class DriverTripsService implements IDriverTripsService {
     return this.selfie.requestCloseSelfieUpload(driverId, tripId, dto);
   }
 
-  closeTrip(driverId: string, tripId: string, dto: CloseTripDto): Promise<DriverTrip> {
+  closeTrip(driverId: string, tripId: string, dto: CloseTripDto | StagedCloseTripDto): Promise<DriverTrip> {
     return this.lifecycle.closeTrip(driverId, tripId, dto);
+  }
+
+  confirmZeroExpenses(driverId: string, tripId: string): Promise<TripClosureProgress> {
+    return this.lifecycle.confirmZeroExpenses(driverId, tripId);
+  }
+
+  saveClosureEvidence(driverId: string, tripId: string, dto: ClosureEvidenceDto): Promise<TripClosureProgress> {
+    return this.lifecycle.saveClosureEvidence(driverId, tripId, dto);
+  }
+
+  requestClosureOtp(driverId: string, tripId: string): Promise<TripClosureProgress> {
+    return this.lifecycle.requestClosureOtp(driverId, tripId);
   }
 
   submitDiscrepancyExplanation(

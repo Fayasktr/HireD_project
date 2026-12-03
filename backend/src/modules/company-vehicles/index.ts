@@ -1,15 +1,25 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { CompanyVehiclesController } from './controllers/company-vehicles.controller.js';
-import { PrismaCompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
-import type { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository.js';
-import { createCompanyVehiclesRouter } from './routes/company-vehicles.routes.js';
-import { CompanyVehiclesService, type ICompanyVehiclesService } from './services/company-vehicles.service.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { CompanyVehiclesController } from './controllers/company-vehicles.controller';
+import { PrismaCompanyVehiclesRepository } from './repositories/company-vehicles.repository';
+import type { ICompanyVehiclesRepository } from './repositories/company-vehicles.repository';
+import { createCompanyVehiclesRouter } from './routes/company-vehicles.routes';
+import { CompanyVehiclesService, type ICompanyVehiclesService } from './services/company-vehicles.service';
 
-export type { ICompanyVehiclesRepository, CompanyVehicleDeletionResult } from './repositories/company-vehicles.repository.js';
-export type { ICompanyVehiclesService } from './services/company-vehicles.service.js';
-export * from './types/company-vehicles.types.js';
-export { createCompanyVehicleSchema, listCompanyVehiclesSchema, updateCompanyVehicleSchema, vehicleIdParamSchema } from './validations/company-vehicles.validation.js';
+export type {
+  ICompanyVehiclesRepository,
+  ICompanyVehicleLookupRepository,
+  CompanyVehicleDeletionResult,
+} from './repositories/company-vehicles.repository';
+export type { ICompanyVehiclesService } from './services/company-vehicles.service';
+export * from './types/company-vehicles.types';
+export {
+  createCompanyVehicleSchema,
+  inlineCompanyVehicleSchema,
+  listCompanyVehiclesSchema,
+  updateCompanyVehicleSchema,
+  vehicleIdParamSchema,
+} from './validations/company-vehicles.validation';
 
 export interface CompanyVehiclesModule {
   repository: ICompanyVehiclesRepository;

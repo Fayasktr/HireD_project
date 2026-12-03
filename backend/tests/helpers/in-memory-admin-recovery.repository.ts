@@ -1,3 +1,4 @@
+import { ConflictError, ForbiddenError } from '@shared/errors/app.error';
 /**
  * ==============================================================================
  * In-Memory Admin Recovery Repository Test Helper (ADM-026 through ADM-030)
@@ -15,11 +16,27 @@ import {
   CancelTripRepoInput,
   RecoverTripRepoInput,
   RescueDriverSummaryDto,
-} from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
+} from '../../src/modules/admin-recovery/types/admin-recovery.types';
 
 export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository {
   public trips = new Map<string, AdminTripRecoveryEntity>();
   public drivers = new Map<string, RescueDriverSummaryDto>();
+
+  public async cancelOrderAfterAttempt(tripId: string, _reason: string, _adminId: string, regionIds?: string[]) {
+    const trip = this.trips.get(tripId);
+    const order = trip?.order;
+    if (!trip || !order || !['FAILED', 'CANCELLED'].includes(trip.status)) {
+      throw new ConflictError('Only the current failed or cancelled B2B attempt can cancel its order.');
+    }
+    if (regionIds && (!trip.pickupRegionId || !regionIds.includes(trip.pickupRegionId))) {
+      throw new ForbiddenError('You do not have access to this order and trip region.');
+    }
+    if (!['DRIVER_ASSIGNED', 'ONGOING'].includes(order.status)) {
+      throw new ConflictError('Order no longer has an active attempt.');
+    }
+    order.status = 'CANCELLED';
+    return { orderId: order.id, orderCode: order.code, companyId: order.companyId };
+  }
 
   public clear(): void {
     this.trips.clear();
@@ -204,7 +221,8 @@ export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository
     const rescueTrip: AdminTripRecoveryEntity = {
       id: rescueId,
       code: input.rescueTripCode,
-      orderId: null,
+      orderId: parent.orderId,
+      pickupRegionId: parent.pickupRegionId,
       parentTripId: parentTripId,
       driverId: input.rescueDriverId,
       status: 'ASSIGNED',
@@ -248,6 +266,7 @@ export class InMemoryAdminRecoveryRepository implements IAdminRecoveryRepository
 
     const updatedParent: AdminTripRecoveryEntity = {
       ...parent,
+      orderId: null,
       requiresRescueDriver: false,
       notes: parentCombinedNotes,
       updatedAt: new Date(),

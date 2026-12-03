@@ -3,7 +3,7 @@ import {
   OrderAttemptTreeDbRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   driverUserSelect,
   flattenDriverIdentity,
@@ -11,7 +11,7 @@ import {
   flattenTripChildren,
   orderChildrenInclude,
   tripChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
 
 export async function findOrderAttemptTree(
   prisma: PrismaClient,
@@ -103,9 +103,10 @@ export async function findOrderAttemptTree(
 export async function findOrderRecoveryTree(
   prisma: PrismaClient,
   orderId: string,
+  regionIds?: string[],
 ): Promise<OrderRecoveryTreeDbRecord | null> {
   const order = await prisma.order.findUnique({
-    where: { id: orderId },
+    where: { id: orderId, ...(regionIds && { pickupRegionId: { in: regionIds } }) },
     include: {
       ...orderChildrenInclude,
       company: { select: { id: true, companyName: true } },
@@ -117,8 +118,12 @@ export async function findOrderRecoveryTree(
   const flat = flattenOrderChildren(order);
   const orderVehicleRegistration = flat.vehicle?.registrationNumber ?? null;
 
-  const rootTripRaw = await prisma.trip.findFirst({
-    where: { orderId: order.id },
+  const attempts = await prisma.trip.findMany({
+    where: {
+      OR: [{ orderId: order.id }, { recoveryOrderId: order.id }],
+      ...(regionIds && { pickupRegionId: { in: regionIds } }),
+    },
+    orderBy: { createdAt: 'asc' },
     include: {
       ...tripChildrenInclude,
       driver: { select: driverUserSelect },
@@ -127,18 +132,19 @@ export async function findOrderRecoveryTree(
   });
 
   const mapTripRecord = (
-    raw: NonNullable<typeof rootTripRaw>,
+    raw: (typeof attempts)[number],
     vehicleNumberDisplay: string | null = null,
   ): OrderRecoveryTreeDbTripRecord => {
     const tripFlat = flattenTripChildren(raw);
     const driverFlat = flattenDriverIdentity(raw.driver)!;
+    const recovery = raw.recoveryDetails as Record<string, unknown> | null;
     return {
       id: raw.id,
       code: raw.code,
       status: raw.status,
       outcome: tripFlat.outcome ?? null,
       driverId: raw.driverId,
-      parentTripId: null,
+      parentTripId: raw.parentTripId,
       scheduledAt: raw.scheduledAt,
       startedAt: tripFlat.startedAt,
       completedAt: tripFlat.completedAt,
@@ -147,13 +153,13 @@ export async function findOrderRecoveryTree(
       startLongitude: tripFlat.startLongitude,
       endLatitude: tripFlat.endLatitude,
       endLongitude: tripFlat.endLongitude,
-      strandedLatitude: null,
-      strandedLongitude: null,
-      requiresRescueDriver: false,
-      interruptionReason: null,
-      interruptedAt: null,
-      dispositionCode: null,
-      cargoStatus: null,
+      strandedLatitude: typeof recovery?.strandedLatitude === 'number' ? recovery.strandedLatitude : null,
+      strandedLongitude: typeof recovery?.strandedLongitude === 'number' ? recovery.strandedLongitude : null,
+      requiresRescueDriver: typeof recovery?.requiresRescueDriver === 'boolean' ? recovery.requiresRescueDriver : false,
+      interruptionReason: typeof recovery?.interruptionReason === 'string' ? recovery.interruptionReason : null,
+      interruptedAt: typeof recovery?.interruptedAt === 'string' ? new Date(recovery.interruptedAt) : null,
+      dispositionCode: typeof recovery?.dispositionCode === 'string' ? recovery.dispositionCode : null,
+      cargoStatus: typeof recovery?.cargoStatus === 'string' ? recovery.cargoStatus : null,
       notes: raw.notes,
       closureNote: tripFlat.closureNote,
       driver: {
@@ -200,10 +206,13 @@ export async function findOrderRecoveryTree(
       : null,
   };
 
-  if (!rootTripRaw) {
-    return { ...baseOrder, rootTrip: null, allTrips: [] };
-  }
-
-  const rootTrip = mapTripRecord(rootTripRaw, orderVehicleRegistration);
-  return { ...baseOrder, rootTrip, allTrips: [rootTrip] };
+  const visibleIds = new Set(attempts.map((attempt) => attempt.id));
+  const allTrips = attempts.map((attempt, index) => {
+    const mapped = mapTripRecord(attempt, orderVehicleRegistration);
+    if (regionIds && mapped.parentTripId && !visibleIds.has(mapped.parentTripId)) {
+      mapped.parentTripId = attempts[index - 1]?.id ?? null;
+    }
+    return mapped;
+  });
+  return { ...baseOrder, rootTrip: allTrips.find((trip) => !trip.parentTripId) ?? null, allTrips };
 }

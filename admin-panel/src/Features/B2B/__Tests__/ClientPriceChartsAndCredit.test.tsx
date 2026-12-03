@@ -10,6 +10,8 @@ import { server } from '@/Test/Setup'
 import { http, HttpResponse } from 'msw'
 import { OrderStatusBadge } from '@/Features/Orders/Components/OrderStatusBadge'
 import { OrderCardActions } from '@/Features/Orders/Components/OrderCardActions'
+import { AcceptOrderModal } from '@/Features/Orders/Components/AcceptOrderModal'
+import { RejectOrderModal } from '@/Features/Orders/Components/RejectOrderModal'
 import type { Order } from '@/Features/Orders/Types'
 
 function renderApp(initialPath = '/companies') {
@@ -126,7 +128,7 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument()
   })
 
-  it('renders Revolving Credit Status Card in Company Detail Drawer and allows updating limit', async () => {
+  it('renders Client Per-Km Rate Chart Card in Company Detail Drawer and opens override modal', async () => {
     const user = userEvent.setup()
     renderApp('/companies')
 
@@ -245,6 +247,56 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     })
   })
 
+  it('displays Waiting for Confirmation banner when a credit limit approval is pending', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid_accounts_token',
+      expiresIn: 900,
+      admin: {
+        id: 'acc_001',
+        email: 'accounts@hired.com',
+        name: 'Finance Accounts',
+        role: 'ACCOUNTS',
+        isSuperAdmin: false,
+        canViewPrices: true,
+      },
+    })
+
+    server.use(
+      http.get('/api/v1/staff/approvals', () =>
+        HttpResponse.json({
+          status: 'success',
+          data: {
+            items: [
+              {
+                id: 'apr_credit_01',
+                requestType: 'COMPANY_CREDIT_LIMIT',
+                targetType: 'COMPANY',
+                targetId: 'cmp_001',
+                requestedById: 'acc_001',
+                reviewedById: null,
+                status: 'PENDING',
+                payloadJson: { creditLimit: 750000 },
+                rejectionReason: null,
+                reviewedAt: null,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+            page: 1,
+            limit: 100,
+            total: 1,
+          },
+        })
+      )
+    )
+
+    renderApp('/companies/cmp_001')
+
+    expect(await screen.findByText(/Waiting for Confirmation/i)).toBeInTheDocument()
+    expect(screen.getByText(/Proposed credit limit:/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View in Approvals/i })).toHaveAttribute('href', '/approvals')
+  })
+
   it('renders HELD_FOR_CREDIT_APPROVAL badge and actions correctly', () => {
     // 1. Badge rendering
     const { unmount } = render(
@@ -294,4 +346,230 @@ describe('Workstream 3: Client Per-Km Price Charts & Revolving Credit Limits (FR
     expect(screen.getByRole('button', { name: /Approve \(Credit Override\)/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Decline/i })).toBeInTheDocument()
   })
+
+  it('routes HELD_FOR_CREDIT_APPROVAL approve and decline modals to credit-decision endpoint', async () => {
+    const user = userEvent.setup()
+    let capturedCreditDecision: Record<string, unknown> | null = null
+    let acceptCalled = false
+    let rejectCalled = false
+
+    server.use(
+      http.post('/api/v1/staff/orders/:id/accept', () => {
+        acceptCalled = true
+        return HttpResponse.json({ status: 'error', message: 'Should not call accept' }, { status: 400 })
+      }),
+      http.post('/api/v1/staff/orders/:id/reject', () => {
+        rejectCalled = true
+        return HttpResponse.json({ status: 'error', message: 'Should not call reject' }, { status: 400 })
+      }),
+      http.post('/api/v1/staff/orders/:id/credit-decision', async ({ request, params }) => {
+        capturedCreditDecision = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          status: 'success',
+          data: {
+            id: params.id,
+            code: 'ORD-1001',
+            status: capturedCreditDecision.action === 'APPROVE' ? 'ACCEPTED' : 'REJECTED',
+            isCreditHeld: false,
+            creditHeldReason: null,
+            decision: capturedCreditDecision.action,
+            reason: capturedCreditDecision.reason,
+            decidedByAdminId: 'admin-1',
+          },
+        })
+      }),
+    )
+
+    const heldOrder: Order = {
+      id: 'a9a5796b-f274-4194-aea7-388af4e7b94b',
+      orderCode: 'ORD-1001',
+      companyId: 'cmp_001',
+      companyName: 'Metro Retail Pvt Ltd',
+      contactName: 'John Doe',
+      contactPhone: '9876543210',
+      source: 'B2B_PORTAL',
+      pickupAddress: 'Whitefield, Bengaluru',
+      pickupLatitude: 12.9716,
+      pickupLongitude: 77.5946,
+      dropAddress: 'Electronic City, Bengaluru',
+      dropLatitude: 12.8452,
+      dropLongitude: 77.6602,
+      vehicleNeeded: 'SEDAN',
+      goodsType: 'PARCEL',
+      cargoWeightKg: 10,
+      distanceKm: 28,
+      etaMinutes: 45,
+      scheduledDate: '2026-11-25',
+      scheduledTime: '10:00',
+      amount: 1500,
+      fare: 1500,
+      status: 'HELD_FOR_CREDIT_APPROVAL',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <AcceptOrderModal order={heldOrder} isOpen={true} onClose={() => {}} />
+      </QueryClientProvider>,
+    )
+
+    await user.type(
+      screen.getByLabelText(/Credit Override Reason/i),
+      'Director confirmed payment transfer',
+    )
+    await user.click(screen.getByRole('button', { name: /Approve Credit Override/i }))
+
+    await waitFor(() => {
+      expect(capturedCreditDecision).toEqual({
+        action: 'APPROVE',
+        reason: 'Director confirmed payment transfer',
+        amount: 1500,
+      })
+    })
+    expect(acceptCalled).toBe(false)
+    unmount()
+
+    capturedCreditDecision = null
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RejectOrderModal order={heldOrder} isOpen={true} onClose={() => {}} />
+      </QueryClientProvider>,
+    )
+
+    await user.type(
+      screen.getByLabelText(/Reason for Declining/i),
+      'Credit exposure exceeds policy threshold',
+    )
+    await user.click(screen.getByRole('button', { name: /Decline Order/i }))
+
+    await waitFor(() => {
+      expect(capturedCreditDecision).toEqual({
+        action: 'REJECT',
+        reason: 'Credit exposure exceeds policy threshold',
+      })
+    })
+    expect(rejectCalled).toBe(false)
+  })
+
+  it('records a PARTIAL_PAYMENT credit adjustment and views paginated Credit History with type filter', async () => {
+    const user = userEvent.setup()
+    let capturedAdjustmentBody: Record<string, unknown> | null = null
+    let capturedHistoryUrl: string | null = null
+
+    server.use(
+      http.post('/api/v1/staff/companies/:id/credit/adjustments', async ({ request, params }) => {
+        capturedAdjustmentBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          {
+            success: true,
+            statusCode: 201,
+            message: 'Credit adjustment applied successfully.',
+            data: {
+              companyId: params.id,
+              credit: {
+                creditLimit: 150000,
+                usedCredit: 0,
+                reservedCredit: 10000,
+                availableCredit: 140000,
+                isCreditExceeded: false,
+              },
+            },
+          },
+          { status: 201 }
+        )
+      }),
+      http.get('/api/v1/staff/companies/:id/credit/history', ({ request, params }) => {
+        capturedHistoryUrl = request.url
+        const url = new URL(request.url)
+        const type = url.searchParams.get('type')
+        const items =
+          type === 'PARTIAL_PAYMENT'
+            ? [
+                {
+                  id: 'led_2',
+                  companyId: params.id,
+                  type: 'PARTIAL_PAYMENT',
+                  amount: 25000,
+                  previousLimit: 150000,
+                  newLimit: 150000,
+                  previousUsed: 25000,
+                  newUsed: 0,
+                  previousReserved: 10000,
+                  newReserved: 10000,
+                  referenceId: 'UTR-9988',
+                  reason: 'NEFT partial settlement',
+                  createdAt: '2026-11-26T10:15:00.000Z',
+                },
+              ]
+            : [
+                {
+                  id: 'led_1',
+                  companyId: params.id,
+                  type: 'INITIAL_LIMIT',
+                  amount: 150000,
+                  previousLimit: 0,
+                  newLimit: 150000,
+                  previousUsed: 0,
+                  newUsed: 0,
+                  previousReserved: 0,
+                  newReserved: 0,
+                  referenceId: null,
+                  reason: 'Initial onboarding credit limit',
+                  createdAt: '2026-11-25T10:00:00.000Z',
+                },
+              ]
+        return HttpResponse.json({
+          success: true,
+          statusCode: 200,
+          data: {
+            items,
+            pagination: { page: 1, limit: 10, total: items.length, totalPages: 1 },
+          },
+        })
+      })
+    )
+
+    renderApp('/companies')
+
+    const viewButtons = await screen.findAllByRole('button', { name: /^View$/i })
+    await user.click(viewButtons[0])
+
+    // 1. Open Record Adjustment Modal
+    const recordBtn = await screen.findByRole('button', { name: /Record Adjustment/i })
+    await user.click(recordBtn)
+
+    expect(await screen.findByRole('heading', { name: /Record Credit Adjustment/i })).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Amount \(INR\)/i), '25000')
+    await user.type(screen.getByLabelText(/Reference ID/i), 'UTR-9988')
+    await user.type(screen.getByLabelText(/Adjustment Reason/i), 'NEFT partial settlement')
+
+    await user.click(screen.getByRole('button', { name: /Apply Adjustment/i }))
+
+    await waitFor(() => {
+      expect(capturedAdjustmentBody).toEqual({
+        type: 'PARTIAL_PAYMENT',
+        amount: 25000,
+        referenceId: 'UTR-9988',
+        reason: 'NEFT partial settlement',
+      })
+    })
+
+    // 2. Open Credit History Modal and filter by PARTIAL_PAYMENT
+    const historyBtn = await screen.findByRole('button', { name: /Credit History/i })
+    await user.click(historyBtn)
+
+    expect(await screen.findByText(/Initial onboarding credit limit/i)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText(/Filter ledger by event type/i), 'PARTIAL_PAYMENT')
+
+    await waitFor(() => {
+      expect(capturedHistoryUrl).toContain('type=PARTIAL_PAYMENT')
+    })
+    expect(await screen.findByText(/NEFT partial settlement/i)).toBeInTheDocument()
+  }, 15000)
 })

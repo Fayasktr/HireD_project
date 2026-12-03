@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { applicationDefault, cert, getApps, initializeApp, App } from 'firebase-admin/app';
 import { getAuth, Auth } from 'firebase-admin/auth';
-import { getMessaging, Messaging } from 'firebase-admin/messaging';
-import { logger } from '../shared/utils/logger.util.js';
+import { getMessaging } from 'firebase-admin/messaging';
+import { logger } from '../shared/utils/logger.util';
 
 function resolveCredential() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
@@ -74,6 +74,6 @@ function initializeFirebaseApp(): App | null {
 const app = initializeFirebaseApp();
 
 export const firebaseAuth = app ? getAuth(app) : (null as unknown as Auth);
-export const firebaseMessaging = app ? getMessaging(app) : (null as unknown as Messaging);
+export const firebaseMessaging = app ? getMessaging(app) : null;
 
 

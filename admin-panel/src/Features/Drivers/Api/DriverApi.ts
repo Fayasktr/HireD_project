@@ -1,6 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
-import { DRIVER_ENDPOINTS } from './DriverEndpoints'
+import { DRIVER_ENDPOINTS } from './Endpoints'
 import type {
   Driver,
   DriverListParams,
@@ -50,6 +50,7 @@ export function normalizeDriver(raw: unknown): Driver {
   const tripAssignedDates = Array.isArray(r.tripAssignedDates)
     ? (r.tripAssignedDates as unknown[]).map(String)
     : []
+  const completedTripsCount = (r.fleetStats as { completedTripsCount?: unknown } | null)?.completedTripsCount
 
   const rawAssigned =
     (Array.isArray(r.assignedRegions) && r.assignedRegions) ||
@@ -93,6 +94,7 @@ export function normalizeDriver(raw: unknown): Driver {
     profileImageUrl,
     unavailableDates,
     tripAssignedDates,
+    totalTrips: typeof completedTripsCount === 'number' ? completedTripsCount : r.totalTrips,
     assignedRegions:
       assignedRegions.length > 0
         ? assignedRegions
@@ -232,7 +234,7 @@ export const driverApi = {
           : typeof rawSummary.correctionsNeeded === 'number'
           ? (rawSummary.correctionsNeeded as number)
           : items.filter((d: Driver) =>
-              d.documents?.some((doc) => doc.status === 'RE_UPLOADED' || doc.status === 'REJECTED')
+              d.documents?.some((doc) => doc.status === 'REJECTED')
             ).length
 
       const totalOnboarding =
@@ -276,7 +278,14 @@ export const driverApi = {
   getDriverById: async (id: string): Promise<Driver> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BY_ID(id))
-      return normalizeDriver(res.data?.data?.driver || res.data?.data || res.data)
+      const detail = res.data?.data || res.data
+      const driver = normalizeDriver(detail?.driver || detail)
+      return {
+        ...driver,
+        totalTrips: detail?.fleetReadiness?.totalTripsCount ?? driver.totalTrips,
+        completedTrips: detail?.fleetReadiness?.totalCompletedTripsCount ?? driver.completedTrips,
+        ongoingTrips: detail?.fleetReadiness?.activeOngoingTripsCount ?? driver.ongoingTrips,
+      }
     } catch (err) {
       throw toApiError(err)
     }
@@ -414,12 +423,14 @@ export const driverApi = {
     }
   },
 
-  getDriverBankDetails: async (driverId: string): Promise<DriverBankDetails> => {
+  getDriverBankDetails: async (driverId: string): Promise<DriverBankDetails | null> => {
     try {
       const res = await httpClient.get(DRIVER_ENDPOINTS.DRIVER_BANK(driverId))
       return res.data?.data || res.data
     } catch (err) {
-      throw toApiError(err)
+      const apiErr = toApiError(err)
+      if (apiErr.status === 404) return null
+      throw apiErr
     }
   },
 

@@ -9,8 +9,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { createAdminOrderSchema } from '../../src/modules/admin-orders/validations/admin-orders.validation.js';
-import { OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { createAdminOrderSchema } from '../../src/modules/admin-orders/validations/admin-orders.validation';
+import { OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types';
 
 describe('createAdminOrderSchema Validation Unit Tests (ADM-012)', () => {
   const getValidPayload = () => ({
@@ -29,7 +29,6 @@ describe('createAdminOrderSchema Validation Unit Tests (ADM-012)', () => {
     contactName: 'Suresh Babu (Port Agent)',
     contactPhone: '+919447123456',
     notes: 'Container seal #8912. Urgent clearance.',
-    tripType: 'POINT_TO_POINT',
     amount: 3500.0,
   });
 
@@ -42,7 +41,7 @@ describe('createAdminOrderSchema Validation Unit Tests (ADM-012)', () => {
     expect(parsed.scheduledAt).toBeInstanceOf(Date);
     expect(parsed.scheduledAt.toISOString()).toBe('2026-10-21T06:00:00.000Z');
     expect(parsed.amount).toBe(3500.0);
-    expect(parsed.tripType).toBe('POINT_TO_POINT');
+    expect('tripType' in parsed).toBe(false);
     expect(parsed.automatic).toBe(false);
     expect(parsed.isElectric).toBe(false);
   });
@@ -64,7 +63,7 @@ describe('createAdminOrderSchema Validation Unit Tests (ADM-012)', () => {
 
     const parsed = createAdminOrderSchema.parse(payload);
     expect(parsed.source).toBe(OrderSource.PHONE_WHATSAPP);
-    expect(parsed.tripType).toBe('POINT_TO_POINT');
+    expect('tripType' in parsed).toBe(false);
     expect(parsed.automatic).toBe(false);
     expect(parsed.isElectric).toBe(false);
     expect(parsed.notes).toBeUndefined();

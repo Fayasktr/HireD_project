@@ -57,6 +57,7 @@ export function useMyRequestsPageState() {
   // Committed only when the user explicitly clicks "Apply & View"
   const [appliedFilters, setAppliedFilters] = useState<FilterValues>({
     status: 'ALL',
+    category: 'ALL',
     vehicleId: '',
     dateFilterMode: 'all',
     customDate: '',
@@ -82,6 +83,7 @@ export function useMyRequestsPageState() {
   // Active filters count for toolbar badge
   const activeFilterCount =
     (selectedStatusTab !== 'ALL' ? 1 : 0) +
+    (appliedFilters.category && appliedFilters.category !== 'ALL' ? 1 : 0) +
     (appliedFilters.vehicleId ? 1 : 0) +
     (effectiveDate ? 1 : 0) +
     (appliedFilters.pageSize !== 5 ? 1 : 0);
@@ -98,6 +100,10 @@ export function useMyRequestsPageState() {
       params.status = apiStatus;
     }
 
+    if (appliedFilters.category && appliedFilters.category !== 'ALL') {
+      params.category = appliedFilters.category;
+    }
+
     if (effectiveDate) {
       params.date = effectiveDate;
     }
@@ -110,6 +116,7 @@ export function useMyRequestsPageState() {
   }, [
     currentPage,
     appliedFilters.pageSize,
+    appliedFilters.category,
     selectedStatusTab,
     effectiveDate,
     appliedFilters.vehicleId,
@@ -165,6 +172,7 @@ export function useMyRequestsPageState() {
     () => ({
       all: totalAll,
       received: statusCounts?.RECEIVED ?? 0,
+      heldForCreditApproval: statusCounts?.HELD_FOR_CREDIT_APPROVAL ?? 0,
       accepted: statusCounts?.ACCEPTED ?? 0,
       driverAssigned: statusCounts?.DRIVER_ASSIGNED ?? 0,
       ongoing: statusCounts?.ONGOING ?? 0,
@@ -242,18 +250,32 @@ export function useMyRequestsPageState() {
   };
 
   const handleApplyFilters = (newFilters: FilterValues) => {
-    if (newFilters.status) {
-      setSelectedStatusTab(newFilters.status as RequestStatus);
-    }
-    setAppliedFilters(newFilters);
+    setSelectedStatusTab((newFilters.status || 'ALL') as RequestStatus);
+    setAppliedFilters({
+      ...newFilters,
+      status: newFilters.status || 'ALL',
+      category: newFilters.category || 'ALL',
+    });
     setCurrentPage(1);
     setIsFilterDrawerOpen(false);
+  };
+
+  const handleClearStatusFilter = () => {
+    setSelectedStatusTab('ALL');
+    setAppliedFilters((prev) => ({ ...prev, status: 'ALL' }));
+    setCurrentPage(1);
+  };
+
+  const handleClearCategoryFilter = () => {
+    setAppliedFilters((prev) => ({ ...prev, category: 'ALL' }));
+    setCurrentPage(1);
   };
 
   const handleResetAllFilters = () => {
     setSelectedStatusTab('ALL');
     setAppliedFilters({
       status: 'ALL',
+      category: 'ALL',
       vehicleId: '',
       dateFilterMode: 'all',
       customDate: '',
@@ -312,6 +334,8 @@ export function useMyRequestsPageState() {
     handleRebookSlot,
     handleEditRequest,
     handleApplyFilters,
+    handleClearStatusFilter,
+    handleClearCategoryFilter,
     handleResetAllFilters,
   };
 }

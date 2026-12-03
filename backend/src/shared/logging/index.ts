@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import pino from 'pino';
-import { env } from '../../config/env.config.js';
+import { env } from '../../config/env.config';
 import {
   buildMultiStreams,
   ensureLogsDirectory,
@@ -17,7 +17,7 @@ import {
   exceptionsLogPath,
   loggingStreams,
   loggingPaths,
-} from './logger.streams.js';
+} from './logger.streams';
 import {
   registerGlobalExceptionHandlers,
   unregisterGlobalExceptionHandlers,
@@ -25,8 +25,8 @@ import {
   handleUnhandledRejection,
   serializeError,
   safeStringify,
-} from './logger.handlers.js';
-import type { LoggingSubsystem } from './logger.types.js';
+} from './logger.handlers';
+import type { LoggingSubsystem } from './logger.types';
 
 // Build multi-stream destination based on environment (Console Pretty / Raw NDJSON / Silent Test)
 const multiStream = buildMultiStreams(

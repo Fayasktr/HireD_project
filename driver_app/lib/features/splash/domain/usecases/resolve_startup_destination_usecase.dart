@@ -18,7 +18,7 @@ import 'package:driver_app/features/splash/domain/entities/startup_destination.d
 /// - Onboarding token present (register or pending login) → status API
 /// - Logged in + access token + [onboardingCompleted] → home (ACTIVE fast path)
 /// - Logged in + access token + incomplete local → status API, then map
-/// - API unavailable → local flag order (profile → vehicle → location → docs)
+/// - API unavailable → local flag order (profile → address → vehicle → location → docs)
 /// - Pending onboarding without [didProfileUpdated] → profile picture (app-local)
 /// - Docs submitted / review / ACTIVE with onboarding bearer + no bank → bank
 class ResolveStartupDestinationUseCase {
@@ -102,6 +102,10 @@ class ResolveStartupDestinationUseCase {
     if (!await local.isProfilePictureUploaded()) {
       return const GoToProfilePicture();
     }
+    // Prefer server `addressCompleted` after sync; local flag is offline cache.
+    if (!status.addressCompleted) {
+      return const GoToAddressDetails();
+    }
 
     final next = (status.nextStep ?? '').toUpperCase();
 
@@ -109,6 +113,9 @@ class ResolveStartupDestinationUseCase {
         next.contains('PHOTO') ||
         next.contains('SELFIE')) {
       return const GoToProfilePicture();
+    }
+    if (next.contains('ADDRESS')) {
+      return const GoToAddressDetails();
     }
     if (next.contains('VEHICLE')) {
       return const GoToVehicleDetails();
@@ -141,8 +148,9 @@ class ResolveStartupDestinationUseCase {
       return docsDest;
     }
 
-    // Docs complete on server — finish payout bank before home.
-    if (!await local.isBankDetailsSaved()) {
+    // Docs complete on server — finish payout bank before home (unless skipped).
+    if (!await local.isBankDetailsSaved() &&
+        !await local.isBankDetailsSkipped()) {
       return const GoToBankDetails();
     }
 
@@ -156,6 +164,9 @@ class ResolveStartupDestinationUseCase {
     }
     if (!await local.isProfilePictureUploaded()) {
       return const GoToProfilePicture();
+    }
+    if (!await local.isAddressSubmitted()) {
+      return const GoToAddressDetails();
     }
     if (!await local.isVehicleDetailsSaved()) {
       return const GoToVehicleDetails();
@@ -184,7 +195,8 @@ class ResolveStartupDestinationUseCase {
     if (!stillOnboarding) {
       return const GoToHome();
     }
-    if (!await local.isBankDetailsSaved()) {
+    if (!await local.isBankDetailsSaved() &&
+        !await local.isBankDetailsSkipped()) {
       return const GoToBankDetails();
     }
     return const GoToHome();

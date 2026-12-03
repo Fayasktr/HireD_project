@@ -6,15 +6,15 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   AdminOrderProps,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -33,7 +33,6 @@ describe('AdminOrdersService.overrideOtpLockout Unit Tests (ADM-025 / US-061)', 
       status: OrderStatus.ACCEPTED,
       source: OrderSource.B2B_PORTAL,
       companyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup A',
       pickupLatitude: 10,
       pickupLongitude: 76,

@@ -20,6 +20,7 @@ class WalletTransactionPreview {
     this.showBalanceAfter = true,
     this.isDebit = false,
     this.isHeld = false,
+    this.isNotCredited = false,
   });
 
   final String tripLabel;
@@ -34,6 +35,7 @@ class WalletTransactionPreview {
   final bool showBalanceAfter;
   final bool isDebit;
   final bool isHeld;
+  final bool isNotCredited;
 
   bool get isSalaryLine => entryType.isSalary;
 }

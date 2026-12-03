@@ -1,6 +1,12 @@
 import crypto from 'node:crypto';
 import { Prisma, PrismaClient, TripPayoutStatus, TripStatus } from '@prisma/client';
-import { NotFoundError } from '@shared/errors/app.error.js';
+import { calculateChartPayout } from '@shared/payout/driver-chart-payout.calculator';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { assertDriverTripSchedule } from '@shared/repositories/driver-trip-schedule.repository';
+import { ACTIVE_TRIP_STATUSES } from '@shared/utils/dashboard-trip-delay.util';
+import { releaseReservedCredit, reserveCompanyCredit } from '@shared/credit/revolving-credit.helper';
+import { buildRouteShortLabel, extractShortPlaceName } from '@shared/location/short-place-name.util';
 import {
   AdminTripEntity,
   CreateDirectTripDto,
@@ -11,39 +17,46 @@ import {
   OrderStatus,
   ReassignedTripDriverDto,
   ReassignTripRepoInput,
-} from '../types/admin-orders.types.js';
+} from '../types/admin-orders.types';
 import {
   orderDomainInclude,
   toOrderDomain,
   toPrismaOrderStatus,
   toTripDomain,
-} from './admin-orders-analytics.repository.js';
+} from './admin-orders-analytics.repository';
 import {
   driverUserSelect,
   flattenDriverIdentity,
   flattenOrderChildren,
   orderChildrenInclude,
-} from './order-nested.helpers.js';
+} from './order-nested.helpers';
+
+const dispatchLeaveSelect = {
+  id: true,
+  forDate: true,
+  responseStatus: true,
+  requestStatus: true,
+} satisfies Prisma.LeaveRequestSelect;
 
 export async function findDriverForDispatch(
   prisma: PrismaClient,
   driverId: string,
+  forDate?: Date,
 ): Promise<DispatchCandidateDriverDto | null> {
   const driver = await prisma.driver.findUnique({
     where: { id: driverId },
     select: {
       ...driverUserSelect,
-      leaveRequests: {
-        select: {
-          id: true,
-          forDate: true,
-          responseStatus: true,
-          requestStatus: true,
-        },
-      },
+      regionId: true,
+      assignedRegions: { select: { regionId: true } },
+      leaveRequests: forDate ? { where: { forDate }, select: dispatchLeaveSelect } : false,
       trips: {
-        where: { status: { in: ['ASSIGNED', 'ONGOING'] } },
-        select: { id: true, status: true, scheduledAt: true },
+        where: { status: { in: ACTIVE_TRIP_STATUSES } },
+        select: {
+          id: true, status: true, scheduledAt: true,
+          execution: { select: { startedAt: true } },
+          route: { select: { etaMinutes: true, destinationLatitude: true, destinationLongitude: true } },
+        },
       },
     },
   });
@@ -58,9 +71,70 @@ export async function findDriverForDispatch(
     phone: flat.phone,
     vehicleNumber: null,
     status: flat.status ?? '',
-    leaveRequests: driver.leaveRequests,
+    regionIds: [...(driver.regionId ? [driver.regionId] : []), ...(driver.assignedRegions ?? []).map(({ regionId }) => regionId)],
+    leaveRequests: driver.leaveRequests ?? [],
     activeTrips: driver.trips,
   };
+}
+
+export async function listCandidateDrivers(
+  prisma: PrismaClient,
+  filter: { forDate: Date; regionId?: string; regionIds?: string[] },
+): Promise<DispatchCandidateDriverDto[]> {
+  const regionFilter = filter.regionId
+    ? {
+        OR: [
+          { regionId: filter.regionId },
+          { assignedRegions: { some: { regionId: filter.regionId } } },
+        ],
+      }
+    : filter.regionIds
+      ? {
+          OR: [
+            { regionId: { in: filter.regionIds } },
+            { assignedRegions: { some: { regionId: { in: filter.regionIds } } } },
+          ],
+        }
+      : {};
+
+  const drivers = await prisma.driver.findMany({
+    where: {
+      status: 'ACTIVE',
+      ...regionFilter,
+    },
+    select: {
+      ...driverUserSelect,
+      driverType: true,
+      leaveRequests: {
+        where: { forDate: filter.forDate },
+        select: dispatchLeaveSelect,
+      },
+      trips: {
+        where: { status: { in: ACTIVE_TRIP_STATUSES } },
+        select: {
+          id: true, code: true, status: true, scheduledAt: true,
+          execution: { select: { startedAt: true } },
+          route: { select: { etaMinutes: true, destinationLatitude: true, destinationLongitude: true } },
+        },
+      },
+    },
+    orderBy: { user: { fullName: 'asc' } },
+  });
+
+  return drivers.map((driver) => {
+    const flat = flattenDriverIdentity(driver)!;
+    return {
+      id: flat.id,
+      driverCode: flat.driverCode,
+      fullName: flat.fullName,
+      phone: flat.phone,
+      vehicleNumber: null,
+      status: flat.status ?? '',
+      driverType: driver.driverType ?? null,
+      leaveRequests: driver.leaveRequests,
+      activeTrips: driver.trips,
+    };
+  });
 }
 
 export async function atomicDispatchOrder(
@@ -92,12 +166,56 @@ export async function atomicDispatchOrder(
     }
 
     const companyLabel = order.company?.companyName ?? 'B2B Client';
+    const pickupShortName =
+      order.route?.pickupShortName ?? extractShortPlaceName(flat.pickupAddress) ?? null;
+    const dropShortName =
+      order.route?.dropShortName ?? extractShortPlaceName(flat.dropAddress) ?? null;
     const routeShortLabel =
       input.routeShortLabel ??
-      (flat.pickupAddress && flat.dropAddress
-        ? `${flat.pickupAddress.slice(0, 30)} → ${flat.dropAddress.slice(0, 30)}`
-        : 'Freight Haul');
+      buildRouteShortLabel(flat.pickupAddress, flat.dropAddress, pickupShortName, dropShortName) ??
+      'Freight Haul';
 
+    const confirmedTripAmount =
+      input.acceptance?.amount ?? input.fareUpdate?.amount ?? flat.amount ?? null;
+    let driverWalletCredit: Prisma.Decimal | null = null;
+    let appliedDriverType: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED' | null = null;
+
+    if (confirmedTripAmount !== null) {
+      const [driverRecord, activeChart] = await Promise.all([
+        tx.driver.findUnique({ where: { id: input.driverId }, select: { driverType: true } }),
+        tx.driverPayoutChart.findFirst({
+          where: { isActive: true, effectiveFrom: { lte: input.scheduledAt } },
+          include: { bands: true },
+          orderBy: { effectiveFrom: 'desc' },
+        }),
+      ]);
+      appliedDriverType = driverRecord?.driverType ?? null;
+      if (
+        activeChart &&
+        (driverRecord?.driverType === 'SALARIED' || driverRecord?.driverType === 'COMMISSION')
+      ) {
+        const calc = calculateChartPayout({
+          driverType: driverRecord.driverType,
+          distanceKm: flat.distanceKm ?? 0,
+          startedAt: input.scheduledAt,
+          bands: activeChart.bands,
+          salaryPayoutPercent:
+            (activeChart as { salaryPayoutPercent?: Prisma.Decimal | number | null })
+              .salaryPayoutPercent ?? null,
+        });
+        driverWalletCredit = calc?.calculatedAmount ?? null;
+      }
+    }
+
+    const plannedStart = flat.scheduledStartAt ?? flat.scheduledAt;
+    const scheduledEndAt = plannedStart && flat.scheduledEndAt && flat.scheduledEndAt > plannedStart
+      ? new Date(input.scheduledAt.getTime() + flat.scheduledEndAt.getTime() - plannedStart.getTime())
+      : null;
+    await assertDriverTripSchedule(tx, input.driverId, {
+      start: input.scheduledAt,
+      end: scheduledEndAt,
+      etaMinutes: flat.etaMinutes,
+    });
     const createdTrip = await tx.trip.create({
       data: {
         code: tripCode,
@@ -110,6 +228,8 @@ export async function atomicDispatchOrder(
         otpRequired: order.otpRequired,
         customChecklistConfig: order.customChecklistConfig ?? Prisma.DbNull,
         scheduledAt: input.scheduledAt,
+        scheduledEndAt,
+        pickupRegionId: order.pickupRegionId ?? null,
         company: companyLabel,
         notes: order.notes,
         route: {
@@ -120,6 +240,8 @@ export async function atomicDispatchOrder(
             destinationLongitude: flat.dropLongitude ?? 0,
             pickupAddress: flat.pickupAddress ?? '',
             dropAddress: flat.dropAddress ?? '',
+            pickupShortName,
+            dropShortName,
             routeShortLabel,
             vehicleNeeded: flat.vehicleNeeded ?? '',
             distanceKm: flat.distanceKm ?? 0,
@@ -140,6 +262,18 @@ export async function atomicDispatchOrder(
             b2cLinkOtp: order.entityType === 'B2C' ? (order.b2cLinkOtp ?? input.deliveryOtp) : null,
           },
         },
+        ...(confirmedTripAmount !== null
+          ? {
+              commercial: {
+                create: {
+                  tripAmount: confirmedTripAmount,
+                  walletCreditAmount: driverWalletCredit,
+                  appliedDriverType,
+                  payoutStatus: TripPayoutStatus.NONE,
+                },
+              },
+            }
+          : {}),
       },
     });
 
@@ -155,6 +289,16 @@ export async function atomicDispatchOrder(
       };
       orderUpdateData.deliveryOtp = input.deliveryOtp;
       orderUpdateData.fare = { upsert: { create: fareData, update: fareData } };
+    } else if (input.fareUpdate) {
+      const fareData = {
+        amount: input.fareUpdate.amount,
+        fareConfirmedAt: input.fareUpdate.fareConfirmedAt,
+        fareAdjustmentNote: input.fareUpdate.fareAdjustmentNote,
+      };
+      orderUpdateData.fare = { upsert: { create: fareData, update: fareData } };
+      if (order.deliveryOtp !== input.deliveryOtp) {
+        orderUpdateData.deliveryOtp = input.deliveryOtp;
+      }
     } else if (order.deliveryOtp !== input.deliveryOtp) {
       orderUpdateData.deliveryOtp = input.deliveryOtp;
     }
@@ -183,6 +327,14 @@ export async function atomicDispatchOrder(
       data: orderUpdateData,
       include: orderDomainInclude,
     });
+
+    if (input.fareUpdate?.companyId && input.fareUpdate.creditDelta !== 0) {
+      if (input.fareUpdate.creditDelta > 0) {
+        await reserveCompanyCredit(tx, input.fareUpdate.companyId, input.fareUpdate.creditDelta);
+      } else {
+        await releaseReservedCredit(tx, input.fareUpdate.companyId, Math.abs(input.fareUpdate.creditDelta));
+      }
+    }
 
     return {
       order: toOrderDomain(finalOrder),
@@ -228,10 +380,11 @@ export async function createDirectTrip(
   const driverShareAmount = Number(((tripAmount * driverSplitPercent) / 100).toFixed(2));
   const companyShareAmount = Number((tripAmount - driverShareAmount).toFixed(2));
 
+  const pickupShortName = extractShortPlaceName(dto.pickupAddress) ?? null;
+  const dropShortName = extractShortPlaceName(dto.dropAddress) ?? null;
   const routeShortLabel =
-    dto.pickupAddress && dto.dropAddress
-      ? `${dto.pickupAddress.slice(0, 30)} → ${dto.dropAddress.slice(0, 30)}`
-      : 'Direct Haul';
+    buildRouteShortLabel(dto.pickupAddress, dto.dropAddress, pickupShortName, dropShortName) ??
+    'Direct Haul';
 
   const vehicleNeeded = dto.vehicleName || dto.vehicleType || 'Car';
   const vehicleNumber = dto.vehicleNumber || driver.vehicleNumber || null;
@@ -239,7 +392,7 @@ export async function createDirectTrip(
   const entityType = dto.entityType ?? 'B2B';
   const category = dto.category ?? 'DELIVERY';
 
-  const createdTrip = await prisma.trip.create({
+  const tripInput: Prisma.TripCreateArgs = {
     data: {
       code: tripCode,
       driverId: dto.driverId,
@@ -255,6 +408,7 @@ export async function createDirectTrip(
       isBackdated: dto.isBackdated ?? false,
       manualEvidence: dto.manualEvidence ?? false,
       creatorAdminId: dto.creatorAdminId ?? null,
+      pickupRegionId: dto.pickupRegionId ?? null,
       company: dto.clientName,
       notes,
       route: {
@@ -265,6 +419,8 @@ export async function createDirectTrip(
           destinationLongitude: dto.dropLongitude,
           pickupAddress: dto.pickupAddress,
           dropAddress: dto.dropAddress,
+          pickupShortName,
+          dropShortName,
           routeShortLabel,
           vehicleNeeded,
           distanceKm,
@@ -296,6 +452,10 @@ export async function createDirectTrip(
         },
       },
     },
+  };
+  const createdTrip = await prisma.$transaction(async (tx) => {
+    await assertDriverTripSchedule(tx, dto.driverId, { start: scheduledAt, etaMinutes });
+    return tx.trip.create(tripInput);
   });
 
   return {
@@ -356,14 +516,14 @@ export async function findTripById(prisma: PrismaClient, tripId: string): Promis
     const trip = await prisma.trip.findFirst({
       where: { status: 'ASSIGNED' },
       orderBy: { updatedAt: 'desc' },
-      include: { closure: true },
+      include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } }, order: { select: { companyId: true } } },
     });
     return trip ? toTripDomain(trip) : null;
   }
 
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },
-    include: { closure: true },
+    include: { closure: true, route: { select: { pickupLatitude: true, pickupLongitude: true } }, order: { select: { companyId: true } } },
   });
   return trip ? toTripDomain(trip) : null;
 }
@@ -386,38 +546,65 @@ export async function reassignTripDriver(
     targetTripId = latest.id;
   }
 
-  const existing = await prisma.trip.findUniqueOrThrow({
-    where: { id: targetTripId },
-    select: { notes: true },
-  });
+  const { updated, driverFlat } = await prisma.$transaction(async (tx) => {
+    await lockOutsourcedTrip(tx, targetTripId);
+    const existing = await tx.trip.findUniqueOrThrow({
+      where: { id: targetTripId },
+      select: {
+        notes: true,
+        status: true,
+        driverId: true,
+        scheduledAt: true,
+        scheduledStartAt: true,
+        scheduledEndAt: true,
+        route: { select: { etaMinutes: true } },
+        payoutSnapshot: { select: { driverType: true } },
+        commercial: { select: { payoutStatus: true, payoutCreditedAt: true, payoutBatchId: true } },
+      },
+    });
+    if (existing.status !== 'ASSIGNED' || existing.driverId === input.newDriverId) {
+      throw new ConflictError('This trip is no longer eligible for that driver assignment.');
+    }
+    await assertDriverTripSchedule(tx, input.newDriverId, {
+      start: existing.scheduledStartAt ?? existing.scheduledAt,
+      end: existing.scheduledEndAt,
+      etaMinutes: existing.route?.etaMinutes,
+    }, targetTripId);
 
-  const combinedNotes = existing.notes
-    ? `${existing.notes}\n${input.auditNote}`
-    : input.auditNote;
+    if (existing.payoutSnapshot?.driverType === 'OUTSOURCED') {
+      const { commercial } = existing;
+      if (commercial?.payoutCreditedAt || commercial?.payoutBatchId || commercial?.payoutStatus === 'CREDITED') {
+        throw new ConflictError('A driver cannot be reassigned after their payout has been credited.');
+      }
+      await tx.approvalRequest.updateMany({
+        where: { targetType: 'TRIP', targetId: targetTripId, requestType: 'OUTSOURCED_PAYOUT', status: 'PENDING' },
+        data: { status: 'REJECTED', rejectionReason: 'Driver was reassigned', reviewedAt: new Date() },
+      });
+      await tx.tripPayoutSnapshot.delete({ where: { tripId: targetTripId } });
+      await tx.tripCommercial.updateMany({
+        where: { tripId: targetTripId, appliedDriverType: 'OUTSOURCED', payoutCreditedAt: null },
+        data: { walletCreditAmount: null, appliedDriverType: null },
+      });
+    }
 
-  const updated = await prisma.trip.update({
-    where: { id: targetTripId },
-    data: {
-      driverId: input.newDriverId,
-      notes: combinedNotes,
-    },
-    include: {
-      closure: true,
-      driver: { select: driverUserSelect },
-    },
-  });
+    const updated = await tx.trip.update({
+      where: { id: targetTripId },
+      data: {
+        driverId: input.newDriverId,
+        notes: existing.notes ? `${existing.notes}\n${input.auditNote}` : input.auditNote,
+      },
+      include: { closure: true, driver: { select: driverUserSelect } },
+    });
 
-  const driverFlat = flattenDriverIdentity(updated.driver)!;
-
-  await prisma.concern.updateMany({
-    where: {
-      tripId: targetTripId,
-      status: { in: ['PENDING_REVIEW', 'APPROVED'] },
-    },
-    data: {
-      status: 'CLOSED_BY_ADMIN',
-      remark: `Relief driver reassigned: ${driverFlat.fullName} (${driverFlat.driverCode}). Reason: ${input.auditNote}`,
-    },
+    const driverFlat = flattenDriverIdentity(updated.driver)!;
+    await tx.concern.updateMany({
+      where: { tripId: targetTripId, status: { in: ['PENDING_REVIEW', 'APPROVED'] } },
+      data: {
+        status: 'CLOSED_BY_ADMIN',
+        remark: `Relief driver reassigned: ${driverFlat.fullName} (${driverFlat.driverCode}). Reason: ${input.auditNote}`,
+      },
+    });
+    return { updated, driverFlat };
   });
 
   return {

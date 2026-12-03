@@ -7,18 +7,21 @@
  */
 
 import { PrismaClient, Prisma } from '@prisma/client';
+import { calculateChartPayout, ChartBand } from '@shared/payout/driver-chart-payout.calculator';
+import { delayedTripCondition, isDashboardTripDelayed } from '@shared/utils/dashboard-trip-delay.util';
 import {
   IAdminTelemetryRepository,
-  LiveTripDelayInput,
   LiveTripRecord,
   LiveTripsQueryDto,
-} from '../types/admin-telemetry.types.js';
+  LiveTripsSummaryDto,
+} from '../types/admin-telemetry.types';
 
 const liveTripInclude = {
   driver: {
     select: {
       id: true,
       driverCode: true,
+      driverType: true,
       vehicleTypes: true,
       fuelTypes: true,
       gearTypes: true,
@@ -34,14 +37,34 @@ const liveTripInclude = {
   route: true,
   contact: true,
   execution: true,
+  closure: true,
   commercial: true,
+  payoutSnapshot: true,
+  review: true,
+  expenses: {
+    orderBy: { createdAt: 'asc' as const },
+  },
   b2cDetail: true,
+  statementLineItems: {
+    select: {
+      statement: {
+        select: { status: true },
+      },
+    },
+  },
   odometerVerification: {
     select: {
       isDiscrepancyHeld: true,
       discrepancyPercent: true,
       odometerDistanceKm: true,
       gpsDistanceKm: true,
+      startOdometerReading: true,
+      endOdometerReading: true,
+      startOdometerPhotoKey: true,
+      endOdometerPhotoKey: true,
+      driverExplanation: true,
+      resolvedAt: true,
+      resolutionNote: true,
     },
   },
   order: {
@@ -50,6 +73,22 @@ const liveTripInclude = {
       code: true,
       status: true,
       companyId: true,
+      deliveryOtp: true,
+      yardReceiverOtp: true,
+      b2cLinkOtp: true,
+      fare: {
+        select: {
+          amount: true,
+        },
+      },
+      contact: {
+        select: {
+          contactName: true,
+          contactPhone: true,
+          contactEmail: true,
+          additionalPhones: true,
+        },
+      },
       company: {
         select: {
           id: true,
@@ -104,14 +143,33 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const where: Prisma.TripWhereInput = {};
 
     // Status filter
-    if (query.status === 'ASSIGNED') {
-      where.status = query.includeCompleted ? { in: ['ASSIGNED', 'CLOSED'] } : 'ASSIGNED';
-    } else if (query.status === 'ALL_ACTIVE') {
+    if (query.status === 'CLOSED') {
+      where.status = 'CLOSED';
+    } else if (query.status === 'CANCELLED') {
+      where.status = 'CANCELLED';
+    } else if (query.status === 'UNASSIGNED') {
+      where.id = { in: [] };
+    } else if (query.status === 'ASSIGNED') {
+      const assignedStatuses = ['ASSIGNED', 'DRIVER_REACHED_PICKUP'] as const;
       where.status = query.includeCompleted
-        ? { in: ['ONGOING', 'ASSIGNED', 'CLOSED'] }
-        : { in: ['ONGOING', 'ASSIGNED'] };
+        ? { in: [...assignedStatuses, 'CLOSED'] }
+        : { in: [...assignedStatuses] };
+    } else if (query.status === 'ALL_ACTIVE') {
+      const activeStatuses = [
+        'ONGOING',
+        'DRIVER_REACHED_PICKUP',
+        'DRIVER_REACHED_DESTINATION',
+        'ISSUE_IN_BETWEEN_TRIP',
+        'ASSIGNED',
+      ] as const;
+      where.status = query.includeCompleted
+        ? { in: [...activeStatuses, 'CLOSED'] }
+        : { in: [...activeStatuses] };
     } else {
-      where.status = query.includeCompleted ? { in: ['ONGOING', 'CLOSED'] } : 'ONGOING';
+      const ongoingStatuses = ['ONGOING', 'DRIVER_REACHED_DESTINATION', 'ISSUE_IN_BETWEEN_TRIP'] as const;
+      where.status = query.includeCompleted
+        ? { in: [...ongoingStatuses, 'CLOSED'] }
+        : { in: [...ongoingStatuses] };
     }
 
     // Phase 2 classification & workflow filters
@@ -162,13 +220,6 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       where.driverId = query.driverId;
     }
 
-    // In-transit concern filter (concernPending column removed — use Concern rows)
-    if (typeof query.hasConcern === 'boolean') {
-      where.concerns = query.hasConcern
-        ? { some: { status: 'PENDING_REVIEW' } }
-        : { none: { status: 'PENDING_REVIEW' } };
-    }
-
     // Full-text search across relevant identifiers and text fields
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.trim();
@@ -206,11 +257,39 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     return { [sortBy ?? 'scheduledAt']: sortOrder };
   }
 
-  private mapToLiveTripRecord(row: LiveTripPrismaRow): LiveTripRecord {
+  private mapToLiveTripRecord(
+    row: LiveTripPrismaRow,
+    now = new Date(),
+    activeChart?: { salaryPayoutPercent?: unknown; bands: ChartBand[] } | null
+  ): LiveTripRecord {
     const route = row.route;
     const execution = row.execution;
     const latestConcern = row.concerns?.[0] ?? null;
     const vehicle = row.order?.vehicleRequirement?.vehicle ?? null;
+    const orderFareAmount = (row.order as { fare?: { amount?: Prisma.Decimal | null } | null } | null)?.fare?.amount ?? null;
+    const effectiveTripAmount = row.commercial?.tripAmount ?? orderFareAmount;
+
+    let effectiveWalletCredit: Prisma.Decimal | number | null =
+      row.commercial?.walletCreditAmount ??
+      row.payoutSnapshot?.outsourcedAmount ??
+      row.payoutSnapshot?.calculatedAmount ??
+      null;
+
+    if (
+      effectiveWalletCredit == null &&
+      activeChart &&
+      (row.driver?.driverType === 'SALARIED' || row.driver?.driverType === 'COMMISSION') &&
+      route?.distanceKm != null
+    ) {
+      const calc = calculateChartPayout({
+        driverType: row.driver.driverType,
+        distanceKm: route.distanceKm,
+        startedAt: execution?.startedAt ?? row.scheduledAt,
+        bands: activeChart.bands,
+        salaryPayoutPercent: (activeChart.salaryPayoutPercent as Prisma.Decimal | number | string | null) ?? null,
+      });
+      effectiveWalletCredit = calc?.calculatedAmount ?? null;
+    }
 
     return {
       id: row.id,
@@ -218,6 +297,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       orderId: row.orderId,
       driverId: row.driverId,
       status: row.status as LiveTripRecord['status'],
+      isDashboardDelayed: isDashboardTripDelayed(row.status, row.scheduledAt, now),
       scheduledAt: row.scheduledAt,
       pickupLatitude: route?.pickupLatitude ?? 0,
       pickupLongitude: route?.pickupLongitude ?? 0,
@@ -230,18 +310,21 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       vehicleNeeded: route?.vehicleNeeded ?? '',
       distanceKm: route?.distanceKm ?? 0,
       etaMinutes: route?.etaMinutes ?? 0,
-      contactName: row.contact?.contactName ?? '',
-      contactPhone: row.contact?.contactPhone ?? '',
+      contactName: row.contact?.contactName || row.order?.contact?.contactName || '',
+      contactPhone: row.contact?.contactPhone || row.order?.contact?.contactPhone || '',
       contactCompanyLabel: row.contact?.contactCompanyLabel ?? '',
+      contactEmail: row.order?.contact?.contactEmail ?? null,
+      additionalPhones: row.order?.contact?.additionalPhones ?? [],
       notes: row.notes,
       concernPending: latestConcern?.status === 'PENDING_REVIEW',
       concernReason: latestConcern?.reason ?? null,
       concernDescription: latestConcern?.description ?? null,
       concernRaisedAt: latestConcern?.createdAt ?? null,
       startSelfiePath: execution?.startSelfiePath ?? null,
-      dropOtp: execution?.dropOtp ?? null,
-      yardReceiverOtp: execution?.yardReceiverOtp ?? null,
-      b2cLinkOtp: execution?.b2cLinkOtp ?? null,
+      closeSelfiePath: execution?.closeSelfiePath ?? null,
+      dropOtp: execution?.dropOtp ?? row.order?.deliveryOtp ?? null,
+      yardReceiverOtp: execution?.yardReceiverOtp ?? row.order?.yardReceiverOtp ?? null,
+      b2cLinkOtp: execution?.b2cLinkOtp ?? row.order?.b2cLinkOtp ?? null,
       entityType: row.entityType,
       category: row.category,
       b2cType: row.b2cType ?? null,
@@ -249,24 +332,44 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
       customChecklistConfig: row.customChecklistConfig ?? null,
       vehiclePhotos: execution?.vehiclePhotos ?? null,
       secondaryVehiclePhotos: execution?.secondaryVehiclePhotos ?? null,
+      closeVehiclePhotos: execution?.closeVehiclePhotos ?? null,
       handoverChecklist: execution?.handoverChecklist ?? null,
       customChecklistItems: execution?.customChecklistItems ?? null,
+      startOdometerReading: execution?.startOdometerReading ?? null,
+      startOdometerPhotoPath: execution?.startOdometerPhotoPath ?? null,
+      endOdometerReading: execution?.endOdometerReading ?? null,
+      endOdometerPhotoPath: execution?.endOdometerPhotoPath ?? null,
+      odometerDistanceKm: execution?.odometerDistanceKm ?? null,
+      gpsDistanceKm: execution?.gpsDistanceKm ?? null,
+      discrepancyPercent: execution?.discrepancyPercent ?? null,
+      gpsSignalPoor: execution?.gpsSignalPoor ?? false,
+      driverExplanation: execution?.driverExplanation ?? null,
+      endLatitude: execution?.endLatitude ?? null,
+      endLongitude: execution?.endLongitude ?? null,
+      endedAt: execution?.endedAt ?? null,
+      backdatedEvidencePhotos: row.backdatedEvidencePhotos ?? null,
       isBackdated: row.isBackdated,
       manualEvidence: row.manualEvidence,
+      pickupRegionId: row.pickupRegionId ?? null,
+      isBilledInStatement: Array.isArray(row.statementLineItems)
+        ? row.statementLineItems.some((li) => li.statement.status !== 'DRAFT')
+        : false,
       backdatedApprovedById: row.backdatedApprovedById ?? null,
       backdatedRejectedById: row.backdatedRejectedById ?? null,
       backdatedJustification: row.backdatedJustification ?? null,
       backdatedRejectionReason: row.backdatedRejectionReason ?? null,
-      commercial: row.commercial
-        ? {
-            tripAmount: row.commercial.tripAmount,
-            driverSplitPercent: row.commercial.driverSplitPercent,
-            companySplitPercent: row.commercial.companySplitPercent,
-            walletCreditAmount: row.commercial.walletCreditAmount,
-            payoutStatus: row.commercial.payoutStatus,
-            payoutHoldStatus: row.commercial.payoutHoldStatus,
-          }
-        : null,
+      commercial:
+        row.commercial || effectiveTripAmount != null || effectiveWalletCredit != null
+          ? {
+              tripAmount: effectiveTripAmount,
+              driverSplitPercent: row.commercial?.driverSplitPercent ?? null,
+              companySplitPercent: row.commercial?.companySplitPercent ?? null,
+              walletCreditAmount: effectiveWalletCredit,
+              payoutStatus: row.commercial?.payoutStatus ?? null,
+              payoutHoldStatus: row.commercial?.payoutHoldStatus ?? 'NONE',
+              appliedDriverType: row.commercial?.appliedDriverType ?? row.driver?.driverType ?? null,
+            }
+          : null,
       b2cDetail: row.b2cDetail
         ? {
             customerName: row.b2cDetail.customerName,
@@ -274,6 +377,10 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             customerEmail: row.b2cDetail.customerEmail ?? null,
             extraContactPhone: row.b2cDetail.extraContactPhone ?? null,
             trackingToken: row.b2cDetail.trackingToken,
+            customerRating: row.b2cDetail.customerRating ?? null,
+            customerFeedback: row.b2cDetail.customerFeedback ?? null,
+            isOnTime: row.b2cDetail.isOnTime ?? null,
+            invoicedAt: row.b2cDetail.invoicedAt ?? null,
           }
         : null,
       odometerVerification: row.odometerVerification
@@ -282,8 +389,56 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
             discrepancyPercent: row.odometerVerification.discrepancyPercent,
             odometerDistanceKm: row.odometerVerification.odometerDistanceKm,
             gpsDistanceKm: row.odometerVerification.gpsDistanceKm,
+            startOdometerReading: row.odometerVerification.startOdometerReading,
+            endOdometerReading: row.odometerVerification.endOdometerReading,
+            startOdometerPhotoKey: row.odometerVerification.startOdometerPhotoKey,
+            endOdometerPhotoKey: row.odometerVerification.endOdometerPhotoKey,
+            driverExplanation: row.odometerVerification.driverExplanation,
+            resolvedAt: row.odometerVerification.resolvedAt,
+            resolutionNote: row.odometerVerification.resolutionNote,
           }
         : null,
+      closure: row.closure
+        ? {
+            outcome: row.closure.outcome ?? null,
+            closedBy: row.closure.closedBy ?? null,
+            closureNote: row.closure.closureNote ?? null,
+            closureNotedAt: row.closure.closureNotedAt ?? null,
+          }
+        : null,
+      payoutSnapshot: row.payoutSnapshot
+        ? {
+            driverType: row.payoutSnapshot.driverType,
+            distanceKm: row.payoutSnapshot.distanceKm,
+            baseRate: row.payoutSnapshot.baseRate,
+            applicablePercent: row.payoutSnapshot.applicablePercent,
+            isAfterEightPm: row.payoutSnapshot.isAfterEightPm,
+            calculatedAmount: row.payoutSnapshot.calculatedAmount,
+            outsourcedAmount: row.payoutSnapshot.outsourcedAmount ?? null,
+            isHeldForReview: row.payoutSnapshot.isHeldForReview,
+            holdReason: row.payoutSnapshot.holdReason ?? null,
+            releasedAt: row.payoutSnapshot.releasedAt ?? null,
+          }
+        : null,
+      review: row.review
+        ? {
+            rating: row.review.rating,
+            comment: row.review.comment ?? null,
+            createdAt: row.review.createdAt,
+          }
+        : null,
+      expenses: row.expenses?.map((exp) => ({
+        id: exp.id,
+        type: exp.type,
+        amount: exp.amount,
+        description: exp.description ?? null,
+        status: exp.status,
+        approvedAmount: exp.approvedAmount ?? null,
+        rejectionReason: exp.rejectionReason ?? null,
+        receiptPath: exp.receiptPath ?? null,
+        createdAt: exp.createdAt,
+        reviewedAt: exp.reviewedAt ?? null,
+      })),
       startLatitude: execution?.startLatitude ?? null,
       startLongitude: execution?.startLongitude ?? null,
       startedAt: execution?.startedAt ?? null,
@@ -295,11 +450,14 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
         driverCode: row.driver.driverCode,
         fullName: row.driver.user?.fullName ?? '',
         phone: row.driver.user?.phone ?? '',
+        driverType: row.driver.driverType ?? null,
         vehicleTypes: row.driver.vehicleTypes,
         fuelTypes: row.driver.fuelTypes,
         gearTypes: row.driver.gearTypes,
         status: row.driver.status,
       },
+      recoveryOrderId: row.recoveryOrderId,
+      requiresRescueDriver: (row.recoveryDetails as { requiresRescueDriver?: boolean } | null)?.requiresRescueDriver === true,
       order: row.order
         ? {
             id: row.order.id,
@@ -343,10 +501,11 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
   public async findLiveTrips(query: LiveTripsQueryDto): Promise<{
     records: LiveTripRecord[];
     total: number;
-    summary: { totalOngoing: number; totalAssigned: number; totalWithConcerns: number };
-    delayInputs: LiveTripDelayInput[];
+    summary: LiveTripsSummaryDto;
   }> {
+    const now = new Date();
     const where = this.buildWhereClause(query);
+    if (query.delayed) where.AND = [delayedTripCondition(now)];
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
     const skip = (page - 1) * limit;
@@ -355,8 +514,7 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
     const sortOrder = query.sortOrder ?? 'desc';
     const orderBy = this.buildOrderBy(sortBy, sortOrder);
 
-    // Execute queries in parallel — delayInputs are unpaginated so summary.totalDelayed is accurate
-    const [records, total, totalOngoing, totalAssigned, totalWithConcerns, delayRows] =
+    const [records, total, [counts], activeChart] =
       await Promise.all([
         this.prisma.trip.findMany({
           where,
@@ -366,41 +524,41 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
           include: liveTripInclude,
         }),
         this.prisma.trip.count({ where }),
-        this.prisma.trip.count({ where: { status: 'ONGOING' } }),
-        this.prisma.trip.count({ where: { status: 'ASSIGNED' } }),
-        this.prisma.trip.count({
-          where: {
-            status: { in: ['ONGOING', 'ASSIGNED'] },
-            concerns: { some: { status: 'PENDING_REVIEW' } },
-          },
-        }),
-        this.prisma.trip.findMany({
-          where: { status: { in: ['ONGOING', 'ASSIGNED'] } },
-          select: {
-            status: true,
-            scheduledAt: true,
-            execution: { select: { startedAt: true } },
-            route: { select: { etaMinutes: true } },
-          },
+        // Keep global counters and the full-minute delay threshold used by the live summary.
+        this.prisma.$queryRaw<Array<{
+          totalOngoing: bigint;
+          totalAssigned: bigint;
+          totalDelayed: bigint;
+        }>>`
+          SELECT
+            COUNT(*) FILTER (WHERE t.status = 'ONGOING') AS "totalOngoing",
+            COUNT(*) FILTER (WHERE t.status = 'ASSIGNED') AS "totalAssigned",
+            COUNT(*) FILTER (
+              WHERE (t.status = 'ASSIGNED' AND t.scheduled_at < ${now}::timestamptz)
+                OR (t.status = 'ONGOING'
+                  AND date_trunc('milliseconds', e.started_at) <= ${now}::timestamptz
+                    - (COALESCE(r.eta_minutes, 0)::bigint + 1) * INTERVAL '1 minute')
+            ) AS "totalDelayed"
+          FROM trips t
+          LEFT JOIN trip_executions e ON e.trip_id = t.id AND t.status = 'ONGOING'
+          LEFT JOIN trip_routes r ON r.trip_id = t.id AND t.status = 'ONGOING'
+          WHERE t.status IN ('ONGOING', 'ASSIGNED')
+        `,
+        this.prisma.driverPayoutChart.findFirst({
+          where: { isActive: true },
+          include: { bands: true },
+          orderBy: { effectiveFrom: 'desc' },
         }),
       ]);
 
-    const delayInputs: LiveTripDelayInput[] = delayRows.map((row) => ({
-      status: row.status,
-      startedAt: row.execution?.startedAt ?? null,
-      scheduledAt: row.scheduledAt,
-      etaMinutes: row.route?.etaMinutes ?? 0,
-    }));
-
     return {
-      records: records.map((row) => this.mapToLiveTripRecord(row)),
+      records: records.map((row) => this.mapToLiveTripRecord(row, now, activeChart)),
       total,
       summary: {
-        totalOngoing,
-        totalAssigned,
-        totalWithConcerns,
+        totalOngoing: Number(counts.totalOngoing),
+        totalAssigned: Number(counts.totalAssigned),
+        totalDelayed: Number(counts.totalDelayed),
       },
-      delayInputs,
     };
   }
 
@@ -408,15 +566,38 @@ export class PrismaAdminTelemetryRepository implements IAdminTelemetryRepository
    * Finds a single live trip by ID with full relations
    */
   public async findLiveTripById(tripId: string): Promise<LiveTripRecord | null> {
-    const record = await this.prisma.trip.findUnique({
-      where: { id: tripId },
-      include: liveTripInclude,
-    });
+    const [record, activeChart] = await Promise.all([
+      this.prisma.trip.findUnique({
+        where: { id: tripId },
+        include: liveTripInclude,
+      }),
+      this.prisma.driverPayoutChart.findFirst({
+        where: { isActive: true },
+        include: { bands: true },
+        orderBy: { effectiveFrom: 'desc' },
+      }),
+    ]);
 
     if (!record) {
       return null;
     }
 
-    return this.mapToLiveTripRecord(record);
+    const trip = this.mapToLiveTripRecord(record, new Date(), activeChart);
+    if (trip.driver.driverType !== 'OUTSOURCED') return trip;
+    if (!record.payoutSnapshot?.outsourcedAmount?.greaterThan(0)) {
+      return { ...trip, outsourcedShareStatus: 'MISSING' };
+    }
+
+    const proposal = await this.prisma.approvalRequest.findFirst({
+      where: { requestType: 'OUTSOURCED_PAYOUT', targetType: 'TRIP', targetId: tripId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { status: true, outsourcedReviewStage: true },
+    });
+    return {
+      ...trip,
+      outsourcedShareStatus: proposal?.status === 'PENDING' ? proposal.outsourcedReviewStage ?? undefined
+        : proposal?.status === 'REJECTED' ? 'REJECTED'
+        : 'AGREED',
+    };
   }
 }

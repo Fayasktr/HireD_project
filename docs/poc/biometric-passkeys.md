@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/src/modules/company-auth/services/company-passkey.service.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/services/company-passkey.service.ts) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/src/modules/company-auth/services/company-passkey.service.ts`](../../backend/src/modules/company-auth/services/company-passkey.service.ts) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -63,7 +63,7 @@ In B2B logistics, corporate accounts manage high-value fleet operations, includi
 4. **Attestation & Transport Metadata:** Stores credential transport metadata (USB, NFC, Internal BLE) to support smooth authentication across modern mobile and desktop browsers.
 
 #### Production PoC Code: SimpleWebAuthn Registration & Verification
-The following implementation matches [`company-passkey.service.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/services/company-passkey.service.ts):
+The following implementation matches [`company-passkey.service.ts`](../../backend/src/modules/company-auth/services/company-passkey.service.ts):
 
 ```typescript
 import {

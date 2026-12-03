@@ -96,9 +96,11 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     // Clear search
     await user.clear(searchInput)
 
-    // Filter by Unassigned tab
-    const unassignedTab = screen.getByRole('button', { name: /^Unassigned$/i })
-    await user.click(unassignedTab)
+    // Filter by Unassigned status inside Filter drawer
+    await user.click(screen.getByRole('button', { name: /Filters/i }))
+    const unassignedOption = await screen.findByRole('button', { name: /^Unassigned$/i })
+    await user.click(unassignedOption)
+    await user.click(screen.getByRole('button', { name: /^Apply$/i }))
 
     await waitFor(() => {
       expect(screen.getByText('Priya Handlooms & Spices')).toBeInTheDocument()
@@ -106,7 +108,7 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     })
   })
 
-  it('opens Trip details drawer and inspects route coordinates, driver assignment, and commercials (OTP hidden from Admin)', async () => {
+  it('redirects to dedicated TripDetailPage and inspects route, driver assignment, commercials, and closure OTP for authorized Admin', async () => {
     const user = userEvent.setup()
     renderApp('/trips')
 
@@ -117,19 +119,16 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     const detailsBtn = within(card).getByRole('button', { name: /View details for trip/i })
     await user.click(detailsBtn)
 
-    // Drawer opens: OTP must NOT be visible to Admin (PRD 5.3 D-09 & Security Boundary)
-    expect(await screen.findByText('Route & Geographic Coordinates')).toBeInTheDocument()
-    expect(screen.queryByText('Customer Delivery OTP')).not.toBeInTheDocument()
-    expect(screen.queryByText('492817')).not.toBeInTheDocument()
+    // Dedicated TripDetailPage opens with closure OTP visible to Admin
+    expect(await screen.findByText('Route & Schedule')).toBeInTheDocument()
+    expect(screen.getByText('Delivery Closure OTP')).toBeInTheDocument()
+    expect(screen.getByText('492817')).toBeInTheDocument()
     expect(screen.getAllByText('Willingdon Island Wharf 4, Kochi Port, Kochi').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Sunil Kulkarni/i).length).toBeGreaterThan(0)
 
-    // Close drawer
-    const closeBtn = screen.getByTitle('Close Drawer')
-    await user.click(closeBtn)
-    await waitFor(() => {
-      expect(screen.queryByText('Route & Geographic Coordinates')).not.toBeInTheDocument()
-    })
+    // Navigate back to /trips
+    await user.click(screen.getByRole('button', { name: /Back to Trips/i }))
+    expect(await screen.findByText('TRP-1001')).toBeInTheDocument()
   })
 
   it('verifies all input fields in create trip modal start completely empty with no prefilled values', async () => {
@@ -158,10 +157,10 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(screen.getByLabelText(/Vehicle Name/i)).toHaveValue('')
     expect(screen.getByLabelText(/Vehicle Number/i)).toHaveValue('')
 
-    // 4. Schedule, fare and driver split inputs empty
-    expect(screen.getByLabelText(/Scheduled Pickup Time/i)).toHaveValue('')
+    // 4. Schedule and fare inputs empty (no legacy driver/platform split)
+    expect(screen.getByLabelText(/Trip Start Time/i)).toHaveValue('')
     expect(screen.getByLabelText(/Agreed Fare/i)).toHaveValue(null)
-    expect(screen.getByLabelText(/Driver Payout Split %/i)).toHaveValue(null)
+    expect(screen.queryByLabelText(/Driver Payout Split %/i)).not.toBeInTheDocument()
   })
 
   it('keeps a default nearby location (not ocean) in map picker while keeping the input field empty', async () => {
@@ -319,15 +318,12 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
       expect(screen.queryByRole('heading', { name: /Select Destination/i })).not.toBeInTheDocument()
     })
 
-    // 5. Schedule, Fare & Driver Split
-    const scheduleInput = screen.getByLabelText(/Scheduled Pickup Time/i)
+    // 5. Schedule & Fare
+    const scheduleInput = screen.getByLabelText(/Trip Start Time/i)
     fireEvent.change(scheduleInput, { target: { value: '2026-11-01T10:00' } })
 
     const fareInput = screen.getByLabelText(/Agreed Fare \(₹ INR\)/i)
     await user.type(fareInput, '3200')
-
-    const splitInput = screen.getByLabelText(/Driver Payout Split %/i)
-    await user.type(splitInput, '70')
 
     // Submit Trip
     const submitBtn = screen.getByRole('button', { name: /Create Trip & Dispatch/i })
@@ -396,7 +392,8 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(await screen.findByRole('heading', { name: /Assign Driver to Trip TRP-1002/i })).toBeInTheDocument()
 
     // Select driver
-    const driverSelect = screen.getByRole('combobox')
+    const assignModal = screen.getByRole('dialog')
+    const driverSelect = within(assignModal).getByRole('combobox')
     await waitFor(() => {
       expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
     })
@@ -431,7 +428,8 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
     expect(await screen.findByRole('heading', { name: /Reassign Driver to Trip TRP-1001/i })).toBeInTheDocument()
 
     // Select replacement driver
-    const driverSelect = screen.getByRole('combobox')
+    const reassignModal = screen.getByRole('dialog')
+    const driverSelect = within(reassignModal).getByRole('combobox')
     await waitFor(() => {
       expect(within(driverSelect).getByText(/Sunil Kulkarni/i)).toBeInTheDocument()
     })
@@ -479,6 +477,27 @@ describe('Trips Management Suite (Operational Dispatches & Direct Intake)', () =
       const url = new URL(capturedUrl!)
       expect(url.searchParams.get('status')).toBe('ALL')
       expect(url.searchParams.get('limit')).toBe('25')
+      expect(url.searchParams.has('regions')).toBe(false)
+      expect(url.searchParams.has('region')).toBe(false)
     })
+  })
+
+  it('displays an error banner with retry button when /api/v1/staff/trips fails', async () => {
+    const { server } = await import('@/Test/Setup')
+    const { http, HttpResponse } = await import('msw')
+
+    server.use(
+      http.get('/api/v1/staff/trips', () =>
+        HttpResponse.json(
+          { status: 'error', message: 'Invalid query parameters' },
+          { status: 400 }
+        )
+      )
+    )
+
+    renderApp('/trips')
+
+    expect(await screen.findByText(/Failed to load trips/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument()
   })
 })

@@ -33,6 +33,14 @@ export interface B2CPackageResponse {
   updatedAt: Date;
 }
 
+export interface PendingB2CPackageApprovalResponse {
+  pendingApproval: true;
+  approvalRequestId: string;
+  message: string;
+}
+
+export type B2CPackageMutationResult = B2CPackageResponse | PendingB2CPackageApprovalResponse;
+
 export interface CreateB2CTripDto {
   tripType?: 'ONE_WAY' | 'ROUND_TRIP';
   customerName: string;
@@ -41,7 +49,13 @@ export interface CreateB2CTripDto {
   extraContactPhone?: string;
   packageId?: string;
   pickupAddress: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
   dropAddress?: string;
+  dropLatitude?: number;
+  dropLongitude?: number;
+  distanceKm?: number;
+  etaMinutes?: number;
   pickupRegionId?: string;
   driverId: string;
   scheduledAt: string; // ISO date

@@ -1,10 +1,12 @@
-import { OrderCodeConflictError } from '../../../shared/errors/app.error.js';
-import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
-import { CompanyTripRequestEntity, CreateOrderRepoInput } from '../types/company-trip-requests.types.js';
+import { Prisma } from '@prisma/client';
+import { OrderCodeConflictError } from '../../../shared/errors/app.error';
+import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository';
+import { CompanyTripRequestEntity, CreateOrderRepoInput } from '../types/company-trip-requests.types';
 
 export interface IOrderCodeGenerator {
   createWithUniqueCode(
-    data: Omit<CreateOrderRepoInput, 'code'>
+    data: Omit<CreateOrderRepoInput, 'code'>,
+    tx?: Prisma.TransactionClient
   ): Promise<CompanyTripRequestEntity>;
 }
 
@@ -13,14 +15,15 @@ export class OrderCodeService implements IOrderCodeGenerator {
   constructor(private readonly repository: ICompanyTripRequestsRepository) {}
 
   public async createWithUniqueCode(
-    data: Omit<CreateOrderRepoInput, 'code'>
+    data: Omit<CreateOrderRepoInput, 'code'>,
+    tx?: Prisma.TransactionClient
   ): Promise<CompanyTripRequestEntity> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         return await this.repository.create({
           ...data,
-          code: await this.generateCode(),
-        });
+          code: await this.generateCode(tx),
+        }, tx);
       } catch (error) {
         if (!(error instanceof OrderCodeConflictError) || attempt === 2) {
           throw error;
@@ -31,13 +34,13 @@ export class OrderCodeService implements IOrderCodeGenerator {
     throw new OrderCodeConflictError();
   }
 
-  private async generateCode(): Promise<string> {
+  private async generateCode(tx?: Prisma.TransactionClient): Promise<string> {
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
     const prefix = `ORD-${yy}${mm}${dd}-`;
-    const latestCode = await this.repository.findLatestCodeByPrefix(prefix);
+    const latestCode = await this.repository.findLatestCodeByPrefix(prefix, tx);
     let nextSequence = 1;
 
     if (latestCode) {

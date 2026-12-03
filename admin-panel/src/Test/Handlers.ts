@@ -1,7 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { TELEMETRY_ENDPOINTS } from '@/Features/Telemetry/Api/Endpoints'
-import type { DriverConcernItem } from '@/Features/Telemetry/Types'
-import { REFERENCE_LIVE_TRIPS, REFERENCE_CONCERNS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
+import { REFERENCE_LIVE_TRIPS } from '@/Features/Telemetry/Api/ReferenceTelemetry'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import { ADMIN_ENDPOINTS } from '@/Features/AdminManagement/Api/Endpoints'
 import { PROFILE_ENDPOINTS } from '@/Features/Profile/Api/Endpoints'
@@ -19,20 +18,22 @@ import type {
   UpdateContactPayload,
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
-import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
+import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/Endpoints'
 import { PAYROLL_ENDPOINTS } from '@/Features/Payroll/Api/Endpoints'
-import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
-import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
+import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/Endpoints'
+import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/Endpoints'
 import type { NotificationItem } from '@/Features/Notifications/Types'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'
 import { REFERENCE_TRIPS } from '@/Features/Trips/Api/ReferenceTrips'
 import { REFERENCE_STATEMENTS } from '@/Features/Invoices/Api/ReferenceStatements'
 import {
+  REFERENCE_REVENUE_SUMMARY,
   REFERENCE_BILLING_ISSUES,
   REFERENCE_DRIVER_DELAYS,
   REFERENCE_CLIENT_PERFORMANCE,
   REFERENCE_DRIVER_PAYOUTS,
+  REFERENCE_DRIVER_PAYOUT_TRIPS,
   REFERENCE_TRIPS_SUMMARY,
   REFERENCE_ORDERS_SUMMARY,
   REFERENCE_DRIVER_WORK_ACTIVITY,
@@ -43,7 +44,20 @@ import { isVehicleTypeMatching } from '@/Features/Trips/Utils/DriverEligibility'
 import type { Driver, DriverDocumentStatus } from '@/Features/Drivers/Types'
 import type { Company, UpdateCompanyPayload, ScheduleCommissionPayload } from '@/Features/B2B/Types'
 import type { Order } from '@/Features/Orders/Types'
-import type { Trip, VehicleRequirementType } from '@/Features/Trips/Types'
+import type {
+  Trip,
+  VehicleRequirementType,
+  B2CPackage,
+  CreateB2CPackageInput,
+  UpdateB2CPackageInput,
+  CreateB2CTripInput,
+  BackdatedReviewItem,
+  TripCategory,
+  EditPreStartTripInput,
+  EditTripAmountInput,
+  CreateBackdatedTripInput,
+} from '@/Features/Trips/Types'
+import type { TripActivityLogItem } from '@/Features/TripLogs/Types'
 import type { Statement } from '@/Features/Invoices/Types'
 
 export interface MockAdminRecord {
@@ -235,7 +249,93 @@ let inMemoryOnboardingDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ON
 let inMemoryRosterDrivers: Driver[] = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
 let inMemoryOrders: Order[] = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
 let inMemoryTrips: Trip[] = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
+let inMemoryTripActivityLogs: TripActivityLogItem[] = []
 let inMemoryStatements: Statement[] = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
+
+export const INITIAL_B2C_PACKAGES: B2CPackage[] = [
+  {
+    id: 'pkg-b2c-1',
+    name: 'City 4Hr / 40Km Package',
+    description: 'Local city package with waiting inclusion',
+    fixedPrice: 800,
+    includedKm: 40,
+    extraKmRate: 20,
+    includedWaitingMinutes: 60,
+    excessWaitingRatePerMin: 3,
+    isActive: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'pkg-b2c-2',
+    name: 'Airport Transfer Package',
+    description: 'Direct airport run package',
+    fixedPrice: 600,
+    includedKm: 30,
+    extraKmRate: 22,
+    includedWaitingMinutes: 30,
+    excessWaitingRatePerMin: 4,
+    isActive: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+]
+let inMemoryB2CPackages: B2CPackage[] = JSON.parse(JSON.stringify(INITIAL_B2C_PACKAGES))
+let inMemoryB2COtpMap: Record<string, { otp: string; trackingToken: string }> = {}
+
+export const INITIAL_BACKDATED_REVIEWS: BackdatedReviewItem[] = [
+  {
+    id: 'bdr-001',
+    code: 'TRP-OFF-101',
+    status: 'COMPLETED',
+    isBackdated: true,
+    manualEvidence: true,
+    reviewStatus: 'PENDING_REVIEW',
+    creatorAdminId: 'adm_001',
+    backdatedApprovedById: null,
+    backdatedRejectedById: null,
+    justification: 'Physical trip sheet dispatch due to network outage (FR-1105)',
+    rejectionReason: null,
+    evidencePhotos: [],
+    scheduledAt: '2026-11-20T10:00:00.000Z',
+    startOdometerReading: 12000,
+    endOdometerReading: 12045,
+    odometerDistanceKm: 45,
+    vehicleNeeded: 'Car',
+    driver: {
+      id: 'drv_001',
+      driverCode: 'DRV-101',
+      fullName: 'Rajesh Kumar',
+    },
+    createdAt: '2026-11-20T11:00:00.000Z',
+  },
+  {
+    id: 'bdr-002',
+    code: 'TRP-OFF-102',
+    status: 'COMPLETED',
+    isBackdated: true,
+    manualEvidence: true,
+    reviewStatus: 'PENDING_REVIEW',
+    creatorAdminId: 'adm_other',
+    backdatedApprovedById: null,
+    backdatedRejectedById: null,
+    justification: 'Emergency manual dispatch ordered by client',
+    rejectionReason: null,
+    evidencePhotos: [],
+    scheduledAt: '2026-11-21T09:00:00.000Z',
+    startOdometerReading: 34500,
+    endOdometerReading: 34560,
+    odometerDistanceKm: 60,
+    vehicleNeeded: 'Truck',
+    driver: {
+      id: 'drv_002',
+      driverCode: 'DRV-102',
+      fullName: 'Suresh Patel',
+    },
+    createdAt: '2026-11-21T10:00:00.000Z',
+  },
+]
+let inMemoryBackdatedReviews: BackdatedReviewItem[] = JSON.parse(JSON.stringify(INITIAL_BACKDATED_REVIEWS))
 export interface MockRegionRecord {
   id: string
   name: string
@@ -385,7 +485,6 @@ let inMemoryRegions: MockRegionRecord[] = JSON.parse(JSON.stringify(INITIAL_REGI
 let inMemoryLocations: OperatingLocation[] = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
 let inMemoryPointOfContact: PointOfContactConfig = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
 let inMemoryAdminProfile: AdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
-let inMemoryConcerns: DriverConcernItem[] = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
 
 export const REFERENCE_ADMIN_NOTIFICATIONS: NotificationItem[] = [
   {
@@ -622,14 +721,17 @@ export function resetTestDatabase(): void {
   inMemoryRosterDrivers = JSON.parse(JSON.stringify(REFERENCE_ROSTER_DRIVERS))
   inMemoryOrders = JSON.parse(JSON.stringify(REFERENCE_ORDERS))
   inMemoryTrips = JSON.parse(JSON.stringify(REFERENCE_TRIPS))
+  inMemoryTripActivityLogs = []
   inMemoryStatements = JSON.parse(JSON.stringify(REFERENCE_STATEMENTS))
   inMemoryLocations = JSON.parse(JSON.stringify(REFERENCE_LOCATIONS))
   inMemoryRegions = JSON.parse(JSON.stringify(INITIAL_REGIONS))
   inMemoryApprovals = JSON.parse(JSON.stringify(INITIAL_APPROVALS))
   inMemoryPointOfContact = JSON.parse(JSON.stringify(REFERENCE_POINT_OF_CONTACT))
   inMemoryAdminProfile = JSON.parse(JSON.stringify(REFERENCE_ADMIN_PROFILE))
-  inMemoryConcerns = JSON.parse(JSON.stringify(REFERENCE_CONCERNS))
   inMemoryAdminNotifications = JSON.parse(JSON.stringify(REFERENCE_ADMIN_NOTIFICATIONS))
+  inMemoryB2CPackages = JSON.parse(JSON.stringify(INITIAL_B2C_PACKAGES))
+  inMemoryB2COtpMap = {}
+  inMemoryBackdatedReviews = JSON.parse(JSON.stringify(INITIAL_BACKDATED_REVIEWS))
   inMemoryOdometer = JSON.parse(JSON.stringify(INITIAL_ODOMETER_VERIFICATIONS))
   inMemoryGlobalClientPriceChart = JSON.parse(JSON.stringify(INITIAL_GLOBAL_CLIENT_PRICE_CHART))
   inMemoryCompanyClientPriceCharts = JSON.parse(JSON.stringify(INITIAL_COMPANY_PRICE_CHARTS))
@@ -720,7 +822,6 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase()
     const delayStatus = url.searchParams.get('delayStatus')
-    const hasConcern = url.searchParams.get('hasConcern')
     const vehicleType = url.searchParams.get('vehicleType')
     const district = url.searchParams.get('district')?.toLowerCase()
 
@@ -741,10 +842,6 @@ export const handlers = [
       items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
     }
 
-    if (hasConcern === 'true' || hasConcern === '1') {
-      items = items.filter((t) => Boolean(t.concern?.hasConcern))
-    }
-
     if (vehicleType && vehicleType !== 'ALL') {
       items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
     }
@@ -756,7 +853,6 @@ export const handlers = [
     const onTimeCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
     const delayedCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
     const criticalDelayCount = inMemoryLiveTrips.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
-    const concernsCount = inMemoryLiveTrips.filter((t) => Boolean(t.concern?.hasConcern)).length
 
     return HttpResponse.json({
       success: true,
@@ -769,7 +865,6 @@ export const handlers = [
           onTimeCount,
           delayedCount,
           criticalDelayCount,
-          concernsCount,
         },
         trips: items,
         pagination: {
@@ -784,161 +879,6 @@ export const handlers = [
     })
   }),
 
-
-  http.get('/api/v1/staff/trips/concerns', ({ request }) => {
-    const url = new URL(request.url)
-    const type = url.searchParams.get('type')
-    const status = url.searchParams.get('status')
-    const search = url.searchParams.get('search')?.toLowerCase()?.trim()
-    const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
-    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 10))
-
-    let items = [...inMemoryConcerns]
-
-    if (type && type !== 'ALL') {
-      items = items.filter((c) => c.type === type)
-    }
-
-    if (status && status !== 'ALL') {
-      items = items.filter((c) => c.status === status)
-    }
-
-    if (search) {
-      items = items.filter(
-        (c) =>
-          c.tripCode.toLowerCase().includes(search) ||
-          c.companyName.toLowerCase().includes(search) ||
-          c.driver.fullName.toLowerCase().includes(search) ||
-          c.driver.driverCode.toLowerCase().includes(search) ||
-          c.driver.phone.includes(search) ||
-          c.driver.vehicleNumber.toLowerCase().includes(search) ||
-          c.description.toLowerCase().includes(search) ||
-          c.reason.toLowerCase().includes(search) ||
-          c.route.pickupAddress.toLowerCase().includes(search) ||
-          c.route.dropAddress.toLowerCase().includes(search)
-      )
-    }
-
-    const summary = {
-      totalConcerns: inMemoryConcerns.length,
-      pendingCount: inMemoryConcerns.filter((c) => c.status === 'PENDING_REVIEW').length,
-      emergencyCount: inMemoryConcerns.filter((c) => c.type === 'EMERGENCY').length,
-      preTripCount: inMemoryConcerns.filter((c) => c.type === 'PRE_TRIP').length,
-      approvedCount: inMemoryConcerns.filter((c) => c.status === 'APPROVED').length,
-      rejectedCount: inMemoryConcerns.filter((c) => c.status === 'REJECTED').length,
-    }
-
-    const total = items.length
-    const totalPages = Math.max(1, Math.ceil(total / limit))
-    const startIndex = (page - 1) * limit
-    const paginatedItems = items.slice(startIndex, startIndex + limit)
-
-    return HttpResponse.json({
-      success: true,
-      concerns: paginatedItems,
-      summary,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
-      },
-    })
-  }),
-
-  http.patch('/api/v1/staff/trips/concerns/:id/approve', async ({ params, request }) => {
-    const { id } = params
-    let body: { remark?: string } = {}
-    try {
-      body = (await request.json()) as { remark?: string }
-    } catch {
-      // safe fallback
-    }
-
-    const concern = inMemoryConcerns.find((c) => c.id === id)
-    if (!concern) {
-      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
-    }
-
-    concern.status = 'APPROVED'
-    if (body.remark) {
-      concern.remark = body.remark
-    }
-
-    // Sync with live trip distress alert
-    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
-    if (liveTrip && liveTrip.concern) {
-      liveTrip.concern.status = 'APPROVED'
-      liveTrip.concern.hasConcern = false
-    }
-
-    // close trip and complete order on emergency
-    if (concern.type === 'EMERGENCY') {
-      const trip = inMemoryTrips.find((t) => t.id === concern.tripId || t.tripCode === concern.tripCode)
-      if (trip) {
-        trip.status = 'CLOSED'
-        const tripOrderId = trip.orderId
-        if (tripOrderId) {
-          const order = inMemoryOrders.find((o) => o.id === tripOrderId)
-          if (order) {
-            order.status = 'COMPLETED'
-          }
-        }
-      }
-    }
-
-    return HttpResponse.json({
-      success: true,
-      message: 'Concern approved successfully',
-      data: concern,
-      concern,
-    })
-  }),
-
-  http.patch('/api/v1/staff/trips/concerns/:id/reject', async ({ params, request }) => {
-    const { id } = params
-    let body: { reason?: string } = {}
-    try {
-      body = (await request.json()) as { reason?: string }
-    } catch {
-      // safe fallback
-    }
-
-    const reason = body?.reason?.trim()
-    if (!reason || reason.length < 3) {
-      return HttpResponse.json(
-        {
-          success: false,
-          message: 'A rejection reason of at least 3 characters is mandatory.',
-        },
-        { status: 400 }
-      )
-    }
-
-    const concern = inMemoryConcerns.find((c) => c.id === id)
-    if (!concern) {
-      return HttpResponse.json({ success: false, message: 'Concern not found' }, { status: 404 })
-    }
-
-    concern.status = 'REJECTED'
-    concern.remark = reason
-
-    // Sync with live trip distress alert
-    const liveTrip = REFERENCE_LIVE_TRIPS.find((t) => t.id === concern.tripId || t.concern?.id === concern.id)
-    if (liveTrip && liveTrip.concern) {
-      liveTrip.concern.status = 'REJECTED'
-      liveTrip.concern.hasConcern = false
-    }
-
-    return HttpResponse.json({
-      success: true,
-      message: 'Concern rejected successfully',
-      data: concern,
-      concern,
-    })
-  }),
 
   http.get('/api/v1/staff/trips/live/:id', ({ params }) => {
     const { id } = params
@@ -1133,6 +1073,99 @@ export const handlers = [
     })
   }),
 
+  http.get('/api/v1/staff/orders/:id/estimate', ({ params, request }) => {
+    const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
+    if (!order) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const url = new URL(request.url)
+    const driverId = url.searchParams.get('driverId')
+    const chart = inMemoryCompanyClientPriceCharts[order.companyId] || inMemoryGlobalClientPriceChart
+    const distanceKm = order.distanceKm || 0
+    const band = distanceKm > 0
+      ? chart.bands.find((b) => distanceKm >= b.minDistanceKm && (b.maxDistanceKm === null || distanceKm < b.maxDistanceKm))
+      : undefined
+    const billableKm = band ? Math.max(distanceKm - band.minDistanceKm, 0) : 0
+    const distanceFare = band ? Math.round(billableKm * band.ratePerKm * 100) / 100 : 0
+    const estimatedFare = band ? Math.round((band.baseFare + distanceFare) * 100) / 100 : 0
+
+    let driverPayoutEstimate = null
+    if (driverId) {
+      const drv =
+        ORDER_REFERENCE_DRIVERS.find((d) => d.id === driverId) ||
+        inMemoryRosterDrivers.find((d) => d.id === driverId)
+      const scheduledIso = order.scheduledAt || `${order.scheduledDate}T${order.scheduledTime || '09:00'}:00.000Z`
+      const istHour = new Date(new Date(scheduledIso).getTime() + 330 * 60 * 1000).getUTCHours()
+      const isAfterEightPm = istHour >= 20 || istHour < 6
+      const baseRate = distanceKm < 10 ? (isAfterEightPm ? 300 : 200) : (isAfterEightPm ? 350 : 250)
+      driverPayoutEstimate = {
+        driverId,
+        driverName: drv?.fullName || 'Selected Driver',
+        driverType: 'COMMISSION' as const,
+        chartId: 'drv-chart-001',
+        chartName: 'Standard Driver Chart',
+        distanceKm,
+        scheduledAt: scheduledIso,
+        isAfterEightPm,
+        timeBandLabel: isAfterEightPm ? ('AFTER_8_PM' as const) : ('STANDARD' as const),
+        baseRate,
+        applicablePercent: 100,
+        estimatedPayout: baseRate,
+        requiresManualShare: false,
+      }
+    }
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        orderId: order.id,
+        hasEstimate: estimatedFare > 0,
+        priceMasked: false,
+        clientEstimate: band
+          ? {
+              chartId: chart.id,
+              chartName: chart.name,
+              source: chart.companyId ? 'COMPANY_CUSTOM' : 'GLOBAL_DEFAULT',
+              pricingMode: 'EXCESS_KM',
+              distanceKm,
+              baseFare: band.baseFare,
+              ratePerKm: band.ratePerKm,
+              billableKm,
+              distanceFare,
+              estimatedFare,
+            }
+          : null,
+        driverPayoutEstimate,
+      },
+    })
+  }),
+
+  // --- CANDIDATE DRIVERS FOR ORDER DISPATCH ---
+  http.get('/api/v1/staff/orders/candidate-drivers', () => {
+    const activeDrivers = inMemoryRosterDrivers
+      .filter((d) => d.status === 'ACTIVE')
+      .map((d) => ({
+        id: d.id,
+        driverCode: d.driverCode,
+        fullName: d.fullName,
+        phone: d.phone,
+        vehicleModel: d.vehicleType || null,
+        vehiclePlate: d.vehicleNumber || null,
+        vehicleNumber: d.vehicleNumber || null,
+        rating: null,
+        driverType: d.driverType || null,
+        availabilityStatus: 'AVAILABLE',
+        availabilityLabel: 'Available',
+        isSelectable: true,
+        requiresOverride: false,
+        conflictTrip: null,
+      }))
+    return HttpResponse.json({
+      status: 'success',
+      data: { drivers: activeDrivers },
+    })
+  }),
+
   http.get('/api/v1/staff/orders/:id', ({ params }) => {
     const order = inMemoryOrders.find((o) => o.id === params.id || o.orderCode === params.id)
     if (!order) {
@@ -1144,6 +1177,24 @@ export const handlers = [
         order,
         suggestedDrivers: ORDER_REFERENCE_DRIVERS,
       },
+    })
+  }),
+
+  http.patch('/api/v1/staff/orders/:id', async ({ params, request }) => {
+    const idx = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (idx === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const body = (await request.json()) as Partial<Order>
+    const updated: Order = {
+      ...inMemoryOrders[idx],
+      ...body,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryOrders[idx] = updated
+    return HttpResponse.json({
+      status: 'success',
+      data: updated,
     })
   }),
 
@@ -1313,6 +1364,48 @@ export const handlers = [
     })
   }),
 
+  http.post('/api/v1/staff/orders/:id/credit-decision', async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      action?: 'APPROVE' | 'REJECT'
+      reason?: string
+      amount?: number
+      driverId?: string
+    }
+    const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
+    if (orderIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
+    }
+    const ord = inMemoryOrders[orderIndex]
+    const nextStatus =
+      body.action === 'REJECT'
+        ? 'REJECTED'
+        : body.driverId
+          ? 'ASSIGNED'
+          : (body.amount ?? ord.amount ?? ord.fare)
+            ? 'ACCEPTED'
+            : 'RECEIVED'
+    inMemoryOrders[orderIndex] = {
+      ...ord,
+      status: nextStatus,
+      amount: body.amount ?? ord.amount,
+      fare: body.amount ?? ord.fare,
+      updatedAt: new Date().toISOString(),
+    }
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id: ord.id,
+        code: ord.orderCode,
+        status: nextStatus,
+        isCreditHeld: false,
+        creditHeldReason: null,
+        decision: body.action || 'APPROVE',
+        reason: body.reason || '',
+        decidedByAdminId: 'admin-1',
+      },
+    })
+  }),
+
   http.patch('/api/v1/staff/orders/:id/fare', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { amount?: number; reason?: string; notes?: string }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
@@ -1337,7 +1430,11 @@ export const handlers = [
   }),
 
   http.post('/api/v1/staff/orders/:id/dispatch', async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as { driverId?: string }
+    const body = (await request.json().catch(() => ({}))) as {
+      driverId?: string
+      amount?: number
+      note?: string
+    }
     const orderIndex = inMemoryOrders.findIndex((o) => o.id === params.id || o.orderCode === params.id)
     if (orderIndex === -1) {
       return HttpResponse.json({ status: 'error', message: 'Order not found' }, { status: 404 })
@@ -1405,6 +1502,9 @@ export const handlers = [
     inMemoryOrders[orderIndex] = {
       ...inMemoryOrders[orderIndex],
       status: 'ASSIGNED',
+      amount: body.amount ?? inMemoryOrders[orderIndex].amount,
+      fare: body.amount ?? inMemoryOrders[orderIndex].fare,
+      fareAdjustmentNote: body.note ?? inMemoryOrders[orderIndex].fareAdjustmentNote,
       driverId: driver.id,
       driverName: driver.fullName,
       driverPhone: driver.phone,
@@ -1430,7 +1530,6 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase()
     const delayStatus = url.searchParams.get('delayStatus')
-    const hasConcern = url.searchParams.get('hasConcern')
     const vehicleType = url.searchParams.get('vehicleType')
     const district = url.searchParams.get('district')?.toLowerCase()
 
@@ -1451,10 +1550,6 @@ export const handlers = [
       items = items.filter((t) => t.telemetry.delaySeverity === delayStatus)
     }
 
-    if (hasConcern === 'true' || hasConcern === '1') {
-      items = items.filter((t) => Boolean(t.concern?.hasConcern))
-    }
-
     if (vehicleType && vehicleType !== 'ALL') {
       items = items.filter((t) => t.driver.vehicleType === vehicleType || t.vehicleNeeded === vehicleType)
     }
@@ -1466,7 +1561,6 @@ export const handlers = [
     const onTimeCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'ON_TIME').length
     const delayedCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'DELAYED').length
     const criticalDelayCount = REFERENCE_LIVE_TRIPS.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
-    const concernsCount = REFERENCE_LIVE_TRIPS.filter((t) => Boolean(t.concern?.hasConcern)).length
 
     return HttpResponse.json({
       success: true,
@@ -1480,7 +1574,6 @@ export const handlers = [
           onTimeCount,
           delayedCount,
           criticalDelayCount,
-          concernsCount,
           unassignedCount: inMemoryTrips.filter((t) => t.status === 'UNASSIGNED').length,
           inTransitCount: inMemoryTrips.filter((t) => t.status === 'STARTED').length,
           completedTodayCount: inMemoryTrips.filter((t) => t.status === 'COMPLETED').length,
@@ -1524,12 +1617,32 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim() || ''
     const status = url.searchParams.get('status')?.trim() || ''
+    const entityType = url.searchParams.get('entityType')?.trim() || ''
+    const category = url.searchParams.get('category')?.trim() || ''
+    const b2cType = url.searchParams.get('b2cType')?.trim() || ''
+    const date = url.searchParams.get('date')?.trim() || ''
+    const isBackdated = url.searchParams.get('isBackdated')?.trim()
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '25', 10)
 
     let filtered = [...inMemoryTrips]
     if (status && status !== 'ALL') {
       filtered = filtered.filter((t) => t.status === status)
+    }
+    if (entityType && entityType !== 'ALL') {
+      filtered = filtered.filter((t) => (t.entityType || 'B2B') === entityType)
+    }
+    if (category && category !== 'ALL') {
+      filtered = filtered.filter((t) => t.category === category)
+    }
+    if (b2cType && b2cType !== 'ALL') {
+      filtered = filtered.filter((t) => t.b2cType === b2cType)
+    }
+    if (isBackdated === 'true') {
+      filtered = filtered.filter((t) => Boolean(t.isBackdated))
+    }
+    if (date) {
+      filtered = filtered.filter((t) => t.scheduledDatetime && t.scheduledDatetime.startsWith(date))
     }
     if (search) {
       filtered = filtered.filter(
@@ -1562,6 +1675,110 @@ export const handlers = [
     })
   }),
 
+  http.get('/api/v1/staff/trips/pending-reviews', ({ request }) => {
+    const url = new URL(request.url)
+    const page = parseInt(url.searchParams.get('page') || '1', 10)
+    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
+    const pending = inMemoryBackdatedReviews.filter((r) => r.reviewStatus === 'PENDING_REVIEW')
+    const paginated = pending.slice((page - 1) * limit, page * limit)
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: paginated,
+        pagination: {
+          total: pending.length,
+          page,
+          limit,
+          totalPages: Math.max(1, Math.ceil(pending.length / limit)),
+        },
+      },
+    })
+  }),
+
+  http.post('/api/v1/staff/trips/offline', async ({ request }) => {
+    const body = (await request.json()) as CreateBackdatedTripInput
+    const distanceKm = Math.max(0, (body.endOdometerReading || 0) - (body.startOdometerReading || 0))
+    const activeDriver = inMemoryRosterDrivers.find((d) => d.id === body.driverId) || {
+      id: body.driverId,
+      fullName: 'Assigned Driver',
+      phone: '+919876543210',
+      vehicleNumber: 'KA-01-AB-1234',
+    }
+    const newId = `trip-offline-${Date.now()}`
+    const newCode = `TRP-OFF-${100 + inMemoryBackdatedReviews.length + 1}`
+    const reviewItem: BackdatedReviewItem = {
+      id: newId,
+      code: newCode,
+      status: 'COMPLETED',
+      isBackdated: true,
+      manualEvidence: true,
+      reviewStatus: 'PENDING_REVIEW',
+      creatorAdminId: currentActiveAdmin?.id || 'adm_001',
+      backdatedApprovedById: null,
+      backdatedRejectedById: null,
+      justification: body.justification,
+      rejectionReason: null,
+      evidencePhotos: body.evidencePhotos || [],
+      scheduledAt: body.scheduledAt,
+      startOdometerReading: body.startOdometerReading,
+      endOdometerReading: body.endOdometerReading,
+      odometerDistanceKm: distanceKm,
+      vehicleNeeded: body.vehicleNeeded,
+      driver: {
+        id: activeDriver.id,
+        driverCode: `DRV-${activeDriver.id.slice(-3)}`,
+        fullName: activeDriver.fullName,
+      },
+      createdAt: new Date().toISOString(),
+    }
+    inMemoryBackdatedReviews.unshift(reviewItem)
+
+    const newTrip: Trip = {
+      id: newId,
+      tripCode: newCode,
+      orderCode: `ORD-${Date.now().toString().slice(-4)}`,
+      clientName: body.clientName,
+      contactPersonName: body.contactPersonName,
+      contactPersonPhone: body.contactPersonPhone,
+      pickupAddress: body.pickupAddress,
+      pickupLatitude: body.pickupLatitude || 12.9716,
+      pickupLongitude: body.pickupLongitude || 77.5946,
+      dropAddress: body.dropAddress,
+      dropLatitude: body.dropLatitude || 12.9352,
+      dropLongitude: body.dropLongitude || 77.6245,
+      scheduledDatetime: body.scheduledAt,
+      status: 'COMPLETED',
+      vehicleType: (body.vehicleNeeded as VehicleRequirementType) || 'Car',
+      vehicleNumber: activeDriver.vehicleNumber || 'KA-01-AB-1234',
+      driverVehicleNumber: activeDriver.vehicleNumber || 'KA-01-AB-1234',
+      driverId: activeDriver.id,
+      driverName: activeDriver.fullName,
+      driverPhone: activeDriver.phone,
+      entityType: 'B2B',
+      category: body.category || 'DELIVERY',
+      isBackdated: true,
+      manualEvidence: true,
+      reviewStatus: 'PENDING_REVIEW',
+      justification: body.justification,
+      startOdometerReading: body.startOdometerReading,
+      endOdometerReading: body.endOdometerReading,
+      tripAmount: body.tripAmount || 0,
+      driverShareAmount: 0,
+      otpCode: '123456',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryTrips.unshift(newTrip)
+
+    return HttpResponse.json(
+      {
+        success: true,
+        data: reviewItem,
+      },
+      { status: 201 }
+    )
+  }),
+
   http.get('/api/v1/staff/trips/:id', ({ params }) => {
     const trip = inMemoryTrips.find((t) => t.id === params.id)
     if (!trip) {
@@ -1573,7 +1790,7 @@ export const handlers = [
   http.post('/api/v1/staff/trips', async ({ request }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await request.json()) as any as Partial<Trip> & {
-      driverSplitPercent: number
+      driverSplitPercent?: number
       tripAmount: number
       clientName: string
       contactPersonName: string
@@ -1591,6 +1808,9 @@ export const handlers = [
       transmission?: 'MANUAL' | 'AUTOMATIC'
       billingReference?: string
       driverId?: string
+      category?: TripCategory
+      otpRequired?: boolean
+      customChecklistConfig?: Array<{ id: string; label: string; required: boolean }>
     }
     const newTrip: Trip = {
       id: `trip-${Date.now()}`,
@@ -1613,14 +1833,17 @@ export const handlers = [
       transmission: body.transmission || null,
       driverVehicleNumber: body.vehicleNumber || null,
       tripAmount: body.tripAmount,
-      driverSplitPercent: body.driverSplitPercent,
-      driverShareAmount: Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
-      companyShareAmount: Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)),
+      driverSplitPercent: body.driverSplitPercent ?? 0,
+      driverShareAmount: body.driverSplitPercent != null ? Number(((body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)) : 0,
+      companyShareAmount: body.driverSplitPercent != null ? Number((body.tripAmount - (body.tripAmount * body.driverSplitPercent) / 100).toFixed(2)) : body.tripAmount,
       status: body.driverId ? 'ASSIGNED' : 'UNASSIGNED',
       otpCode: '123456',
       driverId: body.driverId || null,
       driverName: body.driverId ? 'Assigned Driver' : null,
       assignedAt: body.driverId ? new Date().toISOString() : null,
+      category: body.category || 'DELIVERY',
+      otpRequired: body.otpRequired ?? (body.category === 'OTHER_WORKS' ? false : true),
+      customChecklistConfig: body.customChecklistConfig || undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }
@@ -1693,6 +1916,240 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: { trip: inMemoryTrips[tripIndex] } })
   }),
 
+  http.patch('/api/v1/staff/trips/:id', async ({ params, request }) => {
+    const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
+    if (tripIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
+    }
+    const existingTrip = inMemoryTrips[tripIndex]
+    const isEditableStatus =
+      existingTrip.status === 'ASSIGNED' ||
+      existingTrip.status === 'UNASSIGNED' ||
+      existingTrip.status === 'STARTED'
+    if (!isEditableStatus) {
+      return HttpResponse.json(
+        { status: 'error', message: 'Completed or cancelled trips cannot be edited.' },
+        { status: 400 }
+      )
+    }
+    const isActiveTrip = existingTrip.status === 'STARTED'
+    const body = (await request.json()) as EditPreStartTripInput
+    const changes: Record<string, { from: unknown; to: unknown }> = {}
+    if (body.pickupAddress && body.pickupAddress !== existingTrip.pickupAddress) {
+      changes.pickupAddress = { from: existingTrip.pickupAddress, to: body.pickupAddress }
+    }
+    if (body.dropAddress && body.dropAddress !== existingTrip.dropAddress) {
+      changes.dropAddress = { from: existingTrip.dropAddress, to: body.dropAddress }
+    }
+    if (body.contactName && body.contactName !== existingTrip.contactPersonName) {
+      changes.contactName = { from: existingTrip.contactPersonName, to: body.contactName }
+    }
+    if (body.contactPhone && body.contactPhone !== existingTrip.contactPersonPhone) {
+      changes.contactPhone = { from: existingTrip.contactPersonPhone, to: body.contactPhone }
+    }
+    if (body.pickupRegionId !== undefined && body.pickupRegionId !== existingTrip.pickupRegionId) {
+      changes.pickupRegionId = { from: existingTrip.pickupRegionId ?? null, to: body.pickupRegionId }
+    }
+    if (body.company && body.company !== existingTrip.clientName) {
+      changes.company = { from: existingTrip.clientName, to: body.company }
+    }
+    if (body.driverMessage?.trim()) {
+      changes.driverMessage = { from: null, to: body.driverMessage.trim() }
+    }
+
+    const updatedTrip: Trip = {
+      ...existingTrip,
+      clientName: body.company || existingTrip.clientName,
+      otpRequired: body.otpRequired ?? existingTrip.otpRequired,
+      vehicleType: (body.vehicleNeeded as VehicleRequirementType) || existingTrip.vehicleType,
+      pickupAddress: body.pickupAddress || existingTrip.pickupAddress,
+      pickupLatitude: body.pickupLatitude ?? existingTrip.pickupLatitude,
+      pickupLongitude: body.pickupLongitude ?? existingTrip.pickupLongitude,
+      dropAddress: body.dropAddress || existingTrip.dropAddress,
+      dropLatitude: body.dropLatitude ?? existingTrip.dropLatitude,
+      dropLongitude: body.dropLongitude ?? existingTrip.dropLongitude,
+      scheduledDatetime: body.scheduledAt || existingTrip.scheduledDatetime,
+      driverId: body.driverId !== undefined ? body.driverId : existingTrip.driverId,
+      pickupRegionId: body.pickupRegionId !== undefined ? body.pickupRegionId : existingTrip.pickupRegionId,
+      contactPersonName: body.contactName ?? existingTrip.contactPersonName,
+      contactPersonPhone: body.contactPhone ?? existingTrip.contactPersonPhone,
+      b2cDetail: existingTrip.b2cDetail
+        ? {
+            ...existingTrip.b2cDetail,
+            customerEmail:
+              body.customerEmail !== undefined ? body.customerEmail : existingTrip.b2cDetail.customerEmail,
+            extraContactPhone:
+              body.extraContactPhone !== undefined
+                ? body.extraContactPhone
+                : existingTrip.b2cDetail.extraContactPhone,
+          }
+        : existingTrip.b2cDetail,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryTrips[tripIndex] = updatedTrip
+
+    const changedFields = Object.keys(changes)
+    inMemoryTripActivityLogs.push({
+      id: `log-${Date.now()}-${inMemoryTripActivityLogs.length}`,
+      tripId: updatedTrip.id,
+      tripCode: updatedTrip.tripCode,
+      company: updatedTrip.clientName,
+      pickupRegionId: updatedTrip.pickupRegionId ?? null,
+      eventType: 'TRIP_EDITED',
+      category: 'EDIT',
+      actor: {
+        type: 'ADMIN',
+        userId: currentActiveAdmin?.id ?? 'adm-1',
+        name: currentActiveAdmin?.name ?? 'Admin User',
+        role: currentActiveAdmin?.role ?? 'ADMIN',
+      },
+      fromDriver: null,
+      toDriver: null,
+      summary: isActiveTrip
+        ? `Active trip details edited (${changedFields.join(', ') || 'details'})`
+        : `Trip details edited (${changedFields.join(', ') || 'details'})`,
+      reason: body.reason ?? body.notes ?? body.driverMessage ?? null,
+      metadata: {
+        changes,
+        activeEdit: isActiveTrip,
+        ...(body.driverMessage ? { driverMessage: body.driverMessage } : {}),
+      },
+      isSynthesized: false,
+      createdAt: new Date().toISOString(),
+    })
+
+    return HttpResponse.json({ status: 'success', data: { trip: updatedTrip } })
+  }),
+
+  http.patch('/api/v1/staff/trips/:id/amount', async ({ params, request }) => {
+    const tripIndex = inMemoryTrips.findIndex((t) => t.id === params.id)
+    if (tripIndex === -1) {
+      return HttpResponse.json({ status: 'error', message: 'Trip not found' }, { status: 404 })
+    }
+    const existingTrip = inMemoryTrips[tripIndex]
+    if (existingTrip.isAmountEditable === false) {
+      return HttpResponse.json(
+        {
+          status: 'error',
+          message:
+            existingTrip.amountEditLockReason ||
+            'Trip amount is locked because this trip is already included in a submitted statement or invoice',
+        },
+        { status: 409 }
+      )
+    }
+    const body = (await request.json()) as EditTripAmountInput
+    const previousAmount = existingTrip.tripAmount
+    const nextCompanyShare = Math.max(0, body.tripAmount - existingTrip.driverShareAmount)
+    const updatedTrip: Trip = {
+      ...existingTrip,
+      tripAmount: body.tripAmount,
+      companyShareAmount: nextCompanyShare,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryTrips[tripIndex] = updatedTrip
+
+    inMemoryTripActivityLogs.push({
+      id: `log-amt-${Date.now()}-${inMemoryTripActivityLogs.length}`,
+      tripId: updatedTrip.id,
+      tripCode: updatedTrip.tripCode,
+      company: updatedTrip.clientName,
+      pickupRegionId: updatedTrip.pickupRegionId ?? null,
+      eventType: 'TRIP_EDITED',
+      category: 'EDIT',
+      actor: {
+        type: 'ADMIN',
+        userId: currentActiveAdmin?.id ?? 'adm-1',
+        name: currentActiveAdmin?.name ?? 'Accounts Lead',
+        role: currentActiveAdmin?.role ?? 'ACCOUNTS',
+      },
+      fromDriver: null,
+      toDriver: null,
+      summary: `Trip amount updated from ₹${previousAmount} to ₹${body.tripAmount}`,
+      reason: body.reason,
+      metadata: {
+        amountEdited: true,
+        previousAmount,
+        newAmount: body.tripAmount,
+        changes: {
+          tripAmount: { from: previousAmount, to: body.tripAmount },
+        },
+      },
+      isSynthesized: false,
+      createdAt: new Date().toISOString(),
+    })
+
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        id: updatedTrip.id,
+        code: updatedTrip.tripCode,
+        previousAmount,
+        tripAmount: body.tripAmount,
+        companyShareAmount: nextCompanyShare,
+        walletCreditAmount: updatedTrip.driverShareAmount,
+        reason: body.reason,
+        editedByAdminId: currentActiveAdmin?.id ?? 'adm-1',
+        editedAt: new Date().toISOString(),
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/trips/:id/logs', ({ params }) => {
+    const trip = inMemoryTrips.find((t) => t.id === params.id)
+    const logs = inMemoryTripActivityLogs.filter((l) => l.tripId === params.id)
+    return HttpResponse.json({
+      status: 'success',
+      data: {
+        trip: {
+          id: trip?.id ?? String(params.id),
+          code: trip?.tripCode ?? 'TRP-1001',
+          company: trip?.clientName ?? 'Client',
+          status: trip?.status ?? 'ASSIGNED',
+          pickupRegionId: trip?.pickupRegionId ?? null,
+          createdAt: trip?.createdAt ?? new Date().toISOString(),
+        },
+        logs,
+      },
+    })
+  }),
+
+  http.post('/api/v1/staff/trips/:id/offline-approval', ({ params }) => {
+    const id = params.id as string
+    const review = inMemoryBackdatedReviews.find((r) => r.id === id)
+    if (review) {
+      review.reviewStatus = 'APPROVED'
+      review.backdatedApprovedById = currentActiveAdmin?.id || 'adm_other'
+    }
+    const trip = inMemoryTrips.find((t) => t.id === id)
+    if (trip) {
+      trip.reviewStatus = 'APPROVED'
+    }
+    return HttpResponse.json({
+      success: true,
+      message: 'Offline trip approved and unlocked for financial settlement',
+    })
+  }),
+
+  http.post('/api/v1/staff/trips/:id/offline-rejection', async ({ params, request }) => {
+    const id = params.id as string
+    const body = (await request.json().catch(() => ({}))) as { reason?: string }
+    const review = inMemoryBackdatedReviews.find((r) => r.id === id)
+    if (review) {
+      review.reviewStatus = 'REJECTED'
+      review.backdatedRejectedById = currentActiveAdmin?.id || 'adm_other'
+      review.rejectionReason = body.reason || 'Insufficient documentation'
+    }
+    const trip = inMemoryTrips.find((t) => t.id === id)
+    if (trip) {
+      trip.reviewStatus = 'REJECTED'
+    }
+    return HttpResponse.json({
+      success: true,
+      message: 'Offline trip rejected',
+    })
+  }),
+
   // --- DRIVER FLEET ROSTER ---
   http.get(DRIVER_ENDPOINTS.ROSTER, ({ request }) => {
     const url = new URL(request.url)
@@ -1758,14 +2215,12 @@ export const handlers = [
 
     let filtered = [...inMemoryOnboardingDrivers]
     if (status && status !== 'ALL') {
-      if (status === 'CORRECTIONS') {
-        filtered = filtered.filter(
-          (d) => d.status === 'PENDING_ONBOARDING' || d.documents?.some((doc) => doc.status === 'REJECTED')
-        )
-      } else if (status === 'APPROVED') {
-        filtered = filtered.filter(
-          (d) =>
-            Boolean(d.documents && d.documents.filter((doc) => doc.status === 'APPROVED').length >= 4)
+      if (status === 'CORRECTIONS' || status === 'REUPLOAD_PENDING') {
+        const documentStatus = status === 'CORRECTIONS' ? 'RE_UPLOADED' : 'REJECTED'
+        filtered = filtered.filter((d) => d.documents?.some((doc) => doc.status === documentStatus))
+      } else if (status === 'READY_FOR_ACTIVATION') {
+        filtered = filtered.filter((d) =>
+          d.documents?.filter((doc) => doc.documentType !== 'PASSBOOK' && doc.status === 'APPROVED').length === 6
         )
       } else {
         filtered = filtered.filter((d) => d.status === status)
@@ -1909,6 +2364,14 @@ export const handlers = [
         regionId: body.regionId || null,
         updatedAt: new Date().toISOString(),
       },
+    })
+  }),
+
+  // --- FIRST-WEEK AVAILABILITY (FR-401) ---
+  http.put('/api/v1/staff/leave-requests/first-week', async () => {
+    return HttpResponse.json({
+      status: 'success',
+      data: [],
     })
   }),
 
@@ -2545,7 +3008,9 @@ export const handlers = [
     let filtered = [...inMemoryAdmins]
 
     if (status === 'ACTIVE') {
-      filtered = filtered.filter((a) => a.isActive)
+      filtered = filtered.filter((a) => a.isActive && a.status !== 'INVITED')
+    } else if (status === 'INVITED') {
+      filtered = filtered.filter((a) => a.isActive && a.status === 'INVITED')
     } else if (status === 'INACTIVE') {
       filtered = filtered.filter((a) => !a.isActive)
     }
@@ -2598,7 +3063,7 @@ export const handlers = [
       role,
       isSuperAdmin: false,
       isActive: true,
-      status: 'ACTIVE',
+      status: 'INVITED',
       createdAt: new Date().toISOString(),
     }
 
@@ -2732,6 +3197,7 @@ export const handlers = [
     const url = new URL(request.url)
     const search = url.searchParams.get('search')?.toLowerCase().trim()
     const status = url.searchParams.get('status')
+    const isSuspendedParam = url.searchParams.get('isSuspended')
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '10', 10)
 
@@ -2749,12 +3215,16 @@ export const handlers = [
 
     if (status && status !== 'ALL') {
       filtered = filtered.filter((c) => c.status === status)
+    } else if (isSuspendedParam !== null) {
+      const wantSuspended = isSuspendedParam === 'true'
+      filtered = filtered.filter((c) => Boolean(c.isSuspended ?? (c.status === 'SUSPENDED')) === wantSuspended)
     }
 
     const start = (page - 1) * limit
     const paged = filtered.slice(start, start + limit)
 
     const totalActive = inMemoryCompanies.filter((c) => c.status === 'ACTIVE').length
+    const totalPending = inMemoryCompanies.filter((c) => c.status === 'PENDING').length
     const totalSuspended = inMemoryCompanies.filter((c) => c.status === 'SUSPENDED').length
     const avgSplit =
       inMemoryCompanies.length > 0
@@ -2781,6 +3251,7 @@ export const handlers = [
         summary: {
           totalCompanies: inMemoryCompanies.length,
           activeCompanies: totalActive,
+          pendingCompanies: totalPending,
           suspendedCompanies: totalSuspended,
           avgDriverSplit: avgSplit,
         },
@@ -2836,12 +3307,6 @@ export const handlers = [
           cancelledOrders: company.id === 'cmp_001' ? 1 : 2,
           totalTripAmount: company.id === 'cmp_001' ? 320000 : 12500,
           averageTripAmount: company.id === 'cmp_001' ? 2253.52 : 1562.5,
-          vehicles: [
-            {
-              name: 'Toyota Innova Crysta',
-              number: 'KL-07-AB-1234',
-            },
-          ],
         },
       },
       meta: {
@@ -2892,8 +3357,8 @@ export const handlers = [
     }
 
     const email = (body.contactEmail || body.spocEmail || '').toLowerCase().trim()
-    const driverSplit = Number(body.driverSplitPercent ?? body.driverSharePct ?? 0)
-    const companySplit = Number(body.companySplitPercent ?? body.hiredSharePct ?? 0)
+    const driverSplit = Number(body.driverSplitPercent ?? body.driverSharePct ?? 70)
+    const companySplit = Number(body.companySplitPercent ?? body.hiredSharePct ?? 30)
 
     // Duplicate email check
     const emailExists = inMemoryCompanies.some(
@@ -2942,7 +3407,10 @@ export const handlers = [
       name: companyName,
       gstin: body.gstin || '',
       billingAddress: address,
-      status: 'ACTIVE',
+      isActive: false,
+      isSuspended: false,
+      mustChangePassword: true,
+      status: 'PENDING',
       notes: body.notes?.trim() || undefined,
       createdAt: new Date().toISOString(),
       spoc: {
@@ -3125,7 +3593,7 @@ export const handlers = [
 
   http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/status`, async ({ params, request }) => {
     const { id } = params as { id: string }
-    const body = (await request.clone().json()) as { reason?: string; status?: 'ACTIVE' | 'SUSPENDED'; isActive?: boolean }
+    const body = (await request.clone().json()) as { reason?: string; status?: 'ACTIVE' | 'SUSPENDED'; isActive?: boolean; isSuspended?: boolean }
     const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
 
     if (companyIndex === -1) {
@@ -3153,90 +3621,15 @@ export const handlers = [
       )
     }
 
-    const newStatus = body.status || (body.isActive ? 'ACTIVE' : 'SUSPENDED')
+    const isSuspending = body.isSuspended !== undefined ? body.isSuspended : (body.status === 'SUSPENDED' || body.isActive === false)
+    const current = inMemoryCompanies[companyIndex]
+    const nextIsActive = isSuspending ? false : (body.isActive !== undefined ? body.isActive : !current.mustChangePassword)
+    const newStatus = isSuspending ? 'SUSPENDED' : nextIsActive ? 'ACTIVE' : 'PENDING'
     const updated: Company = {
-      ...inMemoryCompanies[companyIndex],
+      ...current,
       status: newStatus,
-      isActive: newStatus === 'ACTIVE',
-      updatedAt: new Date().toISOString(),
-    }
-
-    inMemoryCompanies[companyIndex] = updated
-
-    return HttpResponse.json({
-      status: 'success',
-      data: updated,
-    })
-  }),
-
-  http.patch(`${COMPANY_ENDPOINTS.COMPANIES}/:id/splits`, async ({ params, request }) => {
-    const { id } = params as { id: string }
-    const body = (await request.clone().json()) as ScheduleCommissionPayload & { driverSplitPercent?: number; companySplitPercent?: number }
-    const companyIndex = inMemoryCompanies.findIndex((c) => c.id === id)
-
-    if (companyIndex === -1) {
-      return HttpResponse.json(
-        {
-          status: 'error',
-          code: 'NOT_FOUND',
-          message: 'Company not found.',
-        },
-        { status: 404 }
-      )
-    }
-
-    const driverSharePct = body.driverSplitPercent ?? body.driverSharePct
-    const hiredSharePct = body.companySplitPercent ?? body.hiredSharePct
-
-    if (Math.abs(driverSharePct + hiredSharePct - 100) > 0.001) {
-      return HttpResponse.json(
-        {
-          success: false,
-          statusCode: 400,
-          error: {
-            code: 'INVALID_SPLIT',
-            message: 'Split percentages must sum to exactly 100.00%',
-          },
-        },
-        { status: 400 }
-      )
-    }
-
-    const effTime = body.effectiveFrom ? new Date(body.effectiveFrom).getTime() : NaN
-    if (!isNaN(effTime) && effTime <= Date.now()) {
-      return HttpResponse.json(
-        {
-          success: false,
-          statusCode: 400,
-          error: {
-            code: 'INVALID_EFFECTIVE_TIME',
-            message: 'Effective timestamp must be in the future',
-          },
-        },
-        { status: 400 }
-      )
-    }
-
-    const newConfig = {
-      id: `cfg_${Date.now()}`,
-      companyId: id,
-      driverSharePct,
-      hiredSharePct,
-      effectiveFrom: body.effectiveFrom || new Date().toISOString(),
-      status: 'SCHEDULED' as const,
-      rationale: body.rationale || 'Commission split update',
-      createdAt: new Date().toISOString(),
-    }
-
-    const history = inMemoryCompanies[companyIndex].commissionHistory || []
-    const updated: Company = {
-      ...inMemoryCompanies[companyIndex],
-      activeCommissionConfig: {
-        ...inMemoryCompanies[companyIndex].activeCommissionConfig,
-        driverSharePct,
-        hiredSharePct,
-      },
-      commissionHistory: [newConfig, ...history],
+      isActive: nextIsActive,
+      isSuspended: isSuspending,
       updatedAt: new Date().toISOString(),
     }
 
@@ -3840,7 +4233,10 @@ export const handlers = [
     return HttpResponse.json({ status: 'success', data: inMemoryStatements[stmtIndex] })
   }),
 
-  // --- OPERATIONAL REPORTS DESK ---
+  // --- FINANCIAL & REVENUE REPORTS DESK ---
+  http.get('/api/v1/staff/reports/revenue-summary', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_REVENUE_SUMMARY })
+  }),
   http.get('/api/v1/staff/reports/trips-summary', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_TRIPS_SUMMARY })
   }),
@@ -3894,12 +4290,19 @@ export const handlers = [
   http.get('/api/v1/staff/reports/client-volumes', () => {
     return HttpResponse.json({ status: 'success', data: REFERENCE_CLIENT_PERFORMANCE })
   }),
+  http.get('/api/v1/staff/reports/driver-payouts/:driverId/trips', () => {
+    return HttpResponse.json({ status: 'success', data: REFERENCE_DRIVER_PAYOUT_TRIPS })
+  }),
   http.get('/api/v1/staff/reports/driver-payouts', ({ request }) => {
     const url = new URL(request.url)
     const payoutStatus = url.searchParams.get('payoutStatus')
+    const driverType = url.searchParams.get('driverType')
     let items = [...REFERENCE_DRIVER_PAYOUTS.items]
     if (payoutStatus && payoutStatus !== 'ALL') {
       items = items.filter((it) => it.payoutStatus === payoutStatus)
+    }
+    if (driverType && driverType !== 'ALL') {
+      items = items.filter((it) => it.driverType === driverType)
     }
     return HttpResponse.json({
       status: 'success',
@@ -4005,6 +4408,10 @@ export const handlers = [
         body.supportPhone !== undefined
           ? body.supportPhone
           : (inMemoryAdminProfile.contact?.supportPhone ?? null),
+      secondaryPhone:
+        body.secondaryPhone !== undefined
+          ? body.secondaryPhone
+          : (inMemoryAdminProfile.contact?.secondaryPhone ?? null),
       whatsappOperationsNumber:
         body.whatsappOperationsNumber !== undefined
           ? body.whatsappOperationsNumber
@@ -4020,6 +4427,7 @@ export const handlers = [
       ...inMemoryPointOfContact,
       email: inMemoryAdminProfile.contact.supportEmail || inMemoryPointOfContact.email,
       primaryPhone: inMemoryAdminProfile.contact.supportPhone || inMemoryPointOfContact.primaryPhone,
+      secondaryPhone: inMemoryAdminProfile.contact.secondaryPhone || inMemoryPointOfContact.secondaryPhone,
       whatsappNumber:
         inMemoryAdminProfile.contact.whatsappOperationsNumber || inMemoryPointOfContact.whatsappNumber,
       emergencyHotline: inMemoryAdminProfile.contact.emergencyNumber || inMemoryPointOfContact.emergencyHotline,
@@ -4908,6 +5316,209 @@ export const handlers = [
     })
   }),
 
+  // ==============================================================================
+  // B2C Packages & Trips Handlers (FR-805, FR-806, FR-807, FR-1201)
+  // ==============================================================================
+  http.get('/api/v1/staff/b2c/packages', ({ request }) => {
+    const url = new URL(request.url)
+    const includeInactive = url.searchParams.get('includeInactive') === 'true'
+    const pkgs = includeInactive
+      ? inMemoryB2CPackages
+      : inMemoryB2CPackages.filter((p) => p.isActive)
+    return HttpResponse.json({
+      success: true,
+      data: pkgs,
+    })
+  }),
+
+  http.post('/api/v1/staff/b2c/packages', async ({ request }) => {
+    const body = (await request.json()) as CreateB2CPackageInput
+    const newPkg = {
+      id: `pkg-${Date.now()}`,
+      name: body.name,
+      description: body.description ?? null,
+      fixedPrice: Number(body.fixedPrice),
+      includedKm: Number(body.includedKm),
+      extraKmRate: Number(body.extraKmRate),
+      includedWaitingMinutes: body.includedWaitingMinutes ?? null,
+      excessWaitingRatePerMin: body.excessWaitingRatePerMin ?? null,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryB2CPackages.push(newPkg)
+    return HttpResponse.json(
+      {
+        success: true,
+        message: 'B2C package created successfully',
+        data: newPkg,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.put('/api/v1/staff/b2c/packages/:id', async ({ params, request }) => {
+    const id = params.id as string
+    const body = (await request.json()) as UpdateB2CPackageInput
+    const idx = inMemoryB2CPackages.findIndex((p) => p.id === id)
+    if (idx === -1) {
+      return HttpResponse.json({ success: false, message: 'Package not found' }, { status: 404 })
+    }
+    const updated = {
+      ...inMemoryB2CPackages[idx],
+      ...body,
+      updatedAt: new Date().toISOString(),
+    }
+    inMemoryB2CPackages[idx] = updated
+    return HttpResponse.json({
+      success: true,
+      message: 'B2C package updated successfully',
+      data: updated,
+    })
+  }),
+
+  http.post('/api/v1/staff/b2c/trips', async ({ request }) => {
+    const body = (await request.json()) as CreateB2CTripInput
+    const tripId = `b2c-trip-${Date.now()}`
+    const tripCode = `B2C-${Date.now().toString().slice(-6)}-101`
+    const otp = '7890'
+    const trackingToken = `token-${tripId}`
+
+    inMemoryB2COtpMap[tripId] = { otp, trackingToken }
+
+    const pkg = inMemoryB2CPackages.find((p) => p.id === body.packageId) || null
+
+    const newTrip: Trip = {
+      id: tripId,
+      tripCode,
+      clientName: `${body.customerName} (Retail)`,
+      contactPersonName: body.customerName,
+      contactPersonPhone: body.customerPhone,
+      pickupAddress: body.pickupAddress,
+      pickupLatitude: body.pickupLatitude ?? 9.9816,
+      pickupLongitude: body.pickupLongitude ?? 76.2755,
+      dropAddress: body.dropAddress || body.pickupAddress,
+      dropLatitude: body.dropLatitude ?? (body.tripType === 'ROUND_TRIP' ? (body.pickupLatitude ?? 9.9816) : 10.0104),
+      dropLongitude: body.dropLongitude ?? (body.tripType === 'ROUND_TRIP' ? (body.pickupLongitude ?? 76.2755) : 76.3639),
+      scheduledDatetime: body.scheduledAt || new Date().toISOString(),
+      vehicleType: 'Car',
+      tripAmount: pkg ? pkg.fixedPrice : 500,
+      driverSplitPercent: 70,
+      driverShareAmount: pkg ? Math.round(pkg.fixedPrice * 0.7) : 350,
+      companyShareAmount: pkg ? Math.round(pkg.fixedPrice * 0.3) : 150,
+      status: 'ASSIGNED',
+      otpCode: otp,
+      driverId: body.driverId,
+      driverName: 'Rahul K',
+      driverPhone: '+919876543210',
+      driverVehicleNumber: 'KL-07-CD-1234',
+      entityType: 'B2C',
+      b2cType: body.tripType || 'ONE_WAY',
+      b2cDetail: {
+        customerName: body.customerName,
+        customerPhone: body.customerPhone,
+        customerEmail: body.customerEmail || null,
+        extraContactPhone: body.extraContactPhone || null,
+        trackingToken,
+        customerRating: null,
+        customerFeedback: null,
+        invoicedAt: null,
+        package: pkg,
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    inMemoryTrips.unshift(newTrip)
+
+    return HttpResponse.json(
+      {
+        success: true,
+        message: 'B2C trip booked successfully. Tracking token and SMS OTP dispatched.',
+        data: newTrip,
+      },
+      { status: 201 }
+    )
+  }),
+
+  http.get('/api/v1/staff/b2c/trips', () => {
+    const b2cTrips = inMemoryTrips.filter((t) => t.entityType === 'B2C')
+    return HttpResponse.json({
+      success: true,
+      data: {
+        items: b2cTrips,
+        total: b2cTrips.length,
+        page: 1,
+        limit: 20,
+      },
+    })
+  }),
+
+  http.get('/api/v1/staff/b2c/trips/:tripId/otp-link', ({ params }) => {
+    const tripId = params.tripId as string
+    const trip = inMemoryTrips.find((t) => t.id === tripId)
+    const otpEntry = inMemoryB2COtpMap[tripId] || { otp: '4829', trackingToken: `token-${tripId}` }
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        tripId,
+        tripCode: trip?.tripCode || 'B2C-1001',
+        status: trip?.status || 'ASSIGNED',
+        tripType: trip?.b2cType || 'ONE_WAY',
+        customerName: trip?.b2cDetail?.customerName || trip?.contactPersonName || 'Customer',
+        customerPhone: trip?.b2cDetail?.customerPhone || trip?.contactPersonPhone || '+919876543210',
+        trackingToken: otpEntry.trackingToken,
+        trackingUrl: `https://track.hired.com/t/${otpEntry.trackingToken}`,
+        otp: otpEntry.otp,
+      },
+    })
+  }),
+
+  http.post('/api/v1/staff/b2c/trips/:tripId/invoice', ({ params }) => {
+    const tripId = params.tripId as string
+    const trip = inMemoryTrips.find((t) => t.id === tripId)
+    const pkg = trip?.b2cDetail?.package || inMemoryB2CPackages[0]
+
+    const basePrice = pkg ? pkg.fixedPrice : 800
+    const includedKm = pkg ? pkg.includedKm : 40
+    const extraKmRate = pkg ? pkg.extraKmRate : 20
+    const actualKm = 52
+    const extraKm = Math.max(0, actualKm - includedKm)
+    const extraKmAmount = extraKm * extraKmRate
+    const totalAmount = basePrice + extraKmAmount
+    const taxAmount = Number((totalAmount * 0.18).toFixed(2))
+    const netPayable = Number((totalAmount + taxAmount).toFixed(2))
+    const invoicedAt = new Date().toISOString()
+
+    if (trip && trip.b2cDetail) {
+      trip.b2cDetail.invoicedAt = invoicedAt
+    }
+
+    return HttpResponse.json({
+      success: true,
+      message: 'B2C invoice generated successfully',
+      data: {
+        invoiceNumber: `INV-B2C-${trip?.tripCode || 'TRP-101'}`,
+        tripId,
+        tripCode: trip?.tripCode || 'TRP-101',
+        customerName: trip?.b2cDetail?.customerName || trip?.contactPersonName || 'Customer',
+        customerPhone: trip?.b2cDetail?.customerPhone || trip?.contactPersonPhone || '+919876543210',
+        packageName: pkg ? pkg.name : 'Standard Retail Package',
+        basePrice,
+        includedKm,
+        actualKm,
+        extraKm,
+        extraKmRate,
+        extraKmAmount,
+        totalAmount,
+        taxAmount,
+        netPayable,
+        invoicedAt,
+      },
+    })
+  }),
+
   // Odometer & Distance Variance Review Desk (Workstream 4: FR-601-610, FR-904)
   http.get('/api/v1/staff/odometer/discrepancies', ({ request }) => {
     const url = new URL(request.url)
@@ -5001,5 +5612,200 @@ export const handlers = [
       data: record,
     })
   }),
+
+  // Phase 2 Role-Based Operations Dashboard endpoints
+  http.get('*/api/v1/staff/dashboard/overview', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    const regionId = url.searchParams.get('regionId')
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        generatedAt: '2026-11-27T10:00:00.000Z',
+        role: 'SUPER_ADMIN',
+        canViewPrices: true,
+        regionScope: {
+          mode: regionId ? 'SCOPED' : 'ALL',
+          activeRegionId: regionId || null,
+          assignedRegionIds: [],
+        },
+        summary: {
+          operations: {
+            todaysOrders: 14,
+            activeTrips: 6,
+            delayedTrips: 2,
+            availableDrivers: 18,
+            pendingOrders: 3,
+            heldCreditOrders: 1,
+            completedTripsToday: 5,
+          },
+          hr: {
+            driverLeads: 9,
+            pendingDocVerification: 4,
+            underReviewLeads: 5,
+            availableDrivers: 18,
+            pendingLeaveRequests: 3,
+          },
+          finance: {
+            pendingStatements: 2,
+            payoutsHeldCount: 3,
+            creditWarningCompanies: 2,
+            creditExceededCompanies: 1,
+            unbilledB2cTrips: 4,
+            totalCreditExposure: 125000,
+          },
+          governance: {
+            pendingApprovals: 5,
+            overdueEscalations: 1,
+            pendingBackdatedReviews: 2,
+          },
+        },
+      },
+    })
+  }),
+
+  http.get('*/api/v1/staff/dashboard/alerts', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        generatedAt: '2026-11-27T10:00:00.000Z',
+        totalAlerts: 10,
+        items: [
+          {
+            id: 'delayed-trips',
+            type: 'DELAYED_TRIPS',
+            severity: 'critical',
+            category: 'operations',
+            title: 'Delayed Trips',
+            description: '2 active trips past schedule',
+            count: 2,
+            route: '/trips?delayed=true',
+          },
+          {
+            id: 'odometer-discrepancies',
+            type: 'ODOMETER_DISCREPANCIES',
+            severity: 'critical',
+            category: 'operations',
+            title: 'Odometer / GPS Discrepancies',
+            description: '3 trips held for distance discrepancy review',
+            count: 3,
+            route: '/trips?discrepancy=true',
+          },
+          {
+            id: 'pending-approvals',
+            type: 'PENDING_APPROVALS',
+            severity: 'warning',
+            category: 'governance',
+            title: 'Pending Maker-Checker Approvals',
+            description: '5 price chart, credit limit, or payout requests awaiting review',
+            count: 5,
+            route: 'approvals:drawer',
+          },
+        ],
+      },
+    })
+  }),
+
+  http.get('*/api/v1/staff/dashboard/trips', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    const includeCompleted = url.searchParams.get('includeCompleted') === 'true'
+    const entityType = url.searchParams.get('entityType')
+
+    const allTrips = [
+      {
+        id: 'trip-active-1',
+        code: 'TRP-2026-101',
+        entityType: 'B2B',
+        category: 'DELIVERY',
+        b2cType: null,
+        companyName: 'Acme Motors',
+        driverName: 'Ramesh Kumar',
+        driverCode: 'DRV-01',
+        pickupAddress: 'Noida Yard',
+        dropAddress: 'Gurugram Hub',
+        pickupRegionId: '11111111-1111-4111-8111-111111111111',
+        pickupRegionName: 'NCR',
+        scheduledAt: '2026-11-27T04:00:00.000Z',
+        etaMinutes: 45,
+        status: 'ONGOING',
+        isDelayed: true,
+        isBackdated: false,
+        manualEvidence: false,
+        distanceVerificationStatus: 'DISCREPANCY_HELD',
+        discrepancyPercent: 14.5,
+        evidenceReviewStatus: 'HELD_FOR_REVIEW',
+        payoutHoldStatus: 'PENDING_REVIEW',
+        tripAmount: 2450,
+      },
+      {
+        id: 'trip-closed-1',
+        code: 'TRP-2026-102',
+        entityType: 'B2C',
+        category: 'B2C',
+        b2cType: 'ONE_WAY',
+        companyName: 'Priya Sharma',
+        driverName: 'Suresh Singh',
+        driverCode: 'DRV-02',
+        pickupAddress: 'Indiranagar',
+        dropAddress: 'BLR Airport',
+        pickupRegionId: '22222222-2222-4222-8222-222222222222',
+        pickupRegionName: 'Bengaluru',
+        scheduledAt: '2026-11-27T02:30:00.000Z',
+        etaMinutes: 35,
+        status: 'CLOSED',
+        isDelayed: false,
+        isBackdated: false,
+        manualEvidence: false,
+        distanceVerificationStatus: 'CLEAN',
+        discrepancyPercent: 1.2,
+        evidenceReviewStatus: 'COMPLETE',
+        payoutHoldStatus: 'NONE',
+        tripAmount: 950,
+      },
+    ]
+
+    const filtered = allTrips.filter((t) => {
+      if (!includeCompleted && t.status === 'CLOSED') return false
+      if (entityType && t.entityType !== entityType) return false
+      return true
+    })
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        includeCompleted,
+        page: 1,
+        limit: 20,
+        total: filtered.length,
+        totalPages: filtered.length > 0 ? 1 : 0,
+        items: filtered,
+      },
+    })
+  }),
+
+  http.get('*/api/v1/staff/dashboard/driver-availability', ({ request }) => {
+    const url = new URL(request.url)
+    const date = url.searchParams.get('date') || '2026-11-27'
+    return HttpResponse.json({
+      success: true,
+      data: {
+        date,
+        generatedAt: '2026-11-27T10:00:00.000Z',
+        totalActiveDrivers: 30,
+        available: 18,
+        unavailable: 4,
+        notMarked: 8,
+        pendingLeaveRequests: 3,
+        escalatedLeaveRequests: 1,
+      },
+    })
+  }),
 ]
+
 

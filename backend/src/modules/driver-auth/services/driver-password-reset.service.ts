@@ -1,9 +1,9 @@
-import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index.js';
-import { IDriverAuthRepository } from '../repositories/driver-auth.repository.js';
-import { ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto } from '../types/driver-auth.types.js';
-import { DriverPasswordResetTokenService, driverPasswordResetTokenService } from './driver-password-reset-token.service.js';
-import { createPhoneOtpVerifier, IPhoneOtpVerifier } from './phone-otp.verifier.js';
+import { ForbiddenError, UnauthorizedError } from '../../../shared/errors/app.error';
+import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index';
+import { IDriverAuthRepository } from '../repositories/driver-auth.repository';
+import { ResetDriverPasswordDto, VerifyDriverPasswordResetOtpDto } from '../types/driver-auth.types';
+import { DriverPasswordResetTokenService, driverPasswordResetTokenService } from './driver-password-reset-token.service';
+import { createPhoneOtpVerifier, IPhoneOtpVerifier } from './phone-otp.verifier';
 
 export interface IDriverPasswordResetService {
   sendOtp(phone: string): Promise<void>;

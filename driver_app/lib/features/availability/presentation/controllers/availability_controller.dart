@@ -1,5 +1,7 @@
 // ignore_for_file: prefer_initializing_formals
 
+import 'package:driver_app/features/availability/data/cache/availability_duty_cache.dart';
+import 'package:driver_app/features/availability/domain/entities/driver_availability.dart';
 import 'package:driver_app/features/availability/domain/entities/tomorrow_availability.dart';
 import 'package:driver_app/features/availability/domain/services/availability_calendar_status.dart';
 import 'package:driver_app/features/availability/domain/usecases/confirm_availability_usecase.dart';
@@ -89,7 +91,22 @@ class AvailabilityController extends ChangeNotifier {
   }
 
   Future<void> load({bool showLoading = true}) async {
-    if (showLoading) {
+    // Stale-while-revalidate from Hive before the network round-trip.
+    if (_tripDates.isEmpty &&
+        _unavailableDates.isEmpty &&
+        _tomorrow == null) {
+      final cached = AvailabilityDutyCache.readSnapshot();
+      if (cached != null) {
+        _applySnapshot(cached);
+        _status = AvailabilityLoadStatus.ready;
+        notifyListeners();
+      }
+    }
+
+    if (showLoading &&
+        _tripDates.isEmpty &&
+        _unavailableDates.isEmpty &&
+        _tomorrow == null) {
       _status = AvailabilityLoadStatus.loading;
     }
     _errorMessage = null;
@@ -98,35 +115,51 @@ class AvailabilityController extends ChangeNotifier {
     final result = await _getAvailability();
     result.fold(
       (failure) {
-        _applyEmptyCalendar();
+        if (_hasCalendarData) {
+          // Keep cached calendar; soft-surface the failure.
+          _errorMessage = failure.message;
+        } else {
+          _applyEmptyCalendar();
+          _errorMessage = failure.message;
+        }
         _status = AvailabilityLoadStatus.ready;
-        _errorMessage = failure.message;
       },
       (snapshot) {
-        final today = AvailabilityCalendarStatus.dateOnly(_now());
-        _tripDates = snapshot.tripAssignedDates
-            .map(AvailabilityCalendarStatus.dateOnly)
-            .toSet();
-        _unavailableDates = _upcoming(
-          snapshot.availability.unavailableDates,
-          today,
-        );
-        _pendingLeaveDates = _upcoming(
-          snapshot.availability.pendingLeaveDates,
-          today,
-        );
-        _rejectedLeaveDates = _upcoming(
-          snapshot.availability.rejectedLeaveDates,
-          today,
-        );
-        _tomorrow = snapshot.tomorrow;
-        _visibleMonth = DateTime(today.year, today.month);
+        _applySnapshot(snapshot);
         _status = AvailabilityLoadStatus.ready;
         _errorMessage = null;
-        _actionStore?.syncFromTomorrow(snapshot.tomorrow);
       },
     );
     notifyListeners();
+  }
+
+  bool get _hasCalendarData =>
+      _tripDates.isNotEmpty ||
+      _unavailableDates.isNotEmpty ||
+      _pendingLeaveDates.isNotEmpty ||
+      _rejectedLeaveDates.isNotEmpty ||
+      _tomorrow != null;
+
+  void _applySnapshot(AvailabilityCalendarSnapshot snapshot) {
+    final today = AvailabilityCalendarStatus.dateOnly(_now());
+    _tripDates = snapshot.tripAssignedDates
+        .map(AvailabilityCalendarStatus.dateOnly)
+        .toSet();
+    _unavailableDates = _upcoming(
+      snapshot.availability.unavailableDates,
+      today,
+    );
+    _pendingLeaveDates = _upcoming(
+      snapshot.availability.pendingLeaveDates,
+      today,
+    );
+    _rejectedLeaveDates = _upcoming(
+      snapshot.availability.rejectedLeaveDates,
+      today,
+    );
+    _tomorrow = snapshot.tomorrow;
+    _visibleMonth = DateTime(today.year, today.month);
+    _actionStore?.syncFromTomorrow(snapshot.tomorrow);
   }
 
   Future<void> refresh() => load(showLoading: false);

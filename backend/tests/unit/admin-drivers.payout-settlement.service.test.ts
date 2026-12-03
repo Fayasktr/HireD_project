@@ -13,19 +13,21 @@
  * ==============================================================================
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { noopNotificationService } from '@modules/notifications/index';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   DriverStatus,
   SettleDriverPayoutsDto,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
-import { BadRequestError, NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
+import { BadRequestError, NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminDriversService - Driver Wallet Settlement (ADM-034 / US-077)', () => {
   let repository: InMemoryAdminDriversRepository;
   let service: AdminDriversService;
+  const sendToDriver = vi.fn().mockResolvedValue(true);
 
   const adminId = 'a1111111-1111-4111-a111-111111111111';
   const driver1Id = 'd1111111-1111-4111-d111-111111111111';
@@ -80,8 +82,11 @@ describe('AdminDriversService - Driver Wallet Settlement (ADM-034 / US-077)', ()
   };
 
   beforeEach(() => {
+    sendToDriver.mockClear();
     repository = new InMemoryAdminDriversRepository();
-    service = new AdminDriversService(repository);
+    const notifications = Object.create(noopNotificationService);
+    notifications.sendToDriver = sendToDriver;
+    service = new AdminDriversService(repository, undefined, notifications);
 
     seedDriver(driver1Id, 'DRV-20261020-0001', 'Rajesh Nair', '+919876543210');
     seedDriver(driver2Id, 'DRV-20261020-0002', 'Suresh Kumar', '+919876543211');
@@ -108,6 +113,28 @@ describe('AdminDriversService - Driver Wallet Settlement (ADM-034 / US-077)', ()
       expect(secondResult.batchNumber).toBe(firstResult.batchNumber);
       expect(secondResult.totalAmount).toBe(firstResult.totalAmount);
       expect(secondResult.idempotencyKey).toBe(dto.idempotencyKey);
+      expect(sendToDriver).toHaveBeenCalledTimes(1);
+      expect(sendToDriver).toHaveBeenCalledWith({
+        driverId: driver1Id,
+        title: 'Payout Settled',
+        body: 'Your payout of ₹450.50 has been marked as settled. View your wallet for details.',
+        data: { type: 'PAYOUT_CREDITED', payoutBatchId: firstResult.id },
+      });
+    });
+
+    it('skips notifications when the repository recovers a concurrent settlement', async () => {
+      seedTrip('t1', 'TRP-001', driver1Id, 450.5);
+      const idempotencyKey = 'IDEMP-CONCURRENT';
+      const originalCreate = repository.createPayoutBatch.bind(repository);
+      vi.spyOn(repository, 'createPayoutBatch').mockImplementationOnce(async (input) => {
+        const { batch } = await originalCreate(input);
+        return { batch, created: false };
+      });
+
+      const result = await service.settleDriverPayouts(adminId, { idempotencyKey });
+
+      expect(result.idempotencyKey).toBe(idempotencyKey);
+      expect(sendToDriver).not.toHaveBeenCalled();
     });
   });
 
@@ -219,6 +246,13 @@ describe('AdminDriversService - Driver Wallet Settlement (ADM-034 / US-077)', ()
       expect(driver1Item?.tripsCount).toBe(2);
       expect(driver2Item?.amount).toBe(802.45);
       expect(driver2Item?.tripsCount).toBe(2);
+      expect(sendToDriver).toHaveBeenCalledTimes(2);
+      expect(sendToDriver).toHaveBeenCalledWith(expect.objectContaining({
+        driverId: driver1Id, body: expect.stringContaining('₹358.01'),
+      }));
+      expect(sendToDriver).toHaveBeenCalledWith(expect.objectContaining({
+        driverId: driver2Id, body: expect.stringContaining('₹802.45'),
+      }));
 
       const sumOfItems = result.items.reduce(
         (sum, item) => sum + Math.round(item.amount * 100),

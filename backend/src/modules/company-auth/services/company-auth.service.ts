@@ -8,21 +8,23 @@
 
 import {
   AccountSuspendedError,
+  EmailAlreadyExistsError,
   InvalidCredentialsError,
   NotFoundError,
   UnauthorizedError,
-} from '../../../shared/errors/app.error.js';
-import { IEmailService, emailUtil } from '../../../shared/utils/email.util.js';
+} from '../../../shared/errors/app.error';
+import { IEmailService, emailUtil } from '../../../shared/utils/email.util';
 import {
   argon2PasswordHasher,
   IPasswordHasher,
-} from '../../../shared/security/password-hasher.js';
+} from '../../../shared/security/password-hasher';
 import {
   CompanyAuthResult,
   CompanyLoginInput,
   CompanyLoginMethod,
   CompanyLoginResult,
   CompanyProfileDto,
+  CompanyPublicDto,
   CompanySetupPasswordInput,
   ForgotPasswordInput,
   ICompanyAuthRepository,
@@ -30,17 +32,18 @@ import {
   ICompanyPasswordResetService,
   ICompanyTokenService,
   ResetPasswordInput,
+  UpdateCompanyProfileInput,
   VerifyResetTokenResult,
-} from '../types/company-auth.types.js';
-import { companyTokenService } from './company-token.service.js';
-import { CompanyPasswordResetService } from './company-password-reset.service.js';
+} from '../types/company-auth.types';
+import { companyTokenService } from './company-token.service';
+import { CompanyPasswordResetService } from './company-password-reset.service';
 
 export class CompanyAuthService implements ICompanyAuthService {
   private readonly passwordResetService: ICompanyPasswordResetService;
 
   public async changePassword(companyId: string, input: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<void> {
     const company = await this.repository.findCompanyById(companyId);
-    if (!company || !company.isActive || !(await this.passwordHasher.verify(company.passwordHash, input.currentPassword))) {
+    if (!company || !company.isActive || company.isSuspended || !(await this.passwordHasher.verify(company.passwordHash, input.currentPassword))) {
       throw new InvalidCredentialsError('Current password is incorrect.');
     }
     if (await this.passwordHasher.verify(company.passwordHash, input.newPassword)) {
@@ -64,6 +67,13 @@ export class CompanyAuthService implements ICompanyAuthService {
       new CompanyPasswordResetService(repository, emailService, passwordHasher);
   }
 
+  private async verifyLoginPassword(hash: string, password: string): Promise<boolean> {
+    if (await this.passwordHasher.verify(hash, password)) return true;
+
+    const trimmedPassword = password.trim();
+    return password !== trimmedPassword && this.passwordHasher.verify(hash, trimmedPassword);
+  }
+
   public async loginWithPassword(
     input: CompanyLoginInput,
     ip?: string,
@@ -77,13 +87,12 @@ export class CompanyAuthService implements ICompanyAuthService {
       throw new InvalidCredentialsError('Invalid email or password.');
     }
 
-    let isPasswordValid = await this.passwordHasher.verify(company.passwordHash, input.password);
-    if (!isPasswordValid && input.password !== input.password.trim()) {
-      isPasswordValid = await this.passwordHasher.verify(company.passwordHash, input.password.trim());
+    if (!(await this.verifyLoginPassword(company.passwordHash, input.password))) {
+      throw new InvalidCredentialsError('Invalid email or password.');
     }
 
-    if (!isPasswordValid) {
-      throw new InvalidCredentialsError('Invalid email or password.');
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
     }
 
     if (company.mustChangePassword) {
@@ -163,9 +172,11 @@ export class CompanyAuthService implements ICompanyAuthService {
     if (!company) {
       throw new NotFoundError('Company', companyId);
     }
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
+    }
 
-    const isCurrentValid = await this.passwordHasher.verify(company.passwordHash, input.currentPassword);
-    if (!isCurrentValid) {
+    if (!(await this.verifyLoginPassword(company.passwordHash, input.currentPassword))) {
       throw new InvalidCredentialsError('Current password is incorrect.');
     }
 
@@ -232,7 +243,7 @@ export class CompanyAuthService implements ICompanyAuthService {
     await this.repository.revokeRefreshToken(tokenHash);
 
     const company = await this.repository.findCompanyById(companyId);
-    if (!company || !company.isActive || company.mustChangePassword) {
+    if (!company || !company.isActive || company.isSuspended || company.mustChangePassword) {
       throw new UnauthorizedError('Company account is inactive or requires setup');
     }
 
@@ -257,6 +268,9 @@ export class CompanyAuthService implements ICompanyAuthService {
     if (!company) {
       throw new NotFoundError('Company', companyId);
     }
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
+    }
 
     const passkeys = await this.repository.findPasskeysByCompanyId(companyId);
     const lastLogin = await this.repository.getLastLogin(companyId);
@@ -269,6 +283,34 @@ export class CompanyAuthService implements ICompanyAuthService {
       totalPasskeys: passkeys.length,
       lastLogin: lastLogin ? lastLogin.toISOString() : null,
     };
+  }
+
+  public async updateProfile(
+    companyId: string,
+    input: UpdateCompanyProfileInput
+  ): Promise<CompanyPublicDto> {
+    const company = await this.repository.findCompanyById(companyId);
+    if (!company) {
+      throw new NotFoundError('Company', companyId);
+    }
+    if (company.isSuspended) {
+      throw new AccountSuspendedError('Account suspended. Please contact operations.');
+    }
+
+    const normalizedEmail = input.contactEmail.toLowerCase().trim();
+    if (normalizedEmail !== company.contactEmail.toLowerCase()) {
+      const existingByEmail = await this.repository.findCompanyByEmail(normalizedEmail);
+      if (existingByEmail && existingByEmail.id !== companyId) {
+        throw new EmailAlreadyExistsError('A company with this email address already exists.');
+      }
+    }
+
+    const updated = await this.repository.updateContactProfile(companyId, {
+      contactPerson: input.contactPerson.trim(),
+      contactPhone: input.contactPhone.trim(),
+      contactEmail: normalizedEmail,
+    });
+    return updated.toJSON();
   }
 
   public requestPasswordReset(

@@ -2,9 +2,10 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Company / vehicle / schedule facts plus optional dispatcher notes.
 class TripInfoSection extends StatelessWidget {
@@ -26,6 +27,20 @@ class TripInfoSection extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space12),
           _InfoRow(
+            icon: Icons.category_outlined,
+            label: TripsStrings.tripTypeLabel,
+            value: TripsStrings.tripTypeSummary(trip),
+          ),
+          if (trip.workType != null && trip.workType!.trim().isNotEmpty) ...[
+            const Divider(height: 1, color: AppColors.divider),
+            _InfoRow(
+              icon: Icons.handyman_outlined,
+              label: TripsStrings.workTypeLabel,
+              value: trip.workType!.trim(),
+            ),
+          ],
+          const Divider(height: 1, color: AppColors.divider),
+          _InfoRow(
             icon: Icons.business_rounded,
             label: TripsStrings.companyLabel,
             value: trip.company,
@@ -34,8 +49,28 @@ class TripInfoSection extends StatelessWidget {
           _InfoRow(
             icon: Icons.directions_car_filled_outlined,
             label: TripsStrings.vehicleNeededLabel,
-            value: trip.vehicleNeeded,
+            value: trip.vehicle?.label ?? trip.vehicleNeeded,
           ),
+          if (trip.secondaryVehicle != null) ...[
+            const Divider(height: 1, color: AppColors.divider),
+            _InfoRow(
+              icon: Icons.directions_car_filled_outlined,
+              label: TripsStrings.secondaryVehicleLabel,
+              value: trip.secondaryVehicle!.label,
+            ),
+          ],
+          for (final leg in trip.sortedVehicleChangeLegs) ...[
+            const Divider(height: 1, color: AppColors.divider),
+            _InfoRow(
+              icon: Icons.route_outlined,
+              label: TripsStrings.vehicleChangeLegLabel(leg.legIndex),
+              value: leg.routeLabel,
+              subtitle: [
+                if (leg.vehicle != null) leg.vehicle!.label,
+                TripsStrings.legDistanceEta(leg.distanceKm, leg.etaMinutes),
+              ].join(' · '),
+            ),
+          ],
           const Divider(height: 1, color: AppColors.divider),
           _InfoRow(
             icon: Icons.event_rounded,
@@ -57,11 +92,13 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.subtitle,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -74,10 +111,10 @@ class _InfoRow extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.brandLight,
+              color: AppColors.surfaceAlt,
               borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
             ),
-            child: Icon(icon, size: 18, color: AppColors.primary),
+            child: Icon(icon, size: 18, color: AppColors.textSecondary),
           ),
           const SizedBox(width: AppDimensions.space12),
           Expanded(
@@ -96,6 +133,15 @@ class _InfoRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: AppTextStyles.caption(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

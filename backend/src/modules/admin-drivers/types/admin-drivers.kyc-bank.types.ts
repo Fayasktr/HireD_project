@@ -2,7 +2,7 @@ import type {
   AdminDriverDocumentResponseDto,
   AdminDriverEntity,
   AdminDriverResponseDto,
-} from './admin-drivers.entities.types.js';
+} from './admin-drivers.entities.types';
 
 export enum DriverStatus {
   PENDING_ONBOARDING = 'PENDING_ONBOARDING',
@@ -66,7 +66,9 @@ export const ONBOARDING_QUEUE_STATUSES: readonly DriverStatus[] = [
 export type OnboardingDirectoryStatusFilter =
   | DriverStatus.PENDING_ONBOARDING
   | DriverStatus.PENDING_REVIEW
-  | 'CORRECTIONS';
+  | 'CORRECTIONS'
+  | 'REUPLOAD_PENDING'
+  | 'READY_FOR_ACTIVATION';
 
 // KYC desk DTOs
 export interface AdminDriverKYCSlotDto {
@@ -100,7 +102,7 @@ export interface AdminDriverKYCOverviewDto {
 }
 
 export interface ReviewDriverDocumentDto {
-  status: DriverDocumentStatus.APPROVED | DriverDocumentStatus.REJECTED;
+  status: typeof DriverDocumentStatus.APPROVED | typeof DriverDocumentStatus.REJECTED;
   side?: DriverDocumentSide;
   rejectionReason?: string | null;
 }
@@ -276,11 +278,15 @@ export interface DriverOngoingTripDetailDto {
   contactPhone: string;
 }
 
-export interface FleetReadinessStatsDto {
-  isAvailableForDispatch: boolean;
+export interface DriverTripCounts {
+  totalTripsCount: number;
   activeOngoingTripsCount: number;
-  upcomingAssignedTripsCount: number;
   totalCompletedTripsCount: number;
+}
+
+export interface FleetReadinessStatsDto extends DriverTripCounts {
+  isAvailableForDispatch: boolean;
+  upcomingAssignedTripsCount: number;
   kycCompliant: boolean;
 }
 

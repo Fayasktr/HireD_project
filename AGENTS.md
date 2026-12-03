@@ -1,7 +1,7 @@
 # CodeCrew Monorepo AI Coding Agent Instructions (`AGENTS.md`)
 
 > **Repository:** `CodeCrew` (HireD — Enterprise B2B Fleet & On-Demand Driver Logistics Platform)  
-> **Product Requirements (PRD):** Always follow the Phase 2 PRD in [`agent.md`](./agent.md) and specifications in [`docs/prd/`](./docs/prd/)  
+> **Product Requirements (PRD):** Always follow the Phase 2 PRD in [`agent.md`](./agent.md)  
 > **Architecture:** Multi-package monorepo with dedicated rulebooks for Backend and Frontend.
 
 ---
@@ -15,14 +15,16 @@ Before inspecting or modifying any sub-project, you **MUST** read and follow its
 | **Backend API** | `backend/` | [`backend/AGENTS.md`](./backend/AGENTS.md)<br>[`backend/GEMINI.md`](./backend/GEMINI.md) | Node.js ESM, TypeScript 5.6, Express 4, Prisma 5, PostgreSQL, Zod `.strict()`, Vitest |
 | **Admin Panel (Frontend)** | `admin-panel/` | [`admin-panel/AGENTS.md`](./admin-panel/AGENTS.md)<br>[`admin-panel/GEMINI.md`](./admin-panel/GEMINI.md) | React 19, TypeScript 6, Vite 8, Tailwind v4, TanStack Query v5, Zustand v5, Vitest + RTL |
 | **B2B Portal (Frontend)** | `b2b-portal/` | [`admin-panel/AGENTS.md`](./admin-panel/AGENTS.md) | React 19, TypeScript 6, Vite 8, Tailwind v4, TanStack Query v5, RHF + Zod, Vitest |
+| **Driver App (Flutter)** | `driver_app/` | [`.cursor/skills/hire-d-ui/SKILL.md`](./.cursor/skills/hire-d-ui/SKILL.md) | Flutter, Clean Architecture, Bloc + Riverpod + ChangeNotifier |
 
 - **Scope isolation:** Only modify the sub-project(s) relevant to the user's request. Do not touch `driver_app/` unless explicitly requested.
+- **Driver app UI:** Any new or changed driver-app screen, widget, dialog, or sheet **MUST** follow [`.cursor/skills/hire-d-ui/SKILL.md`](./.cursor/skills/hire-d-ui/SKILL.md). Do not invent colors, fonts, radii, or components outside that skill. API/backend asks from the driver app go in [`driver_app_api_issues.md`](./driver_app_api_issues.md) — do not change `backend/` unless the user asks.
 
 ---
 
 ## 2. Shared Monorepo Operating Principles
 
-- **Always use the PRD first:** Consult [`agent.md`](./agent.md) (HireD Phase 2 PRD) and all files in [`docs/prd/`](./docs/prd/) before designing or implementing features, business rules, workflows, or RBAC permissions. Surface any `[Open]` or unconfirmed `[Decided]` PRD items to the user before assuming business behavior.
+- **Always use the PRD first:** Consult [`agent.md`](./agent.md) (HireD Phase 2 PRD) before designing or implementing features, business rules, workflows, or RBAC permissions. Surface any `[Open]` or unconfirmed `[Decided]` PRD items to the user before assuming business behavior.
 - **Always use Graphify when present:** If `graphify-out/` exists (at repo root or `backend/graphify-out/`), query the Graphify knowledge graph first for architecture, module relationships, symbol tracing, and impact analysis before broad manual searches.
 - **Zero guessing:** Inspect existing schemas, DTO contracts, services, and tests before writing code.
 - **Smallest complete change:** Solve the root cause with minimal, cohesive edits. Never leave `TODO` stubs or mock bypasses in production code.
@@ -61,3 +63,26 @@ When goals conflict, prioritize in this order:
 4. SOLID principles & maintainability
 5. Simplicity & minimal complexity
 6. Performance & efficiency
+
+
+## 6. Codex-Specific Engineering Instructions
+
+When working with OpenAI Codex, read and follow
+[`.codex/AGENTS.md`](./.codex/AGENTS.md) before inspecting
+or modifying application code.
+
+This supplementary rulebook defines:
+
+- Graphify-first repository exploration.
+- Ponytail-based anti-overengineering practices.
+- Evidence-driven performance optimization.
+- Backend and frontend performance standards.
+- Context and token-efficient execution.
+- Regression testing and benchmarking.
+
+Use the installed `backend-performance` skill for
+comprehensive performance audits and optimizations.
+
+The supplementary rulebook must not override the PRD,
+security requirements, business rules, existing architecture
+or mandatory sub-project instructions.

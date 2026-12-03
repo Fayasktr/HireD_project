@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider.js';
-import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider.js';
-import { evaluateRouteDistanceTolerance } from '@shared/routing/route-tolerance.util.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
+import { BadRequestError } from '@shared/errors/app.error';
+import { GoogleRoutesProvider } from '@shared/routing/google-routes.provider';
+import type { IRouteDistanceProvider } from '@shared/routing/route-distance.provider';
+import { evaluateRouteDistanceTolerance } from '@shared/routing/route-tolerance.util';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import type { IDriverTripsRepository, TripRecord } from '@modules/driver-trips/repositories/driver-trips.repository';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
+import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service';
 
 const origin = { latitude: 9.9772, longitude: 76.2756 };
 const destination = { latitude: 10.0067, longitude: 76.3626 };
@@ -182,6 +182,7 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
     b2cType: null,
     otpRequired: true,
     customChecklistConfig: null,
+    workType: null,
     scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
     pickupLatitude: '9.977200',
     pickupLongitude: '76.275600',
@@ -203,8 +204,9 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
     dropOtp: '482193',
     yardReceiverOtp: null,
     b2cLinkOtp: null,
-    closeSelfiePath: null,
+    closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
     startOdometerReading: '1000',
+    startLocation: null,
     endOdometerReading: null,
     odometerDistanceKm: null,
     gpsDistanceKm: null,
@@ -247,6 +249,12 @@ describe('DriverTripsService.closeTrip with routeDistanceProvider', () => {
       otp: '482193',
       endOdometerReading: 1020,
       endOdometerPhotoPath,
+      vehiclePhotos: {
+        front: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1`,
+        back: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2`,
+        left: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee3`,
+        right: `trip-evidence/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee4`,
+      },
     });
 
     expect(routeProvider.getAlternativeRoutes).toHaveBeenCalledWith(

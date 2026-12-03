@@ -9,10 +9,10 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { OrderStatus, OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
+import { OrderStatus, OrderSource } from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService Unit Tests (ADM-012)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -60,7 +60,6 @@ describe('AdminOrdersService Unit Tests (ADM-012)', () => {
     contactName: 'Suresh Babu',
     contactPhone: '+919447123456',
     notes: 'Urgent cargo clearance',
-    tripType: 'POINT_TO_POINT',
     amount: 3500.0,
   });
 
@@ -132,7 +131,7 @@ describe('AdminOrdersService Unit Tests (ADM-012)', () => {
     expect(result.status).toBe(OrderStatus.ACCEPTED);
     expect(result.amount).toBe(4200.0);
     expect(result.deliveryOtp).toBeDefined();
-    expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+    expect(result.deliveryOtp).toMatch(/^\d{6}$/);
     expect(result.fareConfirmedAt).toBeDefined();
     expect(new Date(result.fareConfirmedAt!).getTime()).not.toBeNaN();
   });

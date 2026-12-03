@@ -1,5 +1,6 @@
 import { OrderStatus, TripStatus } from '@prisma/client';
-import { ICompanyDashboardRepository } from '../repositories/company-dashboard.repository.js';
+import { resolveExistingB2bOtp } from '@shared/utils/otp.util';
+import { ICompanyDashboardRepository } from '../repositories/company-dashboard.repository';
 import {
   CompanyBadgeCounts,
   CompanyDashboardLimits,
@@ -10,7 +11,13 @@ import {
   ScheduledDepartureItem,
   ActiveJourneyItem,
   RecentTransportRequestItem,
-} from '../types/company-dashboard.types.js';
+} from '../types/company-dashboard.types';
+
+const dayLabel = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const monthLabel = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+const istDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 interface AnalyticsBucketWindow {
   key: string;
@@ -54,8 +61,7 @@ function dateOnly(date: string): Date {
 }
 
 function displayDay(date: string): string {
-  return new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'short', day: 'numeric' })
-    .format(new Date(`${date}T00:00:00.000Z`));
+  return dayLabel.format(new Date(`${date}T00:00:00.000Z`));
 }
 
 function makeWeekStart(date: string): string {
@@ -101,8 +107,7 @@ function makeAnalyticsWindow(period: DashboardAnalyticsPeriod, date: string): An
       return dateFromUtcParts(Number(first.slice(0, 4)), Number(first.slice(5, 7)) + index, 1);
     };
     keyFor = (startDate) => startDate.slice(0, 7);
-    labelFor = (startDate) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'short', year: 'numeric' })
-      .format(new Date(`${startDate}T00:00:00.000Z`));
+    labelFor = (startDate) => monthLabel.format(new Date(`${startDate}T00:00:00.000Z`));
   } else {
     first = dateFromUtcParts(year - 3, 1, 1);
     bucketCount = 4;
@@ -134,9 +139,7 @@ function makeAnalyticsWindow(period: DashboardAnalyticsPeriod, date: string): An
 }
 
 function istCalendarDate(now: Date): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(now);
+  const parts = istDateFormatter.formatToParts(now);
   const value = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
@@ -240,6 +243,14 @@ export class CompanyDashboardService implements ICompanyDashboardService {
       if (!trip.order) return [];
       const tripVehicle = trip.order.vehicleRequirement?.vehicle;
       const vehicle = tripVehicle?.companyId === companyId ? tripVehicle : null;
+      const resolvedOtp = resolveExistingB2bOtp({
+        category: trip.category ?? trip.order.category,
+        otpRequired: trip.otpRequired ?? trip.order.otpRequired,
+        dropOtp: trip.execution?.dropOtp,
+        yardReceiverOtp: trip.execution?.yardReceiverOtp,
+        orderDeliveryOtp: trip.order.deliveryOtp,
+        orderYardReceiverOtp: trip.order.yardReceiverOtp,
+      });
       return [{
         id: trip.id,
         orderId: trip.order.id,
@@ -255,7 +266,7 @@ export class CompanyDashboardService implements ICompanyDashboardService {
         distanceRemainingKm: null,
         currentSpeedKmh: null,
         // Only surface an already-issued OTP on an active trip; never generate one here.
-        verificationOtp: trip.execution?.dropOtp ?? trip.order.deliveryOtp,
+        verificationOtp: resolvedOtp.otp,
         timeline: {
           assignedAt: trip.createdAt.toISOString(),
           arrivedAt: null,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env.config';
 
 const secret = env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'hired-default-dev-jwt-secret-2026';
 const sign = (role: string) => jwt.sign({ sub: `${role.toLowerCase()}-id`, role, isSuperAdmin: role === 'SUPER_ADMIN' }, secret);
@@ -56,12 +56,11 @@ describe('staff route authentication & RBAC matrix', () => {
 
   it.each([
     ['post', '/api/v1/staff/orders', opsToken],
-    ['post', '/api/v1/staff/trips', opsToken],
+    ['post', '/api/v1/staff/trips', adminToken],
     ['post', '/api/v1/staff/drivers', hrToken],
     ['patch', '/api/v1/staff/drivers/not-an-id/status', hrToken],
     ['patch', '/api/v1/staff/orders/not-an-id/fare', accountsToken],
     ['post', '/api/v1/staff/drivers/payouts/settle', accountsToken],
-    ['post', '/api/v1/staff/orders', leadHeadToken],
     ['patch', '/api/v1/staff/orders/not-an-id/fare', adminToken],
   ] as const)('%s %s reaches validation (400) for permitted role', async (method, path, token) => {
     expect((await request(app)[method](path).set('Authorization', `Bearer ${token}`).send({})).status).toBe(400);
@@ -80,6 +79,7 @@ describe('staff route authentication & RBAC matrix', () => {
     ['post', '/api/v1/staff/drivers/payouts/settle', hrToken],
     ['post', '/api/v1/staff/orders', hrToken],
     ['post', '/api/v1/staff/orders', accountsToken],
+    ['post', '/api/v1/staff/orders', leadHeadToken],
     ['post', '/api/v1/staff/drivers', opsToken],
     ['post', '/api/v1/staff/drivers', accountsToken],
     ['get', '/api/v1/staff/driver-onboarding', opsToken],

@@ -17,10 +17,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminReportsModule } from '../../src/modules/admin-reports/index.js';
-import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { createAdminReportsModule } from '../../src/modules/admin-reports/index';
+import { InMemoryAdminReportsRepository } from '../helpers/in-memory-admin-reports.repository';
+import { env } from '../../src/config/env.config';
 import {
   TripStatus,
   TripOutcome,
@@ -33,7 +33,7 @@ import {
   RawOrderReportEntity,
   RawDriverReportEntity,
   RawCompanyReportEntity,
-} from '../../src/modules/admin-reports/types/admin-reports.types.js';
+} from '../../src/modules/admin-reports/types/admin-reports.types';
 
 describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: ADM-040 to ADM-046)', () => {
   let repository: InMemoryAdminReportsRepository;
@@ -536,6 +536,8 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
         excessiveExpensesCount: 0,
         splitMismatchesCount: 0,
         adminClosuresCount: 0,
+        distanceDiscrepanciesCount: 0,
+        manualEvidenceHoldsCount: 0,
       });
       expect(resBilling.body.data.items).toEqual([]);
       expect(resBilling.body.data.pagination.total).toBe(0);
@@ -574,11 +576,17 @@ describe('Adversarial QA & Security Penetration Suite: Admin Reports (EPIC-17: A
       expect(resPayouts.body.data.summary).toEqual({
         totalDriversActive: 0,
         totalTripsCompleted: 0,
+        totalFixedSalaries: 0,
         totalGrossEarnings: 0,
         totalExpensesApproved: 0,
         totalNetPayable: 0,
         totalPaidOut: 0,
         totalPendingSettlement: 0,
+        breakdownByType: {
+          salaried: 0,
+          commission: 0,
+          outsourced: 0,
+        },
       });
 
       // 5. Verify trips summary dashboard clean zero overview

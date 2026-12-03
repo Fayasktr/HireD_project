@@ -1,4 +1,6 @@
-export type TripStatus = 'IN_TRANSIT' | 'DRIVER_ARRIVING' | 'DISPATCHED' | 'COMPLETED';
+import type { ActiveTripStage } from '@/constants/orderStatuses';
+
+export type TripStatus = ActiveTripStage;
 
 export interface TripTimelineStep {
   id: string;
@@ -51,6 +53,8 @@ export interface ActiveTripItem {
   distanceDisplay?: string;
   tripAmount?: number | null;
   notes?: string;
+  category?: string;
+  otpRequired?: boolean;
   timeline: TripTimelineStep[];
   vehicle: VehicleInfo;
   pickup: LocationDetail;

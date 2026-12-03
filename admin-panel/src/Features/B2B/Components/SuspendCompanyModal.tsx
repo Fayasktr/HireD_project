@@ -77,12 +77,12 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
       title={isSuspending ? 'Suspend Corporate Partner' : 'Reactivate Corporate Partner'}
       description={
         isSuspending
-          ? `Suspend ${company.name} and freeze new commercial fleet order placement.`
-          : `Reactivate ${company.name} and restore platform dispatch permissions.`
+          ? `Block new orders for ${company.name}.`
+          : `Restore order access for ${company.name}.`
       }
-      className="max-w-xl"
+      className="max-w-lg"
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {apiError && (
           <Alert variant="error" className="mb-2">
             {apiError}
@@ -91,34 +91,30 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
 
         {/* Operational Impact Notice */}
         {isSuspending ? (
-          <div className="p-5 bg-rose-50/90 border border-rose-200/90 rounded-2xl space-y-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-rose-800 uppercase tracking-wide">
-              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>Operational Suspension Impact</span>
+          <div className="p-4 bg-danger-bg border border-danger-border rounded-xl space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-danger-text">
+              <ShieldAlert className="w-4 h-4 text-danger shrink-0" />
+              <span>What happens when suspended</span>
             </div>
-            <p className="text-xs text-rose-700 leading-relaxed font-normal">
-              Existing in-flight trips will continue unaffected to OTP fulfillment. New order creation will be strictly blocked across driver and enterprise channels.
+            <p className="text-xs text-danger-text/90 leading-relaxed">
+              New bookings will be blocked. Ongoing trips will still finish normally.
             </p>
           </div>
         ) : (
-          <div className="p-5 bg-emerald-50/90 border border-emerald-200/90 rounded-2xl space-y-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 uppercase tracking-wide">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="p-4 bg-success-bg border border-success-border rounded-xl space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-success-text">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>Restoration of Service</span>
             </div>
-            <p className="text-xs text-emerald-700 leading-relaxed font-normal">
-              Reactivation restores instant access for corporate users to book orders and access billing summaries.
+            <p className="text-xs text-success-text/90 leading-relaxed">
+              Restores access for {company.name} to place new orders.
             </p>
           </div>
         )}
 
         <Textarea
           label={isSuspending ? 'Suspension Reason *' : 'Reactivation Reason *'}
-          placeholder={
-            isSuspending
-              ? 'e.g. Overdue invoice payment past 60-day credit term (Invoice #INV-2026-091)...'
-              : 'e.g. Received wire payment settlement confirmation; restored account standing...'
-          }
+          placeholder="Enter reason (minimum 10 characters)..."
           value={reason}
           onChange={(e) => {
             setReason(e.target.value)
@@ -128,19 +124,20 @@ export const SuspendCompanyModal: React.FC<SuspendCompanyModalProps> = ({
           rows={3}
           required
         />
-        <p className="text-[11px] text-gray-400">
-          Minimum 10 characters explaining this operational lifecycle action. Logged in immutable audit registry.
-        </p>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-          <Button type="button" variant="secondary" onClick={handleClose}>
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+          <Button type="button" variant="outline" onClick={handleClose}>
             Cancel
           </Button>
           <Button
             type="submit"
             variant={isSuspending ? 'danger' : 'primary'}
             isLoading={toggleStatusMutation.isPending}
-            className={!isSuspending ? 'bg-[#4F46E5] hover:bg-[#4338CA] text-white' : undefined}
+            className={
+              isSuspending
+                ? '!bg-[#B91C1C] hover:!bg-[#991B1B] text-white font-semibold shadow-xs'
+                : undefined
+            }
           >
             {isSuspending ? 'Confirm Suspension' : 'Confirm Reactivation'}
           </Button>

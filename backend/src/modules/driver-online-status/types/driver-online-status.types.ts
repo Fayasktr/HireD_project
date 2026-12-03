@@ -14,6 +14,6 @@ export interface DriverOnlineStatusResponse {
 
 export interface IDriverOnlineStatusRepository {
   findById(driverId: string): Promise<DriverOnlineStatusRecord | null>;
-  hasOngoingTrip(driverId: string): Promise<boolean>;
+  findOfflineGuard(driverId: string): Promise<{ hasOngoingTrip: boolean } | null>;
   updateOnlineStatus(driverId: string, isOnline: boolean): Promise<DriverOnlineStatusResponse>;
 }

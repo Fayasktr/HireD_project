@@ -1,5 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import {
+  DRIVER_ADDRESS_SELECT,
+  DriverAddressResponseDto,
+  NormalizedDriverAddressInput,
+  mapDriverAddressRecord,
+  toDriverAddressPersistence,
+} from '../../../shared/driver-address/index';
+import {
   DriverDocumentRecord,
   DriverDocumentSide,
   DriverOnboardingRecord,
@@ -10,10 +17,12 @@ import {
   UpdateDriverLocationDto,
   UpdateDriverOperationalDetailsDto,
   UpdateDriverVehicleDto,
-} from '../types/driver-onboarding.types.js';
+} from '../types/driver-onboarding.types';
 
 export interface IDriverOnboardingRepository {
   findDriver(driverId: string): Promise<DriverOnboardingRecord | null>;
+  findAddress(driverId: string): Promise<DriverAddressResponseDto | null>;
+  upsertAddress(driverId: string, input: NormalizedDriverAddressInput): Promise<DriverAddressResponseDto>;
   getOperationalDetails(driverId: string): Promise<DriverOperationalDetails | null>;
   updateLocation(driverId: string, dto: UpdateDriverLocationDto): Promise<DriverOnboardingRecord>;
   updateVehicle(driverId: string, dto: UpdateDriverVehicleDto): Promise<DriverOnboardingRecord>;
@@ -35,6 +44,25 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
   async findDriver(driverId: string): Promise<DriverOnboardingRecord | null> {
     const record = await this.db.driver.findUnique({ where: { id: driverId }, select: this.driverSelect });
     return record ? this.mapDriver(record) : null;
+  }
+
+  async findAddress(driverId: string): Promise<DriverAddressResponseDto | null> {
+    const record = await this.db.driverAddress.findUnique({
+      where: { driverId },
+      select: DRIVER_ADDRESS_SELECT,
+    });
+    return record ? mapDriverAddressRecord(record) : null;
+  }
+
+  async upsertAddress(driverId: string, input: NormalizedDriverAddressInput): Promise<DriverAddressResponseDto> {
+    const persistence = toDriverAddressPersistence(input);
+    const record = await this.db.driverAddress.upsert({
+      where: { driverId },
+      create: { driverId, ...persistence },
+      update: persistence,
+      select: DRIVER_ADDRESS_SELECT,
+    });
+    return mapDriverAddressRecord(record);
   }
 
   async getOperationalDetails(driverId: string): Promise<DriverOperationalDetails | null> {
@@ -231,6 +259,7 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
       bankAccountHolderName: record.bankAccount?.accountHolderName ?? null,
       bankAccountNumber: record.bankAccount?.accountNumber ?? null,
       bankIfscCode: record.bankAccount?.ifscCode ?? null,
+      addressCompleted: Boolean(record.address),
     };
   }
 
@@ -258,6 +287,11 @@ export class PrismaDriverOnboardingRepository implements IDriverOnboardingReposi
           accountHolderName: true,
           accountNumber: true,
           ifscCode: true,
+        },
+      },
+      address: {
+        select: {
+          driverId: true,
         },
       },
     };

@@ -3,7 +3,7 @@
  */
 
 import jwt from 'jsonwebtoken';
-import { JwtTokenPayload } from '../types/auth.types.js';
+import { JwtTokenPayload } from '../types/auth.types';
 
 export interface IAccessTokenIssuer {
   issue(payload: JwtTokenPayload, expiresInSeconds?: number): string;

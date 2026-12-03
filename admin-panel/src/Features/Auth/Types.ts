@@ -1,6 +1,7 @@
+import type { AuthStatus } from './Constants/AuthConstants'
 import type { AdminRole } from './Utils/Permissions'
 
-export type { AdminRole }
+export type { AdminRole, AuthStatus }
 
 export interface AuthAdmin {
   id: string
@@ -10,6 +11,8 @@ export interface AuthAdmin {
   role?: AdminRole | string
   regions?: string[]
   regionIds?: string[]
+  leadHeadApprovals?: string[]
+  canCreateBackdatedTrips?: boolean
   canViewPrices?: boolean
 }
 
@@ -23,8 +26,6 @@ export interface Session {
   expiresIn: number
   admin?: AuthAdmin
 }
-
-export type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated'
 
 export interface SetPasswordPayload {
   token: string

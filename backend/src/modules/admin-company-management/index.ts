@@ -8,22 +8,22 @@
 
 import { RequestHandler, Router } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
-import { IPasswordHasher, argon2PasswordHasher } from '../../shared/security/index.js';
-import { ICompaniesRepository, ICompaniesService } from './types/companies.types.js';
-import { PrismaCompaniesRepository } from './repositories/companies.repository.js';
-import { CompaniesService } from './services/companies.service.js';
-import { ICompaniesController, CompaniesController } from './controllers/companies.controller.js';
-import { createCompaniesRouter } from './routes/companies.routes.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { IEmailService, emailUtil } from '../../shared/utils/email.util';
+import { IPasswordHasher, argon2PasswordHasher } from '../../shared/security/index';
+import { ICompaniesRepository, ICompaniesService } from './types/companies.types';
+import { PrismaCompaniesRepository } from './repositories/companies.repository';
+import { CompaniesService } from './services/companies.service';
+import { ICompaniesController, CompaniesController } from './controllers/companies.controller';
+import { createCompaniesRouter } from './routes/companies.routes';
 
-export * from './types/companies.types.js';
-export * from './repositories/companies.repository.js';
-export * from './services/companies.service.js';
-export * from './controllers/companies.controller.js';
-export * from './routes/companies.routes.js';
-export * from './validations/companies.validation.js';
-export * from './middlewares/companies.middleware.js';
+export * from './types/companies.types';
+export * from './repositories/companies.repository';
+export * from './services/companies.service';
+export * from './controllers/companies.controller';
+export * from './routes/companies.routes';
+export * from './validations/companies.validation';
+export * from './middlewares/companies.middleware';
 
 export interface AdminCompanyManagementModule {
   repository: ICompaniesRepository;

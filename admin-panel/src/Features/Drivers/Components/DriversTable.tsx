@@ -1,14 +1,16 @@
 import React from 'react'
-import { Users, ChevronRight, MapPin, ShieldAlert, CheckCircle2, Calendar } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { DRIVERS } from '@/Lib/Constants'
+import { Users, MapPin, ShieldAlert, CheckCircle2, Calendar, Car, MoreHorizontal, Mail, Phone } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
 import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import { getDriverRegionNames } from '../Utils/DriverRegionUtils'
+import { formatOnboardingDate } from '../Utils/OnboardingReview'
 import type { Driver } from '../Types'
 
 interface DriversTableProps {
   drivers: Driver[]
   isLoading: boolean
-  onSelectDriver: (driver: Driver) => void
   selectedDate?: string
   onClearDate?: () => void
 }
@@ -16,10 +18,10 @@ interface DriversTableProps {
 export const DriversTable: React.FC<DriversTableProps> = ({
   drivers,
   isLoading,
-  onSelectDriver,
   selectedDate,
   onClearDate,
 }) => {
+  const location = useLocation()
   const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
   const availableRegions = regionsData?.items || []
 
@@ -61,24 +63,31 @@ export const DriversTable: React.FC<DriversTableProps> = ({
   }
 
   return (
-    <div className="space-y-4" data-testid="drivers-list">
+    <div
+      className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+      data-testid="drivers-list"
+    >
       {drivers.map((driver) => {
         const isSuspended = driver.status === 'SUSPENDED'
         const driverRegions = getDriverRegionNames(driver, availableRegions)
-        const regionDisplay =
-          driverRegions.length > 0
-            ? driverRegions.join(', ')
-            : driver.zone || driver.preferredZone || driver.district || '—'
+        const fallbackZone = driver.zone || driver.preferredZone || driver.district
+        const displayRegions = driverRegions.length > 0 ? driverRegions : fallbackZone ? [fallbackZone] : []
+        const remainingRegions = displayRegions.slice(2)
+        const remainingRegionNames = remainingRegions.join(', ')
 
         return (
-          <div
+          <Link
             key={driver.id}
+            to={`${DRIVERS}/${driver.id}`}
+            state={{ from: `${location.pathname}${location.search}` }}
+            aria-label={`${driver.fullName || 'Driver'} (${driver.driverCode})`}
+            aria-description={remainingRegionNames ? `More operating regions: ${remainingRegionNames}` : undefined}
             data-testid={`driver-card-${driver.id}`}
-            className="w-full bg-surface border border-border hover:border-primary/40 hover:shadow-xs rounded-2xl p-5 sm:p-6 transition-all grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center"
+            className="group flex flex-col justify-between gap-3.5 rounded-2xl border border-border bg-surface p-4 shadow-2xs transition-all duration-150 hover:border-primary/35 hover:shadow-[0_8px_24px_-6px_rgba(111,39,148,0.08)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            {/* Column 1 (Left): Profile picture, Name, Status, Email & Phone Number */}
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-purple-50 border border-purple-200/80 flex items-center justify-center shrink-0 shadow-2xs">
+            {/* Top Row: Avatar, Code + Status, Name, Contact, and Overflow Indicator */}
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-page border border-border flex items-center justify-center shrink-0 transition-colors group-hover:border-primary/30">
                 {driver.profileImageUrl ? (
                   <img
                     src={driver.profileImageUrl}
@@ -92,7 +101,7 @@ export const DriversTable: React.FC<DriversTableProps> = ({
                   />
                 ) : null}
                 <span
-                  className={`driver-avatar-fallback text-xs font-bold text-primary ${
+                  className={`driver-avatar-fallback text-xs font-bold text-text-muted transition-colors group-hover:text-primary ${
                     driver.profileImageUrl ? 'hidden' : 'flex'
                   }`}
                 >
@@ -101,98 +110,122 @@ export const DriversTable: React.FC<DriversTableProps> = ({
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-bold text-primary bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                    {driver.driverCode}
-                  </span>
-                  {isSuspended ? (
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-rose-50 text-rose-700 border-rose-200 uppercase tracking-wider inline-flex items-center gap-1">
-                      <ShieldAlert className="w-3 h-3" />
-                      Suspended
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="font-mono text-[11px] font-semibold text-text-muted bg-page px-2 py-0.5 rounded-md border border-border">
+                      {driver.driverCode}
                     </span>
-                  ) : (
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" />
-                      Active
-                    </span>
-                  )}
-                  {selectedDate && !isSuspended && (
-                    <span
-                      data-testid={`driver-available-badge-${driver.id}`}
-                      className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1"
-                    >
-                      <Calendar className="w-3 h-3 text-emerald-600" />
-                      Available
-                    </span>
-                  )}
+                    {isSuspended ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-danger-bg text-danger-text border-danger-border uppercase tracking-wider inline-flex items-center gap-1">
+                        <ShieldAlert className="w-3 h-3" />
+                        Suspended
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-success-bg text-success-text border-success-border uppercase tracking-wider inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Active
+                      </span>
+                    )}
+                    {selectedDate && !isSuspended && (
+                      <span
+                        data-testid={`driver-available-badge-${driver.id}`}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-success-bg text-success-text border-success-border uppercase tracking-wider inline-flex items-center gap-1"
+                      >
+                        <Calendar className="w-3 h-3" />
+                        Available
+                      </span>
+                    )}
+                  </div>
+
+                  <MoreHorizontal
+                    aria-hidden="true"
+                    className="w-4 h-4 text-text-muted/70 shrink-0 transition-colors group-hover:text-primary"
+                  />
                 </div>
 
                 <div className="flex items-center gap-1.5 mt-1.5">
-                  <div className="font-bold text-text text-base truncate">
+                  <div className="font-bold text-text text-sm truncate transition-colors group-hover:text-primary">
                     {driver.fullName || 'Driver'}
                   </div>
                   {driver.isOnline && (
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" title="Online" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Online" />
                   )}
                 </div>
 
-                <span className="text-text-muted text-xs font-mono block mt-0.5 truncate">
-                  {driver.phone} {driver.email ? `• ${driver.email}` : ''}
-                </span>
+                <div className="flex items-center gap-2 text-text-muted text-[11px] mt-1 min-w-0">
+                  <span className="inline-flex items-center gap-1 font-mono truncate shrink-0">
+                    <Phone className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                    {driver.phone}
+                  </span>
+                  {driver.email && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 truncate min-w-0">
+                        <Mail className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{driver.email}</span>
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Column 2 (Center): Operating Area */}
-            <div className="md:text-center">
-              <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                {driverRegions.length > 1 ? 'Operating Regions' : 'Operating Area'}
-              </span>
-              <div className="flex items-center md:justify-center gap-1.5 text-text font-semibold text-sm mt-1 flex-wrap">
-                <MapPin className="w-4 h-4 text-primary shrink-0" />
-                {driverRegions.length > 1 ? (
-                  <div className="flex flex-wrap items-center md:justify-center gap-1">
-                    {driverRegions.map((regionName) => (
+            {/* Bottom Row: Regions, Trips Count, Joined Date */}
+            <div className="pt-3 border-t border-border/70 grid grid-cols-[minmax(0,1.25fr)_auto_auto] items-end gap-2.5 text-xs">
+              {/* Regions */}
+              <div className="min-w-0 space-y-1">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted">
+                  <MapPin className="w-3 h-3 text-primary/70 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Operating Regions</span>
+                  <span>
+                    {displayRegions.length > 0
+                      ? `${displayRegions.length} ${displayRegions.length === 1 ? 'Region' : 'Regions'}`
+                      : 'Region'}
+                  </span>
+                </span>
+                {displayRegions.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {displayRegions.slice(0, 2).map((regionName) => (
                       <span
                         key={regionName}
-                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-primary border border-purple-200"
+                        className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-page text-text border border-border/80 truncate max-w-[110px]"
                       >
                         {regionName}
                       </span>
                     ))}
+                    {remainingRegions.length > 0 && (
+                      <span
+                        title={remainingRegionNames}
+                        className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-info-bg/70 text-primary border border-info-border/80 tabular-nums"
+                      >
+                        +{remainingRegions.length}
+                      </span>
+                    )}
                   </div>
                 ) : (
-                  <span>{regionDisplay}</span>
+                  <span className="text-[11px] text-text-muted block">—</span>
                 )}
               </div>
-              {driver.locality && (
-                <span className="text-text-muted text-xs block mt-0.5 truncate">
-                  {driver.locality}
-                </span>
-              )}
-            </div>
 
-            {/* Column 3 (Right): Trips Completed & View Profile Button */}
-            <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-border">
-              <div className="md:text-right">
-                <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider block">
-                  Trips Completed
-                </span>
-                <span className="text-sm font-bold text-text block mt-0.5">
-                  {(driver.totalTrips ?? 0).toLocaleString()} Trips
-                </span>
+              {/* Trips */}
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-text tabular-nums whitespace-nowrap pb-0.5">
+                <Car className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
+                <span className="sr-only">Trips Completed</span>
+                <span>{(driver.totalTrips ?? 0).toLocaleString()} Trips</span>
               </div>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onSelectDriver(driver)}
-                className="text-xs font-semibold hover:bg-purple-50 hover:text-primary hover:border-purple-200 cursor-pointer shrink-0"
-              >
-                View Profile
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
+              {/* Joined Date */}
+              <div className="inline-flex items-start gap-1.5 text-[11px] text-text-muted whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 text-text-muted shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="leading-tight tabular-nums">
+                  <span className="block text-[10px] text-text-muted/80">Joined</span>
+                  <span className="font-medium text-text">
+                    {driver.createdAt ? formatOnboardingDate(driver.createdAt) : '—'}
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
+          </Link>
         )
       })}
     </div>

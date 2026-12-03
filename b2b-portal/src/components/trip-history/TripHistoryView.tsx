@@ -197,12 +197,6 @@ export const TripHistoryView: React.FC = () => {
       <TripAuditDrawer
         trip={selectedTrip}
         onClose={() => setSelectedTrip(null)}
-        onPrint={() => window.print()}
-        onDownloadPdf={() => {
-          if (selectedTrip) {
-            toast.success(`Dossier PDF for ${selectedTrip.refCode} queued for secure download.`);
-          }
-        }}
       />
 
       {/* 6. Executive Itinerary Pass Modal */}

@@ -1,4 +1,4 @@
-import { BadRequestError, DuplicateError, NotFoundError } from '../../../shared/errors/app.error.js';
+import { BadRequestError, DuplicateError, NotFoundError } from '../../../shared/errors/app.error';
 import {
   CreateRegionDto,
   IPublicRegionService,
@@ -12,7 +12,7 @@ import {
   RegionRecord,
   RegionResponse,
   UpdateRegionDto,
-} from '../types/region.types.js';
+} from '../types/region.types';
 
 export class RegionService implements IRegionService, IPublicRegionService {
   constructor(private readonly repository: IRegionRepository) {}

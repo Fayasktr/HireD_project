@@ -81,7 +81,7 @@ describe('Commercial Payroll & Driver Settlement Desk (Phase 2)', () => {
           status: 'success',
           data: {
             ...exp,
-            status: body.status,
+            status: body.decision,
             rejectionReason: body.rejectionReason,
             reviewedAt: new Date().toISOString(),
           },
@@ -95,7 +95,7 @@ describe('Commercial Payroll & Driver Settlement Desk (Phase 2)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: /Commercial Payroll & Driver Settlement Desk/i })
+        screen.getByRole('heading', { name: /Driver Payroll & Settlements/i })
       ).toBeInTheDocument()
     })
 
@@ -228,6 +228,20 @@ describe('Commercial Payroll & Driver Settlement Desk (Phase 2)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Filter Driver Payouts')).toBeInTheDocument()
+    })
+  })
+
+  it('8. links each itemized trip ID on DriverMonthlyPayoutPage to its trip detail page', async () => {
+    const user = userEvent.setup()
+    const { router } = renderApp('/payroll/monthly/drv-1?month=2026-10')
+
+    const tripLink = await screen.findByRole('link', { name: /TRP-101/i })
+    expect(tripLink).toHaveAttribute('href', '/trips/TRP-001')
+
+    await user.click(tripLink)
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/trips/TRP-001')
     })
   })
 })

@@ -9,8 +9,8 @@ import {
   BillingIssuesReportDto,
   BillingIssueItemDto,
   BillingIssuesSummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, paginate, parseDateRange, resolveEffectiveRegions } from '../../../../shared/reporting/index';
 
 export class BillingIssuesReportService implements IBillingIssuesReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -18,7 +18,9 @@ export class BillingIssuesReportService implements IBillingIssuesReportService {
 
   public async getBillingIssuesReport(dto: BillingIssuesQueryDto): Promise<BillingIssuesReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
+    const effectiveRegions = resolveEffectiveRegions(dto.regionId, dto.regionIds);
     const trips = await this.repository.findTripsForReports({
+      ...(effectiveRegions && { regionIds: effectiveRegions }),
       startDate,
       endDate,
       companyId: dto.companyId,
@@ -150,6 +152,53 @@ export class BillingIssuesReportService implements IBillingIssuesReportService {
           occurredAt: (trip.completedAt || trip.endedAt || trip.scheduledAt).toISOString(),
         });
       }
+
+      // E. Odometer vs GPS Distance Discrepancy Check (FR-607)
+      const discrepancyPct = trip.discrepancyPercent ?? 0;
+      if (trip.isDiscrepancyHeld || discrepancyPct > 10) {
+        issues.push({
+          issueId: `dist-${trip.id}`,
+          issueType: 'DISTANCE_DISCREPANCY',
+          tripId: trip.id,
+          tripCode: trip.code,
+          orderId: trip.orderId,
+          orderCode: trip.order?.code || null,
+          companyId,
+          companyName,
+          driverId,
+          driverName,
+          expectedAmount: round2(trip.gpsDistanceKm ?? 0),
+          actualAmount: round2(trip.odometerDistanceKm ?? 0),
+          varianceAmount: round2(Math.abs((trip.odometerDistanceKm ?? 0) - (trip.gpsDistanceKm ?? 0))),
+          reason: `Odometer vs GPS distance variance ${discrepancyPct}%${trip.isDiscrepancyHeld ? ' (payout held)' : ''}`,
+          closureNote: trip.closureNote,
+          occurredAt: (trip.completedAt || trip.endedAt || trip.scheduledAt).toISOString(),
+        });
+      }
+
+      // F. Manual Evidence / Back-Dated Hold Check (FR-1106)
+      if ((trip.manualEvidence || trip.isBackdated || trip.payoutHoldStatus === 'HELD') && !trip.isDiscrepancyHeld) {
+        issues.push({
+          issueId: `hold-${trip.id}`,
+          issueType: 'MANUAL_EVIDENCE_HOLD',
+          tripId: trip.id,
+          tripCode: trip.code,
+          orderId: trip.orderId,
+          orderCode: trip.order?.code || null,
+          companyId,
+          companyName,
+          driverId,
+          driverName,
+          expectedAmount: round2(tripAmount),
+          actualAmount: round2(walletCredit),
+          varianceAmount: round2(tripAmount),
+          reason: trip.isBackdated
+            ? 'Back-dated trip with manual evidence pending second-reviewer sign-off'
+            : 'Trip payout held pending manual evidence verification',
+          closureNote: trip.closureNote,
+          occurredAt: (trip.completedAt || trip.endedAt || trip.scheduledAt).toISOString(),
+        });
+      }
     }
 
     // Apply Filter DTOs
@@ -168,6 +217,8 @@ export class BillingIssuesReportService implements IBillingIssuesReportService {
     const excessiveExpensesCount = filteredIssues.filter((i) => i.issueType === 'EXPENSE_OVER_THRESHOLD').length;
     const splitMismatchesCount = filteredIssues.filter((i) => i.issueType === 'SPLIT_MISMATCH').length;
     const adminClosuresCount = filteredIssues.filter((i) => i.issueType === 'ADMIN_CLOSED_PAYOUT').length;
+    const distanceDiscrepanciesCount = filteredIssues.filter((i) => i.issueType === 'DISTANCE_DISCREPANCY').length;
+    const manualEvidenceHoldsCount = filteredIssues.filter((i) => i.issueType === 'MANUAL_EVIDENCE_HOLD').length;
 
     const summary: BillingIssuesSummaryDto = {
       totalDiscrepancies,
@@ -176,6 +227,8 @@ export class BillingIssuesReportService implements IBillingIssuesReportService {
       excessiveExpensesCount,
       splitMismatchesCount,
       adminClosuresCount,
+      distanceDiscrepanciesCount,
+      manualEvidenceHoldsCount,
     };
 
     const { paginatedItems, pagination } = paginate(filteredIssues, dto.page, dto.limit);

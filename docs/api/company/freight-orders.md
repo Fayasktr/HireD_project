@@ -657,3 +657,9 @@ Content-Type: `application/json`
 
 ---
 
+
+
+---
+
+> [!NOTE]
+> **Route Alias:** All `/api/v1/company/trip-requests/*` endpoints are also mounted at `/api/v1/company/orders/*` for B2B Portal compatibility.

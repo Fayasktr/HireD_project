@@ -10,15 +10,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminStatementsModule } from '../../src/modules/admin-statements/index.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminStatementsModule } from '../../src/modules/admin-statements/index';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
+import { env } from '../../src/config/env.config';
 
 describe('Integration Tests: POST /api/v1/staff/statements/:id/settle-bank-payment (ADM-033 / US-073)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -392,12 +392,12 @@ describe('Integration Tests: POST /api/v1/staff/statements/:id/settle-bank-payme
         utrNumber: 'HDFC202610230001',
         paymentDate: '2026-10-23T10:00:00.000Z',
         bankName: 'HDFC Bank',
-        amountPaid: 1400.0, // Should be 1500.00
+        amountPaid: 1500.01,
       });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(res.body.error.message).toContain('Amount paid (₹1400.00) must exactly equal the total statement amount (₹1500.00)');
+    expect(res.body.error.message).toContain('Payment must be positive and at most the outstanding balance (₹1500.00)');
   });
 
   it('E2E-4: rejects re-settling an already paid statement with 400', async () => {

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import {
   CompanyBillingInfoEntity,
@@ -10,10 +11,10 @@ import {
   StatementLineItemDto,
   StatementLineItemEntity,
   StatementSummaryDto,
-} from '../types/admin-statements.types.js';
-import { StatementBillingCalculator } from './statement-billing-calculator.js';
-import { submittedExpenseTotal } from './statement-expenses.js';
-import { IStatementExportPresenter } from './statement-export-presenter.js';
+} from '../types/admin-statements.types';
+import { StatementBillingCalculator } from './statement-billing-calculator';
+import { submittedExpenseTotal } from './statement-expenses';
+import { IStatementExportPresenter } from './statement-export-presenter';
 
 // calculate UTC start and end bounds for YYYY-MM billing month
 export function getUtcMonthBounds(month: string): { startDate: Date; endDate: Date } {
@@ -105,6 +106,11 @@ export function mapStatementToSummaryDto(entity: StatementDetailWithRelations): 
     month: entity.month,
     status: entity.status,
     totalTripAmount: Number(entity.totalTripAmount),
+    invoiceTotal: Number(entity.invoiceTotal ?? entity.totalTripAmount),
+    creditNoteTotal: Number(entity.creditNoteTotal ?? 0),
+    refundTotal: Number(entity.refundTotal ?? 0),
+    outstandingBalance: Prisma.Decimal.max(0, new Prisma.Decimal(entity.invoiceTotal ?? entity.totalTripAmount)
+      .minus(entity.creditNoteTotal ?? 0).minus(entity.amountPaid ?? 0)).toNumber(),
     totalDriverShare: Number(entity.totalDriverShare),
     totalCompanyShare: Number(entity.totalCompanyShare),
     tripsCount: entity.tripsCount,

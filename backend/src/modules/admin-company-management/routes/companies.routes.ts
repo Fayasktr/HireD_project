@@ -1,3 +1,5 @@
+import { scopeLeadHeadTarget } from '@shared/middleware/lead-head-review.middleware';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware';
 /**
  * ==============================================================================
  * Companies Routes: HTTP Route Definitions (V/Routes in MVCS)
@@ -7,32 +9,34 @@
  */
 
 import { RequestHandler, Router } from 'express';
-import { ICompaniesController } from '../controllers/companies.controller.js';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
+import { ICompaniesController } from '../controllers/companies.controller';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
 import {
   createCompanySchema,
   companyIdParamSchema,
   updateCompanyStatusSchema,
   updateCompanyDetailsSchema,
-  updateCompanySplitsSchema,
   listCompaniesQuerySchema,
-} from '../validations/companies.validation.js';
+  creditAdjustmentSchema,
+  creditHistoryQuerySchema,
+} from '../validations/companies.validation';
 import {
   honeypotTrap,
   validateBody,
   validateParams,
   validateQuery,
-} from '../middlewares/companies.middleware.js';
+} from '../middlewares/companies.middleware';
 
 export function createCompaniesRouter(
   controller: ICompaniesController,
   authMiddleware?: RequestHandler,
 ): Router {
   const router = Router();
+  const scopeCompany = scopeLeadHeadTarget('company');
   const readAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.ALL });
   const writeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_WRITE });
-  const splitsAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.COMPANY_SPLITS });
+  const financeAuth = authMiddleware ?? authenticateStaff({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
 
   router.get(
     '/',
@@ -53,13 +57,41 @@ export function createCompaniesRouter(
     '/:id/details',
     readAuth,
     validateParams(companyIdParamSchema),
+    scopeCompany,
     (req, res, next) => controller.getCompanyDetails(req, res, next)
+  );
+
+  router.get(
+    '/:id/credit',
+    readAuth,
+    validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
+    (req, res, next) => controller.getCredit(req, res, next)
+  );
+
+  router.get(
+    '/:id/credit/history',
+    readAuth,
+    validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
+    validateQuery(creditHistoryQuerySchema),
+    (req, res, next) => controller.listCreditHistory(req, res, next)
+  );
+
+  router.post(
+    '/:id/credit/adjustments',
+    financeAuth,
+    validateParams(companyIdParamSchema),
+    requireCompanyFinance('finance', req => req.params.id),
+    validateBody(creditAdjustmentSchema),
+    (req, res, next) => controller.adjustCredit(req, res, next)
   );
 
   router.get(
     '/:id',
     readAuth,
     validateParams(companyIdParamSchema),
+    scopeCompany,
     (req, res, next) => controller.getCompanyById(req, res, next)
   );
 
@@ -77,14 +109,6 @@ export function createCompaniesRouter(
     validateParams(companyIdParamSchema),
     validateBody(updateCompanyStatusSchema),
     (req, res, next) => controller.updateStatus(req, res, next)
-  );
-
-  router.patch(
-    '/:id/splits',
-    splitsAuth,
-    validateParams(companyIdParamSchema),
-    validateBody(updateCompanySplitsSchema),
-    (req, res, next) => controller.updateSplits(req, res, next)
   );
 
   return router;

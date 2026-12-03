@@ -11,7 +11,7 @@ import 'package:driver_app/features/profile/presentation/widgets/bank_payout_for
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile → Bank details (read-only view; edit via Update CTA).
 class BankDetailsScreen extends StatefulWidget {
@@ -73,7 +73,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       _holderNameController.text = details.accountHolderName;
       _ifscController.text = details.ifscCode;
     }
-    setState(() {});
+    // Scaffold rebuilds via ListenableBuilder.
   }
 
   void _syncFields() {
@@ -115,6 +115,11 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   }
 
   void _onSavePassbook() {
+    // Add mode uploads the passbook together with the account save.
+    if (widget.controller.isAdding) {
+      _onSaveAccount();
+      return;
+    }
     final failure = widget.controller.savePassbookUnavailable();
     if (failure != null) {
       AppSnackBar.info(context, failure.message);
@@ -122,6 +127,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   }
 
   bool _handleBack() {
+    if (widget.controller.isAdding) return true;
     if (widget.controller.isEditing) {
       widget.controller.exitEditMode();
       _accountNumberController.clear();
@@ -138,66 +144,73 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final controller = widget.controller;
 
-    return PopScope(
-      canPop: !controller.isEditing,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _handleBack();
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
-        appBar: AppBar(
-          title: Text(
-            ProfileStrings.bankDetailsTitle,
-            style: AppTextStyles.titleMedium(color: AppColors.onSurface),
-          ),
-          backgroundColor: AppColors.scaffoldBackground,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () {
-              if (_handleBack()) Navigator.of(context).maybePop();
+        return PopScope(
+          // Add mode (no account yet) must be leavable without saving;
+          // only editing an existing account intercepts back.
+          canPop: !controller.isEditing || controller.isAdding,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _handleBack();
+          },
+          child: Scaffold(
+            backgroundColor: AppColors.scaffoldBackground,
+            appBar: AppBar(
+              title: Text(
+                ProfileStrings.bankDetailsTitle,
+                style: AppTextStyles.titleMedium(color: AppColors.onSurface),
+              ),
+              backgroundColor: AppColors.scaffoldBackground,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (_handleBack()) Navigator.of(context).maybePop();
+                },
+              ),
+            ),
+            body: switch (controller.phase) {
+              ProfileLoadPhase.initial ||
+              ProfileLoadPhase.loading =>
+                const ProfileLoadingView(),
+              ProfileLoadPhase.noInternet => ProfileErrorView(
+                  title: ProfileStrings.errorNoInternetTitle,
+                  body: ProfileStrings.errorNoInternetBody,
+                  onRetry: controller.retry,
+                ),
+              ProfileLoadPhase.error => ProfileErrorView(
+                  title: ProfileStrings.errorTitle,
+                  body: controller.errorMessage ?? ProfileStrings.errorBody,
+                  onRetry: controller.retry,
+                ),
+              ProfileLoadPhase.unauthorized => const ProfileErrorView(
+                  title: ProfileStrings.unauthorizedTitle,
+                  body: ProfileStrings.unauthorizedBody,
+                ),
+              ProfileLoadPhase.notFound => const ProfileErrorView(
+                  title: ProfileStrings.bankNotFoundTitle,
+                  body: ProfileStrings.bankNotFoundBody,
+                ),
+              ProfileLoadPhase.loaded => controller.isEditing
+                  ? _LoadedBankDetailsEditor(
+                      controller: controller,
+                      holderNameController: _holderNameController,
+                      accountNumberController: _accountNumberController,
+                      confirmAccountNumberController:
+                          _confirmAccountNumberController,
+                      ifscController: _ifscController,
+                      onChanged: _syncFields,
+                      onChangePassbook: _onChangePassbook,
+                      onSaveAccount: _onSaveAccount,
+                      onSavePassbook: _onSavePassbook,
+                    )
+                  : _LoadedBankDetailsView(controller: controller),
             },
           ),
-        ),
-        body: switch (controller.phase) {
-          ProfileLoadPhase.initial ||
-          ProfileLoadPhase.loading =>
-            const ProfileLoadingView(),
-          ProfileLoadPhase.noInternet => ProfileErrorView(
-              title: ProfileStrings.errorNoInternetTitle,
-              body: ProfileStrings.errorNoInternetBody,
-              onRetry: controller.retry,
-            ),
-          ProfileLoadPhase.error => ProfileErrorView(
-              title: ProfileStrings.errorTitle,
-              body: controller.errorMessage ?? ProfileStrings.errorBody,
-              onRetry: controller.retry,
-            ),
-          ProfileLoadPhase.unauthorized => const ProfileErrorView(
-              title: ProfileStrings.unauthorizedTitle,
-              body: ProfileStrings.unauthorizedBody,
-            ),
-          ProfileLoadPhase.notFound => const ProfileErrorView(
-              title: ProfileStrings.bankNotFoundTitle,
-              body: ProfileStrings.bankNotFoundBody,
-            ),
-          ProfileLoadPhase.loaded => controller.isEditing
-              ? _LoadedBankDetailsEditor(
-                  controller: controller,
-                  holderNameController: _holderNameController,
-                  accountNumberController: _accountNumberController,
-                  confirmAccountNumberController:
-                      _confirmAccountNumberController,
-                  ifscController: _ifscController,
-                  onChanged: _syncFields,
-                  onChangePassbook: _onChangePassbook,
-                  onSaveAccount: _onSaveAccount,
-                  onSavePassbook: _onSavePassbook,
-                )
-              : _LoadedBankDetailsView(controller: controller),
-        },
-      ),
+        );
+      },
     );
   }
 }
@@ -273,13 +286,6 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = controller.details;
-    if (details == null) {
-      return ProfileErrorView(
-        title: ProfileStrings.errorTitle,
-        body: ProfileStrings.errorBody,
-        onRetry: controller.retry,
-      );
-    }
 
     return Column(
       children: [
@@ -292,8 +298,17 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
               AppDimensions.screenPaddingBottom,
             ),
             children: [
+              if (details == null) ...[
+                Text(
+                  ProfileStrings.bankNotFoundBody,
+                  style: AppTextStyles.bodyMedium(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.space16),
+              ],
               BankPayoutFormSection(
-                currentAccountMasked: details.accountNumberMasked,
+                currentAccountMasked: details?.accountNumberMasked,
                 holderNameController: holderNameController,
                 accountNumberController: accountNumberController,
                 confirmAccountNumberController: confirmAccountNumberController,
@@ -302,7 +317,7 @@ class _LoadedBankDetailsEditor extends StatelessWidget {
               ),
               const SizedBox(height: AppDimensions.space20),
               BankPassbookSection(
-                remoteImageUrl: details.passbookImageUrl,
+                remoteImageUrl: details?.passbookImageUrl,
                 pendingImage: controller.pendingPassbook,
                 isPicking: controller.isPickingPassbook,
                 onChangePhoto: onChangePassbook,

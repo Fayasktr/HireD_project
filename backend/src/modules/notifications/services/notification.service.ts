@@ -1,11 +1,8 @@
-import { Messaging } from 'firebase-admin/messaging';
-import { firebaseMessaging as defaultMessaging } from '@config/firebase.config.js';
-import { logger } from '@shared/utils/logger.util.js';
-import {
-  IDriverDeviceRepository,
-  PrismaDriverDeviceRepository,
-} from '../repositories/driver-device.repository.js';
-import { PrismaNotificationRepository } from '../repositories/notification.repository.js';
+import type { Messaging } from 'firebase-admin/messaging';
+import { logger } from '@shared/utils/logger.util';
+import type { IAdminDeviceRepository } from '../repositories/admin-device.repository';
+import type { ICompanyDeviceRepository } from '../repositories/company-device.repository';
+import type { IDriverDeviceRepository } from '../repositories/driver-device.repository';
 import {
   INotificationRepository,
   INotificationService,
@@ -13,43 +10,30 @@ import {
   MarkAllNotificationsReadResult,
   MarkNotificationReadResult,
   NotificationListResponse,
+  RegisterAdminDevicePayload,
+  RegisterCompanyDevicePayload,
   SendAdminNotificationPayload,
   SendCompanyNotificationPayload,
   SendDriverNotificationPayload,
-} from '../types/notification.types.js';
+} from '../types/notification.types';
 import {
   buildMulticastFcmMessage,
+  buildSilentDataMulticastFcmMessage,
+  buildWebMulticastFcmMessage,
   collectStaleFcmTokens,
-  noopDriverDeviceRepository,
-  noopNotificationRepository,
   toMarkAllNotificationsReadResult,
   toMarkNotificationReadResult,
   toNotificationListResponse,
-} from './notification.helpers.js';
+} from './notification.helpers';
 
 export class NotificationService implements INotificationService {
-  private readonly notificationRepo: INotificationRepository;
-  private readonly messaging: Messaging;
-
   constructor(
-    private readonly deviceRepo: IDriverDeviceRepository = new PrismaDriverDeviceRepository(),
-    notificationRepoOrMessaging?: INotificationRepository | Messaging,
-    messaging?: Messaging,
-  ) {
-    const defaultRepo =
-      deviceRepo instanceof PrismaDriverDeviceRepository
-        ? new PrismaNotificationRepository()
-        : noopNotificationRepository;
-
-    if (notificationRepoOrMessaging && 'sendEachForMulticast' in notificationRepoOrMessaging) {
-      this.messaging = notificationRepoOrMessaging as Messaging;
-      this.notificationRepo = defaultRepo;
-    } else {
-      this.notificationRepo =
-        (notificationRepoOrMessaging as INotificationRepository) ?? defaultRepo;
-      this.messaging = messaging ?? defaultMessaging;
-    }
-  }
+    private readonly deviceRepo: IDriverDeviceRepository,
+    private readonly notificationRepo: INotificationRepository,
+    private readonly messaging: Pick<Messaging, 'sendEachForMulticast'> | null,
+    private readonly companyDeviceRepo: ICompanyDeviceRepository,
+    private readonly adminDeviceRepo: IAdminDeviceRepository,
+  ) {}
 
   // persist in-app notification and dispatch FCM push alert to driver devices
   async sendToDriver(payload: SendDriverNotificationPayload): Promise<boolean> {
@@ -86,7 +70,7 @@ export class NotificationService implements INotificationService {
       }
 
       const tokens = devices.map((d) => d.fcmToken);
-      const successCount = await this.dispatchMulticast(tokens, payload.title, payload.body, payload.data);
+      const successCount = await this.dispatchMulticast(this.messaging, tokens, payload.title, payload.body, payload.data);
       return successCount > 0;
     } catch (err) {
       logger.error({ err, driverId: payload.driverId }, 'Non-blocking error during driver push notification dispatch');
@@ -105,11 +89,12 @@ export class NotificationService implements INotificationService {
     if (driverIds.length === 0) return 0;
     const notificationType = type ?? data?.type ?? 'GENERAL';
 
-    await Promise.allSettled(
-      driverIds.map((driverId) =>
+    const batchSize = 32;
+    for (let offset = 0; offset < driverIds.length; offset += batchSize) {
+      await Promise.allSettled(driverIds.slice(offset, offset + batchSize).map((driverId) =>
         this.notificationRepo.create({ driverId, title, body, type: notificationType, data })
-      )
-    );
+      ));
+    }
 
     try {
       if (!this.messaging) {
@@ -121,44 +106,115 @@ export class NotificationService implements INotificationService {
       if (devices.length === 0) return 0;
 
       const tokens = devices.map((d) => d.fcmToken);
-      return await this.dispatchMulticast(tokens, title, body, data);
+      return await this.dispatchMulticast(this.messaging, tokens, title, body, data);
     } catch (err) {
       logger.error({ err, driverCount: driverIds.length }, 'Non-blocking error during batch driver push notification dispatch');
       return 0;
     }
   }
 
-  // persist in-app notification for company
+  // persist in-app notification for company and dispatch FCM web push alert
   async sendToCompany(payload: SendCompanyNotificationPayload): Promise<boolean> {
+    const notificationType = payload.type ?? payload.data?.type ?? 'GENERAL';
+    let createdId: string | undefined;
+
+    if (!payload.skipPersist) {
+      try {
+        const created = await this.notificationRepo.create({
+          companyId: payload.companyId,
+          title: payload.title,
+          body: payload.body,
+          type: notificationType,
+          data: payload.data,
+        });
+        createdId = created.id;
+      } catch (err) {
+        logger.error(
+          { err, companyId: payload.companyId },
+          'Failed to persist company notification; continuing with push attempt'
+        );
+      }
+    }
+
     try {
-      await this.notificationRepo.create({
-        companyId: payload.companyId,
-        title: payload.title,
-        body: payload.body,
-        type: payload.type ?? payload.data?.type ?? 'GENERAL',
-        data: payload.data,
-      });
+      if (!this.messaging) {
+        logger.warn({ companyId: payload.companyId }, 'Firebase Messaging is not initialized; skipping company push notification');
+        return Boolean(createdId);
+      }
+
+      const devices = await this.companyDeviceRepo.findActiveDevicesByCompanyId(payload.companyId);
+      if (devices.length === 0) {
+        return Boolean(createdId);
+      }
+
+      const tokens = devices.map((d) => d.fcmToken);
+      const pushData: Record<string, string> = {
+        ...(payload.data ?? {}),
+        type: notificationType,
+        ...(createdId ? { notificationId: createdId } : {}),
+        action: 'NEW_NOTIFICATION',
+      };
+
+      await this.dispatchCompanyMulticast(this.messaging, tokens, payload.title, payload.body, pushData);
       return true;
     } catch (err) {
-      logger.error({ err, companyId: payload.companyId }, 'Failed to persist company notification');
-      return false;
+      logger.error({ err, companyId: payload.companyId }, 'Non-blocking error during company push notification dispatch');
+      return Boolean(createdId);
     }
   }
 
   // persist in-app notification for admin
   async sendToAdmin(payload: SendAdminNotificationPayload): Promise<boolean> {
+    const notificationType = payload.type ?? payload.data?.type ?? 'GENERAL';
+    let createdId: string | undefined;
+
+    if (!payload.skipPersist) {
+      try {
+        const created = await this.notificationRepo.create({
+          userId: payload.userId,
+          title: payload.title,
+          body: payload.body,
+          type: notificationType,
+          data: payload.data,
+        });
+        createdId = created.id;
+      } catch (err) {
+        logger.error(
+          { err, userId: payload.userId },
+          'Failed to persist admin notification; continuing with push attempt'
+        );
+      }
+    }
+
     try {
-      await this.notificationRepo.create({
-        userId: payload.userId,
-        title: payload.title,
-        body: payload.body,
-        type: payload.type ?? payload.data?.type ?? 'GENERAL',
-        data: payload.data,
-      });
-      return true;
+      if (!this.messaging) {
+        logger.warn({ userId: payload.userId }, 'Firebase Messaging is not initialized; skipping admin push notification');
+        return Boolean(createdId);
+      }
+
+      const devices = await this.adminDeviceRepo.findActiveDevicesByUserId(payload.userId);
+      if (devices.length === 0) {
+        return Boolean(createdId);
+      }
+
+      const tokens = devices.map((d) => d.fcmToken);
+      const pushData: Record<string, string> = {
+        ...(payload.data ?? {}),
+        type: notificationType,
+        ...(createdId ? { notificationId: createdId } : {}),
+      };
+      const successCount = await this.dispatchWebMulticast(
+        this.messaging,
+        tokens,
+        payload.title,
+        payload.body,
+        pushData,
+        (stale) => this.adminDeviceRepo.deactivateByTokens(stale),
+      );
+      return Boolean(createdId) || successCount > 0;
     } catch (err) {
-      logger.error({ err, userId: payload.userId }, 'Failed to persist admin notification');
-      return false;
+      logger.error({ err, userId: payload.userId }, 'Non-blocking error during admin push notification dispatch');
+      return Boolean(createdId);
     }
   }
 
@@ -214,12 +270,31 @@ export class NotificationService implements INotificationService {
 
   async markCompanyNotificationRead(companyId: string, notificationId: string): Promise<MarkNotificationReadResult> {
     const updated = await this.notificationRepo.markAsRead(notificationId, { companyId });
-    return toMarkNotificationReadResult(updated);
+    const result = toMarkNotificationReadResult(updated);
+    void this.dispatchCompanySilentSync(companyId, {
+      action: 'NOTIFICATION_READ',
+      notificationId,
+    });
+    return result;
   }
 
   async markAllCompanyNotificationsRead(companyId: string): Promise<MarkAllNotificationsReadResult> {
     const affectedCount = await this.notificationRepo.markAllAsRead({ companyId });
-    return toMarkAllNotificationsReadResult(affectedCount);
+    const result = toMarkAllNotificationsReadResult(affectedCount);
+    if (affectedCount > 0) {
+      void this.dispatchCompanySilentSync(companyId, {
+        action: 'NOTIFICATIONS_ALL_READ',
+      });
+    }
+    return result;
+  }
+
+  async registerCompanyDevice(companyId: string, payload: RegisterCompanyDevicePayload): Promise<void> {
+    await this.companyDeviceRepo.upsertDevice(companyId, payload.fcmToken, payload.platform ?? 'WEB');
+  }
+
+  async deactivateCompanyDevice(companyId: string, fcmToken: string): Promise<void> {
+    await this.companyDeviceRepo.deactivateDevice(fcmToken, companyId);
   }
 
   async getAdminNotifications(
@@ -258,24 +333,46 @@ export class NotificationService implements INotificationService {
     return this.getAdminNotifications(userId, { ...query, isMarkAsRead: true });
   }
 
+  async registerAdminDevice(userId: string, payload: RegisterAdminDevicePayload): Promise<void> {
+    await this.adminDeviceRepo.upsertDevice(userId, payload.fcmToken, payload.platform ?? 'WEB');
+  }
+
+  async deactivateAdminDevice(userId: string, fcmToken: string): Promise<void> {
+    await this.adminDeviceRepo.deactivateDevice(fcmToken, userId);
+  }
+
   async markAdminNotificationRead(userId: string, notificationId: string): Promise<MarkNotificationReadResult> {
     const updated = await this.notificationRepo.markAsRead(notificationId, { userId });
-    return toMarkNotificationReadResult(updated);
+    const result = toMarkNotificationReadResult(updated);
+    void this.dispatchAdminSilentSync(userId, {
+      action: 'NOTIFICATION_READ',
+      notificationId: result.id,
+      readAt: result.readAt,
+    });
+    return result;
   }
 
   async markAllAdminNotificationsRead(userId: string): Promise<MarkAllNotificationsReadResult> {
     const affectedCount = await this.notificationRepo.markAllAsRead({ userId });
-    return toMarkAllNotificationsReadResult(affectedCount);
+    const result = toMarkAllNotificationsReadResult(affectedCount);
+    if (affectedCount > 0) {
+      void this.dispatchAdminSilentSync(userId, {
+        action: 'NOTIFICATIONS_ALL_READ',
+        readAt: result.markedAt,
+      });
+    }
+    return result;
   }
 
   private async dispatchMulticast(
+    messaging: Pick<Messaging, 'sendEachForMulticast'>,
     tokens: string[],
     title: string,
     body: string,
     data?: Record<string, string>,
   ): Promise<number> {
     const message = buildMulticastFcmMessage(tokens, title, body, data);
-    const response = await this.messaging.sendEachForMulticast(message);
+    const response = await messaging.sendEachForMulticast(message);
     const staleTokens = collectStaleFcmTokens(response, tokens);
 
     if (staleTokens.length > 0) {
@@ -287,11 +384,85 @@ export class NotificationService implements INotificationService {
 
     return response.successCount;
   }
-}
 
-export const notificationService = new NotificationService();
-export const noopNotificationService: INotificationService = new NotificationService(
-  noopDriverDeviceRepository,
-  noopNotificationRepository,
-  undefined as unknown as Messaging,
-);
+  private async dispatchWebMulticast(
+    messaging: Pick<Messaging, 'sendEachForMulticast'>,
+    tokens: string[],
+    title: string,
+    body: string,
+    data: Record<string, string> | undefined,
+    deactivateStale: (tokens: string[]) => Promise<void>,
+  ): Promise<number> {
+    const message = buildWebMulticastFcmMessage(tokens, title, body, data);
+    const response = await messaging.sendEachForMulticast(message);
+    const staleTokens = collectStaleFcmTokens(response, tokens);
+
+    if (staleTokens.length > 0) {
+      logger.info({ staleCount: staleTokens.length }, 'Deactivating unregistered web FCM tokens');
+      await deactivateStale(staleTokens);
+    }
+
+    return response.successCount;
+  }
+
+  private async dispatchCompanyMulticast(
+    messaging: Pick<Messaging, 'sendEachForMulticast'>,
+    tokens: string[],
+    title: string,
+    body: string,
+    data?: Record<string, string>,
+  ): Promise<number> {
+    return this.dispatchWebMulticast(
+      messaging,
+      tokens,
+      title,
+      body,
+      data,
+      (stale) => this.companyDeviceRepo.deactivateByTokens(stale),
+    );
+  }
+
+  private async dispatchAdminSilentSync(
+    userId: string,
+    data: Record<string, string>,
+  ): Promise<void> {
+    try {
+      if (!this.messaging) return;
+      const devices = await this.adminDeviceRepo.findActiveDevicesByUserId(userId);
+      if (devices.length === 0) return;
+
+      const tokens = devices.map((d) => d.fcmToken);
+      const message = buildSilentDataMulticastFcmMessage(tokens, data);
+      const response = await this.messaging.sendEachForMulticast(message);
+      const staleTokens = collectStaleFcmTokens(response, tokens);
+
+      if (staleTokens.length > 0) {
+        await this.adminDeviceRepo.deactivateByTokens(staleTokens);
+      }
+    } catch (err) {
+      logger.warn({ err, userId, action: data.action }, 'Failed to dispatch silent admin FCM sync');
+    }
+  }
+
+  private async dispatchCompanySilentSync(
+    companyId: string,
+    data: Record<string, string>,
+  ): Promise<void> {
+    try {
+      if (!this.messaging) return;
+      const devices = await this.companyDeviceRepo.findActiveDevicesByCompanyId(companyId);
+      if (devices.length === 0) return;
+
+      const tokens = devices.map((d) => d.fcmToken);
+      const message = buildSilentDataMulticastFcmMessage(tokens, data);
+      const response = await this.messaging.sendEachForMulticast(message);
+      const staleTokens = collectStaleFcmTokens(response, tokens);
+
+      if (staleTokens.length > 0) {
+        await this.companyDeviceRepo.deactivateByTokens(staleTokens);
+      }
+    } catch (err) {
+      logger.warn({ err, companyId, action: data.action }, 'Failed to dispatch silent company FCM sync');
+    }
+  }
+}

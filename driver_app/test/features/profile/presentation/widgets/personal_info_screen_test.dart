@@ -8,7 +8,7 @@ import 'package:driver_app/features/profile/presentation/controllers/personal_in
 import 'package:driver_app/features/profile/presentation/pages/edit_email_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/verify_contact_otp_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 

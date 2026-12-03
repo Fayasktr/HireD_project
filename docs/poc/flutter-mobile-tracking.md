@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`driver_app/pubspec.yaml`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/pubspec.yaml), [`driver_app/lib/main.dart`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/main.dart) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`driver_app/pubspec.yaml`](../../driver_app/pubspec.yaml), [`driver_app/lib/main.dart`](../../driver_app/lib/main.dart) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -55,7 +55,7 @@ In React Native or Progressive Web Apps (PWAs), the JavaScript thread handles bu
 4. **Resilient Offline Architecture:** Critical state updates are written to local SQLite storage before attempting network transmission, ensuring operations continue through rural cellular dead zones.
 
 #### Production PoC Code: Resilient Driver Location Streamer & Offline Sync
-The following Dart implementation demonstrates smooth, non-blocking GPS live tracking streaming with an offline fallback queue, matching the architecture in [`CodeCrew/driver_app`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app):
+The following Dart implementation demonstrates smooth, non-blocking GPS live tracking streaming with an offline fallback queue, matching the architecture in [`CodeCrew/driver_app`](../../driver_app):
 
 ```dart
 import 'dart:async';

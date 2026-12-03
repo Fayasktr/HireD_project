@@ -3,7 +3,7 @@ import {
   calculateChartPayout,
   ChartBand,
   isAfterEightPm,
-} from '@shared/payout/driver-chart-payout.calculator.js';
+} from '@shared/payout/driver-chart-payout.calculator';
 
 const bands: ChartBand[] = [
   { minDistanceKm: 0, maxDistanceKm: 10, standardRate: 300, afterEightRate: 400 },

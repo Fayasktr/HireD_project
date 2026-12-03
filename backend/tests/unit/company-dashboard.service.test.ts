@@ -2,9 +2,9 @@ import { OrderStatus, Prisma, TripStatus } from '@prisma/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ICompanyDashboardRepository,
-} from '../../src/modules/company-dashboard/repositories/company-dashboard.repository.js';
-import { CompanyDashboardService } from '../../src/modules/company-dashboard/services/company-dashboard.service.js';
-import { CompanyDashboardLimits } from '../../src/modules/company-dashboard/types/company-dashboard.types.js';
+} from '../../src/modules/company-dashboard/repositories/company-dashboard.repository';
+import { CompanyDashboardService } from '../../src/modules/company-dashboard/services/company-dashboard.service';
+import { CompanyDashboardLimits } from '../../src/modules/company-dashboard/types/company-dashboard.types';
 
 const companyId = 'c0000000-0000-0000-0000-000000000001';
 const limits: CompanyDashboardLimits = { scheduledLimit: 4, activeLimit: 2, recentRequestLimit: 4 };
@@ -32,13 +32,18 @@ describe('CompanyDashboardService', () => {
         orderId: 'order-2',
         code: 'TRIP-1',
         status: TripStatus.ONGOING,
+        category: 'DELIVERY',
+        otpRequired: true,
         scheduledAt,
         createdAt: new Date('2026-10-27T02:00:00.000Z'),
-        execution: { startedAt, completedAt: null, dropOtp: null },
+        execution: { startedAt, completedAt: null, dropOtp: null, yardReceiverOtp: null },
         order: {
           id: 'order-2',
           code: 'ORD-2',
+          category: 'DELIVERY',
+          otpRequired: true,
           deliveryOtp: '123456',
+          yardReceiverOtp: null,
           fare: { amount: new Prisma.Decimal('2500.75') },
           route: { pickupAddress: 'A', dropAddress: 'B' },
           vehicleRequirement: { vehicle: null },
@@ -187,5 +192,96 @@ describe('CompanyDashboardService', () => {
       tripsCompleted: 2,
       avgCostPerTrip: '100.00',
     });
+  });
+
+  it('resolves verificationOtp by category (yardReceiverOtp for RETURN, null for OTP-exempt OTHER_WORKS, and 6-digit padding)', async () => {
+    const scheduledAt = new Date('2026-10-27T04:30:00.000Z');
+    const startedAt = new Date('2026-10-27T03:00:00.000Z');
+    const repository: ICompanyDashboardRepository = {
+      getBadgeCounts: vi.fn(),
+      getAnalyticsAggregates: vi.fn().mockResolvedValue([]),
+      getOverviewRecords: vi.fn().mockResolvedValue({
+        departures: [],
+        recentOrders: [],
+        activeTrips: [
+          {
+            id: 'trip-return',
+            orderId: 'ord-return',
+            code: 'TRP-RET',
+            status: TripStatus.ONGOING,
+            category: 'RETURN',
+            otpRequired: true,
+            scheduledAt,
+            createdAt: startedAt,
+            execution: { startedAt, completedAt: null, dropOtp: '111111', yardReceiverOtp: '654321' },
+            order: {
+              id: 'ord-return',
+              code: 'ORD-RET',
+              category: 'RETURN',
+              otpRequired: true,
+              deliveryOtp: '111111',
+              yardReceiverOtp: '654321',
+              fare: null,
+              route: { pickupAddress: 'Site', dropAddress: 'Yard' },
+              vehicleRequirement: { vehicle: null },
+            },
+            driver: { id: 'd1', profileImageUrl: null, user: { fullName: 'D1', phone: '999' }, _count: { trips: 1 } },
+          },
+          {
+            id: 'trip-other',
+            orderId: 'ord-other',
+            code: 'TRP-OTH',
+            status: TripStatus.ONGOING,
+            category: 'OTHER_WORKS',
+            otpRequired: false,
+            scheduledAt,
+            createdAt: startedAt,
+            execution: { startedAt, completedAt: null, dropOtp: '999999', yardReceiverOtp: null },
+            order: {
+              id: 'ord-other',
+              code: 'ORD-OTH',
+              category: 'OTHER_WORKS',
+              otpRequired: false,
+              deliveryOtp: '999999',
+              yardReceiverOtp: null,
+              fare: null,
+              route: { pickupAddress: 'Yard', dropAddress: 'RTO' },
+              vehicleRequirement: { vehicle: null },
+            },
+            driver: { id: 'd2', profileImageUrl: null, user: { fullName: 'D2', phone: '888' }, _count: { trips: 2 } },
+          },
+          {
+            id: 'trip-legacy',
+            orderId: 'ord-legacy',
+            code: 'TRP-LEG',
+            status: TripStatus.ONGOING,
+            category: 'DELIVERY',
+            otpRequired: true,
+            scheduledAt,
+            createdAt: startedAt,
+            execution: { startedAt, completedAt: null, dropOtp: null, yardReceiverOtp: null },
+            order: {
+              id: 'ord-legacy',
+              code: 'ORD-LEG',
+              category: 'DELIVERY',
+              otpRequired: true,
+              deliveryOtp: '4321',
+              yardReceiverOtp: null,
+              fare: null,
+              route: { pickupAddress: 'Yard', dropAddress: 'Customer' },
+              vehicleRequirement: { vehicle: null },
+            },
+            driver: { id: 'd3', profileImageUrl: null, user: { fullName: 'D3', phone: '777' }, _count: { trips: 3 } },
+          },
+        ],
+      }),
+    };
+
+    const result = await new CompanyDashboardService(repository).getOverview(companyId, limits);
+    expect(result.activeJourneys.items.map((item) => item.verificationOtp)).toEqual([
+      '654321',
+      null,
+      '004321',
+    ]);
   });
 });

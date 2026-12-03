@@ -2,12 +2,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/Test/Setup'
 import { AssignDriverModal } from '../Components/AssignDriverModal'
-import { TripDetailDrawer } from '../Components/TripDetailDrawer'
+import { OutsourcedShareCard } from '../Components/OutsourcedShareCard'
 import { TRIP_ENDPOINTS } from '../Api/Endpoints'
-import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
+import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/Endpoints'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { toast } from '@/Store/UseToastStore'
 import type { Trip } from '../Types'
@@ -22,6 +23,11 @@ vi.mock('@/Store/UseToastStore', () => ({
   },
 }))
 
+function Location() {
+  const { pathname } = useLocation()
+  return <output aria-label="Current route">{pathname}</output>
+}
+
 function renderWithClient(ui: React.ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -31,13 +37,17 @@ function renderWithClient(ui: React.ReactElement) {
   })
 
   return render(
-    <QueryClientProvider client={queryClient}>
-      {ui}
-    </QueryClientProvider>
+    <MemoryRouter>
+      <Location />
+      <QueryClientProvider client={queryClient}>
+        {ui}
+      </QueryClientProvider>
+    </MemoryRouter>
   )
 }
 
 describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', () => {
+  const pickupRegionId = '10000000-0000-4000-8000-000000000001'
   const mockTrip: Trip = {
     id: 'trip-101',
     tripCode: 'TRP-101',
@@ -45,6 +55,7 @@ describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', ()
     contactPersonName: 'Vikram Mehta',
     contactPersonPhone: '+919876543210',
     pickupAddress: 'Sector 62, Noida',
+    pickupRegionId,
     pickupLatitude: 28.62,
     pickupLongitude: 77.36,
     dropAddress: 'Cyber City, Gurugram',
@@ -88,7 +99,8 @@ describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', ()
     })
 
     server.use(
-      http.get(DRIVER_ENDPOINTS.ROSTER, () => {
+      http.get(DRIVER_ENDPOINTS.ROSTER, ({ request }) => {
+        expect(new URL(request.url).searchParams.get('regions')).toBe(pickupRegionId)
         return HttpResponse.json({
           status: 'success',
           data: {
@@ -99,161 +111,56 @@ describe('Outsourced Driver Per-Trip Share Configuration (FR-511 to FR-515)', ()
           },
         })
       }),
-      http.post(TRIP_ENDPOINTS.ASSIGN('trip-101'), async ({ request }) => {
-        const body = (await request.json()) as {
-          driverId: string
-          driverName: string
-          outsourcedAmount?: number
-        }
-        const outsourcedAmount = body.outsourcedAmount ?? 0
-        return HttpResponse.json({
-          success: true,
-          data: {
-            ...mockTrip,
-            status: 'ASSIGNED',
-            driverId: body.driverId,
-            driverName: body.driverName,
-            driverType: 'OUTSOURCED',
-            outsourcedAmount: body.outsourcedAmount,
-            isHeldForReview: outsourcedAmount > 1000,
-          },
+      http.post(TRIP_ENDPOINTS.ASSIGN('trip-101'), () => new HttpResponse(null, { status: 404 })),
+      http.post(TRIP_ENDPOINTS.REASSIGN('trip-101'), async ({ request }) => {
+        expect(await request.json()).toEqual({
+          newDriverId: 'drv-out-1',
+          reason: 'Operational driver assignment via dispatch desk',
         })
+        return HttpResponse.json({ data: { tripId: 'trip-101', status: 'ASSIGNED' } })
       }),
-      http.patch(TRIP_ENDPOINTS.TRIP('trip-101'), async ({ request }) => {
-        const body = (await request.json()) as {
-          outsourcedAmount?: number
-          reason?: string
-        }
-        const outsourcedAmount = body.outsourcedAmount ?? 0
-        return HttpResponse.json({
-          success: true,
-          data: {
-            ...mockTrip,
-            status: 'ASSIGNED',
-            driverId: 'drv-out-1',
-            driverName: 'Ramesh Outsourced',
-            driverType: 'OUTSOURCED',
-            outsourcedAmount: body.outsourcedAmount,
-            isHeldForReview: outsourcedAmount > 1000,
-          },
+      http.patch(TRIP_ENDPOINTS.OUTSOURCED_SHARE('trip-101'), async ({ request }) => {
+        expect(await request.json()).toEqual({
+          outsourcedAmount: 950,
+          notes: 'Negotiated extra stop allowance',
         })
-      })
+        return HttpResponse.json({ data: { reviewStage: 'LEAD_HEAD_SIGN_OFF' } })
+      }),
     )
   })
 
-  it('displays outsourced share input when selecting an OUTSOURCED driver in AssignDriverModal', async () => {
+  it('opens trip details after assignment without sending a share field', async () => {
     const user = userEvent.setup()
-    renderWithClient(
-      <AssignDriverModal
-        trip={mockTrip}
-        isOpen={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
-    )
+    renderWithClient(<AssignDriverModal trip={mockTrip} isOpen onClose={vi.fn()} />)
 
-    await waitFor(() => {
-      expect(screen.getByText(/DRV-999 - Ramesh Outsourced/i)).toBeInTheDocument()
-    })
-
-    // Select the outsourced driver
-    const driverSelect = screen.getByRole('combobox')
-    await user.selectOptions(driverSelect, 'drv-out-1')
-
-    // Outsourced configuration card appears
-    await waitFor(() => {
-      expect(screen.getByText(/Outsourced Driver Agreed Share Configuration/i)).toBeInTheDocument()
-    })
-
-    const shareInput = screen.getByLabelText(/Agreed Outsourced Payout Amount/i)
-    expect(shareInput).toBeInTheDocument()
-
-    // Test entering amount > 1000 triggers the threshold warning banner
-    fireEvent.change(shareInput, { target: { value: '1200' } })
-
-    await waitFor(() => {
-      expect(screen.getByText(/Lead\/Head Approval Required:/i)).toBeInTheDocument()
-      expect(screen.getByText(/exceeding ₹1,000 is automatically held for review/i)).toBeInTheDocument()
-    })
-
-    // Submit assignment
-    const assignBtn = screen.getByRole('button', { name: /Confirm Assignment/i })
-    await user.click(assignBtn)
-
-    await waitFor(() => {
-      expect(toast.info).toHaveBeenCalledWith(
-        expect.stringContaining('held for Lead/Head review')
-      )
-    })
+    await screen.findByText(/DRV-999 - Ramesh Outsourced/i)
+    await user.selectOptions(screen.getByRole('combobox'), 'drv-out-1')
+    expect(screen.queryByLabelText(/Agreed share/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Confirm Assignment/i }))
+    await waitFor(() => expect(screen.getByLabelText('Current route')).toHaveTextContent('/trips/trip-101'))
   })
 
-  it('renders outsourced payout card and review hold banner in TripDetailDrawer', async () => {
-    const outsourcedTrip: Trip = {
-      ...mockTrip,
-      status: 'ASSIGNED',
-      driverId: 'drv-out-1',
-      driverName: 'Ramesh Outsourced',
-      driverPhone: '+919811223344',
-      driverType: 'OUTSOURCED',
-      outsourcedAmount: 1400,
-      isHeldForReview: true,
-    }
-
-    renderWithClient(
-      <TripDetailDrawer
-        trip={outsourcedTrip}
-        isOpen={true}
-        onClose={vi.fn()}
-        onAssignDriver={vi.fn()}
-      />
-    )
-
-    expect(screen.getByText(/Outsourced Payout Model \(FR-511\)/i)).toBeInTheDocument()
-    expect(screen.getByText(/Held for Lead\/Head Review \(> ₹1,000\)/i)).toBeInTheDocument()
-    expect(screen.getByText(/Under PRD FR-103 \/ FR-511/i)).toBeInTheDocument()
-  })
-
-  it('allows authorized staff to edit outsourced share in TripDetailDrawer', async () => {
+  it('submits share and notes to the approval endpoint and renders its result below ₹1,000', async () => {
     const user = userEvent.setup()
-    const outsourcedTrip: Trip = {
-      ...mockTrip,
-      status: 'ASSIGNED',
-      driverId: 'drv-out-1',
-      driverName: 'Ramesh Outsourced',
-      driverPhone: '+919811223344',
-      driverType: 'OUTSOURCED',
-      outsourcedAmount: 800,
-      isHeldForReview: false,
-    }
+    renderWithClient(<OutsourcedShareCard trip={{
+      ...mockTrip, status: 'ASSIGNED', driverType: 'OUTSOURCED', outsourcedAmount: 800, outsourcedShareStatus: 'AGREED',
+    }} />)
 
-    renderWithClient(
-      <TripDetailDrawer
-        trip={outsourcedTrip}
-        isOpen={true}
-        onClose={vi.fn()}
-        onAssignDriver={vi.fn()}
-      />
-    )
+    await user.click(screen.getByRole('button', { name: /Edit agreed share/i }))
+    fireEvent.change(screen.getByLabelText(/Agreed share/), { target: { value: '950' } })
+    fireEvent.change(screen.getByLabelText(/Adjustment reason/), { target: { value: 'Negotiated extra stop allowance' } })
+    await user.click(screen.getByRole('button', { name: /Save share/i }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Awaiting Lead/Head sign-off'))
+  })
 
-    const editBtn = screen.getByRole('button', { name: /Edit Agreed Share/i })
-    await user.click(editBtn)
+  it('shows the current review stage without offering Lead/Head direct edits', () => {
+    const admin = useAuthStore.getState().admin!
+    useAuthStore.setState({ admin: { ...admin, role: 'LEAD_HEAD' } })
+    renderWithClient(<OutsourcedShareCard trip={{
+      ...mockTrip, status: 'ASSIGNED', driverType: 'OUTSOURCED', outsourcedShareStatus: 'LEAD_HEAD_SIGN_OFF',
+    }} />)
 
-    // Form appears
-    expect(screen.getByText(/Adjust Outsourced Share \(FR-515\)/i)).toBeInTheDocument()
-
-    const amountInput = screen.getByLabelText(/New Outsourced Amount/i)
-    const reasonInput = screen.getByLabelText(/Mandatory Audit Reason/i)
-
-    fireEvent.change(amountInput, { target: { value: '950' } })
-    fireEvent.change(reasonInput, { target: { value: 'Negotiated extra stop allowance' } })
-
-    const saveBtn = screen.getByRole('button', { name: /Save Share/i })
-    await user.click(saveBtn)
-
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith(
-        expect.stringContaining('Outsourced share updated to ₹950')
-      )
-    })
+    expect(screen.getByText('Awaiting Lead/Head sign-off')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /agreed share/i })).not.toBeInTheDocument()
   })
 })

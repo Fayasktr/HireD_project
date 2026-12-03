@@ -9,15 +9,15 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderSource,
   OrderStatus,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { IEmailService, SendEmailResult } from '../../src/shared/utils/email.util.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { IEmailService, SendEmailResult } from '../../src/shared/utils/email.util';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService - Reject Order Unit Tests (ADM-016 / US-036)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -39,7 +39,6 @@ describe('AdminOrdersService - Reject Order Unit Tests (ADM-016 / US-036)', () =
       status,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: validCompanyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Willingdon Island Wharf 2, Kochi',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,
@@ -250,7 +249,6 @@ describe('AdminOrdersService - Reject Order Unit Tests (ADM-016 / US-036)', () =
       status: OrderStatus.RECEIVED,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: noEmailCompanyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Dock 4, Kochi',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,

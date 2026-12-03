@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Inbox } from 'lucide-react'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type { Order } from '@/Features/Orders/Types'
 import { OrderCard } from './OrderCard'
 
@@ -22,6 +23,15 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
   onDispatchOrder,
   onReassignDriver,
 }) => {
+  const { data: regionsData } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regionMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const r of regionsData?.items ?? []) {
+      map.set(r.id, r.name)
+    }
+    return map
+  }, [regionsData?.items])
+
   if (isLoading && orders.length === 0) {
     return (
       <div className="py-20 text-center bg-surface border border-border rounded-2xl">
@@ -49,6 +59,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
         <OrderCard
           key={order.id}
           order={order}
+          regionLabel={order.pickupRegionId ? regionMap.get(order.pickupRegionId) : undefined}
           onSelectOrder={onSelectOrder}
           onAcceptOrder={onAcceptOrder}
           onRejectOrder={onRejectOrder}

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { adminApi } from '@/Features/AdminManagement/Api/AdminApi'
-import { LANDING_ROUTE } from '@/Lib/Constants'
+import { API_ERROR_CODES, HTTP_STATUS, LANDING_ROUTE } from '@/Lib/Constants'
 import type {
   AdminListParams,
   CreateAdminPayload,
@@ -20,7 +20,7 @@ export function useAdmins(params: AdminListParams) {
         return await adminApi.getAdmins(params)
       } catch (err) {
         const apiErr = err as ApiError
-        if (apiErr.code === 'SUPER_ADMIN_REQUIRED' || apiErr.status === 403) {
+        if (apiErr.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || apiErr.status === HTTP_STATUS.FORBIDDEN) {
           navigate(LANDING_ROUTE, { replace: true })
         }
         throw err
@@ -34,21 +34,24 @@ export function useAdminStats() {
   const statsQuery = useQuery({
     queryKey: ['admin-stats-summary'],
     queryFn: async () => {
-      const res = await adminApi.getAdmins({ limit: 100 })
-      const items = res.items || []
-      const total = res.total ?? items.length
-      const active = items.filter((a) => a.isActive || a.status === 'ACTIVE').length
-      const inactive = items.filter(
-        (a) => !a.isActive || a.status === 'INACTIVE' || a.status === 'DEACTIVATED'
-      ).length
-      return { total, active, inactive }
+      const [active, invited, inactive] = await Promise.all([
+        adminApi.getAdmins({ status: 'ACTIVE', limit: 1 }),
+        adminApi.getAdmins({ status: 'INVITED', limit: 1 }),
+        adminApi.getAdmins({ status: 'INACTIVE', limit: 1 }),
+      ])
+      return {
+        total: active.total + invited.total + inactive.total,
+        active: active.total,
+        invited: invited.total,
+        inactive: inactive.total,
+      }
     },
-    staleTime: 30000,
   })
 
   return {
     total: statsQuery.data?.total ?? 0,
     active: statsQuery.data?.active ?? 0,
+    invited: statsQuery.data?.invited ?? 0,
     inactive: statsQuery.data?.inactive ?? 0,
     isLoading: statsQuery.isLoading,
   }
@@ -65,7 +68,7 @@ export function useCreateAdmin() {
       queryClient.invalidateQueries({ queryKey: ['admin-stats-summary'] })
     },
     onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
+      if (err.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || err.status === HTTP_STATUS.FORBIDDEN) {
         navigate(LANDING_ROUTE, { replace: true })
       }
     },
@@ -83,7 +86,7 @@ export function useUpdateAdmin() {
       queryClient.invalidateQueries({ queryKey: ['admins'] })
     },
     onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
+      if (err.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || err.status === HTTP_STATUS.FORBIDDEN) {
         navigate(LANDING_ROUTE, { replace: true })
       }
     },
@@ -102,7 +105,7 @@ export function useUpdateAdminStatus() {
       queryClient.invalidateQueries({ queryKey: ['admin-stats-summary'] })
     },
     onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
+      if (err.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || err.status === HTTP_STATUS.FORBIDDEN) {
         navigate(LANDING_ROUTE, { replace: true })
       }
     },

@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/availability/presentation/availability_day.dart';
 import 'package:driver_app/features/availability/presentation/content/availability_strings.dart';
 import 'package:driver_app/features/availability/presentation/widgets/availability_surface_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only month calendar. Blank leading cells keep the week starting on Monday.
 class AvailabilityCalendar extends StatelessWidget {
@@ -34,22 +34,25 @@ class AvailabilityCalendar extends StatelessWidget {
               onNextMonth: onNextMonth,
             ),
             const _WeekdayHeader(),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: DateTime.daysPerWeek,
-                mainAxisExtent: AppDimensions.minTouchTarget,
+            // Calendar is display-only — no day selection / multi-mark UI.
+            AbsorbPointer(
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: DateTime.daysPerWeek,
+                  mainAxisExtent: AppDimensions.minTouchTarget,
+                ),
+                itemCount: cells.length,
+                itemBuilder: (context, index) {
+                  final day = cells[index];
+                  if (day == null) {
+                    return const SizedBox(height: AppDimensions.minTouchTarget);
+                  }
+                  return AvailabilityDayCell(day: day);
+                },
               ),
-              itemCount: cells.length,
-              itemBuilder: (context, index) {
-                final day = cells[index];
-                if (day == null) {
-                  return const SizedBox(height: AppDimensions.minTouchTarget);
-                }
-                return AvailabilityDayCell(day: day);
-              },
             ),
           ],
         ),

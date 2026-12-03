@@ -13,6 +13,8 @@ export { Select, type SelectProps, type SelectOption, type SelectSize } from './
 export { Alert, type AlertProps, type AlertVariant } from './Alert'
 export { Spinner, type SpinnerProps } from './Spinner'
 export { Modal, type ModalProps } from './Modal'
+export { Drawer, type DrawerProps } from './Drawer'
+export { SegmentedTabs, type SegmentedTabsProps, type SegmentedTabItem } from './SegmentedTabs'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge'
 export { Textarea, type TextareaProps } from './Textarea'
@@ -22,6 +24,9 @@ export {
 } from './PhoneInput'
 export {
   formatPhoneNumber,
+  getCountryPhoneRule,
+  validatePhoneForCountry,
+  extractLocalPhoneDigits,
   type CountryOption,
   SUPPORTED_COUNTRIES,
   COUNTRY_SELECT_OPTIONS,

@@ -1,6 +1,6 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Progress track split into [totalSteps] pills, the first [currentStep] filled.
 class SegmentedStepProgressBar extends StatelessWidget {

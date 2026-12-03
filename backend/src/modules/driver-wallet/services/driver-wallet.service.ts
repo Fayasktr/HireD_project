@@ -1,12 +1,12 @@
-import { NotFoundError } from '@shared/errors/app.error.js';
-import { IDriverWalletRepository } from '../repositories/driver-wallet.repository.js';
+import { NotFoundError } from '@shared/errors/app.error';
+import { IDriverWalletRepository } from '../repositories/driver-wallet.repository';
 import {
   WalletDriverProfile,
   WalletEarningsResult,
   WalletTransactionsResult,
-} from '../types/driver-wallet.types.js';
-import { buildEarningsSummary, buildLedgerTransactions } from './driver-wallet.mapper.js';
-import { currentIstMonthRange, istMonthOf, istMonthsStartingInRange } from './driver-wallet.period.js';
+} from '../types/driver-wallet.types';
+import { buildEarningsSummary, buildLedgerTransactions } from './driver-wallet.mapper';
+import { currentIstMonthRange, istMonthOf, istMonthsStartingInRange } from './driver-wallet.period';
 
 export interface IDriverWalletService {
   getEarnings(driverId: string): Promise<WalletEarningsResult>;

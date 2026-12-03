@@ -1,7 +1,20 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { prisma as defaultPrisma } from '../../../shared/database/prisma.js';
-import { CompanyVehicleRecord, CreateCompanyVehicleDto, ListCompanyVehiclesQuery, UpdateCompanyVehicleDto } from '../types/company-vehicles.types.js';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { normalizeIndianRegistrationNumber } from '@shared/validation/vehicle-registration.util';
+import {
+  CompanyVehicleRecord,
+  CreateCompanyVehicleDto,
+  fromPrismaVehicleCategory,
+  fromPrismaVehicleFuelType,
+  fromPrismaVehicleTransmission,
+  InlineCompanyVehicleDto,
+  ListCompanyVehiclesQuery,
+  toPrismaVehicleCategory,
+  toPrismaVehicleFuelType,
+  toPrismaVehicleTransmission,
+  UpdateCompanyVehicleDto,
+} from '../types/company-vehicles.types';
 
 export type CompanyVehicleDeletionResult = 'deleted' | 'not_found' | 'active_trip';
 
@@ -12,10 +25,23 @@ export interface ICompanyVehiclesRepository {
   softDelete(companyId: string, id: string): Promise<CompanyVehicleDeletionResult>;
 }
 
-/** Narrow dependency used by other modules that only need vehicle lookup. */
+/** Narrow dependency used by other modules that need vehicle lookup or deduplicated creation. */
 export interface ICompanyVehicleLookupRepository {
-  findAvailableById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null>;
-  findById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null>;
+  findAvailableById(
+    companyId: string,
+    vehicleId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyVehicleRecord | null>;
+  findById(
+    companyId: string,
+    vehicleId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyVehicleRecord | null>;
+  findOrCreateByRegistration(
+    companyId: string,
+    vehicle: InlineCompanyVehicleDto,
+    tx?: Prisma.TransactionClient
+  ): Promise<{ vehicle: CompanyVehicleRecord; created: boolean }>;
 }
 
 export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesRepository, ICompanyVehicleLookupRepository {
@@ -24,9 +50,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
   private toRecord(vehicle: any): CompanyVehicleRecord {
     return {
       ...vehicle,
-      transmission: vehicle.transmission.toLowerCase() as CompanyVehicleRecord['transmission'],
-      fuelType: vehicle.fuelType.toLowerCase() as CompanyVehicleRecord['fuelType'],
-      vehicleType: vehicle.vehicleType.toLowerCase() as CompanyVehicleRecord['vehicleType'],
+      transmission: fromPrismaVehicleTransmission(vehicle.transmission),
+      fuelType: fromPrismaVehicleFuelType(vehicle.fuelType),
+      vehicleType: fromPrismaVehicleCategory(vehicle.vehicleType),
     };
   }
 
@@ -46,9 +72,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
         ${companyId}::uuid,
         ${vehicle.makeAndModel},
         ${vehicle.registrationNumber},
-        ${vehicle.transmission.toUpperCase()}::"VehicleTransmission",
-        ${vehicle.fuelType.toUpperCase()}::"VehicleFuelType",
-        ${vehicle.vehicleType.toUpperCase()}::"VehicleCategory",
+        ${toPrismaVehicleTransmission(vehicle.transmission)}::"VehicleTransmission",
+        ${toPrismaVehicleFuelType(vehicle.fuelType)}::"VehicleFuelType",
+        ${toPrismaVehicleCategory(vehicle.vehicleType)}::"VehicleCategory",
         ${vehicle.isAvailable},
         CURRENT_TIMESTAMP
       )
@@ -62,9 +88,9 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
     const limit = query.limit ?? 20;
     const filters: Prisma.Sql[] = [Prisma.sql`"company_id" = ${companyId}::uuid`, Prisma.sql`"deleted_at" IS NULL`];
     if (query.isAvailable !== undefined) filters.push(Prisma.sql`"is_available" = ${query.isAvailable}`);
-    if (query.vehicleType) filters.push(Prisma.sql`"vehicle_type" = ${query.vehicleType.toUpperCase()}::"VehicleCategory"`);
-    if (query.transmission) filters.push(Prisma.sql`"transmission" = ${query.transmission.toUpperCase()}::"VehicleTransmission"`);
-    if (query.fuelType) filters.push(Prisma.sql`"fuel_type" = ${query.fuelType.toUpperCase()}::"VehicleFuelType"`);
+    if (query.vehicleType) filters.push(Prisma.sql`"vehicle_type" = ${toPrismaVehicleCategory(query.vehicleType)}::"VehicleCategory"`);
+    if (query.transmission) filters.push(Prisma.sql`"transmission" = ${toPrismaVehicleTransmission(query.transmission)}::"VehicleTransmission"`);
+    if (query.fuelType) filters.push(Prisma.sql`"fuel_type" = ${toPrismaVehicleFuelType(query.fuelType)}::"VehicleFuelType"`);
     if (query.search) {
       const term = `%${query.search}%`;
       filters.push(Prisma.sql`("make_and_model" ILIKE ${term} OR "registration_number" ILIKE ${term})`);
@@ -87,8 +113,13 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
     return { items: records.map((vehicle) => this.toRecord(vehicle)), total: Number(total[0]?.count ?? 0) };
   }
 
-  async findAvailableById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null> {
-    const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
+  async findAvailableById(
+    companyId: string,
+    vehicleId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyVehicleRecord | null> {
+    const client = (tx ?? this.db) as PrismaClient;
+    const rows = await client.$queryRaw<any[]>(Prisma.sql`
       SELECT ${this.vehicleColumns()}
       FROM "company_vehicles"
       WHERE "id" = ${vehicleId}::uuid
@@ -99,8 +130,13 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
     return rows[0] ? this.toRecord(rows[0]) : null;
   }
 
-  async findById(companyId: string, vehicleId: string): Promise<CompanyVehicleRecord | null> {
-    const rows = await this.db.$queryRaw<any[]>(Prisma.sql`
+  async findById(
+    companyId: string,
+    vehicleId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<CompanyVehicleRecord | null> {
+    const client = (tx ?? this.db) as PrismaClient;
+    const rows = await client.$queryRaw<any[]>(Prisma.sql`
       SELECT ${this.vehicleColumns()}
       FROM "company_vehicles"
       WHERE "id" = ${vehicleId}::uuid
@@ -108,6 +144,60 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
         AND "deleted_at" IS NULL
     `);
     return rows[0] ? this.toRecord(rows[0]) : null;
+  }
+
+  async findOrCreateByRegistration(
+    companyId: string,
+    vehicle: InlineCompanyVehicleDto,
+    tx?: Prisma.TransactionClient
+  ): Promise<{ vehicle: CompanyVehicleRecord; created: boolean }> {
+    const client = (tx ?? this.db) as PrismaClient;
+    const normalizedPlate = normalizeIndianRegistrationNumber(vehicle.registrationNumber);
+
+    const existing = await client.$queryRaw<any[]>(Prisma.sql`
+      SELECT ${this.vehicleColumns()}
+      FROM "company_vehicles"
+      WHERE "company_id" = ${companyId}::uuid
+        AND "registration_number" = ${normalizedPlate}
+        AND "deleted_at" IS NULL
+      LIMIT 1
+    `);
+    if (existing[0]) {
+      return { vehicle: this.toRecord(existing[0]), created: false };
+    }
+
+    const id = randomUUID();
+    const inserted = await client.$queryRaw<any[]>(Prisma.sql`
+      INSERT INTO "company_vehicles" (
+        "id", "company_id", "make_and_model", "registration_number", "transmission", "fuel_type", "vehicle_type", "is_available", "updated_at"
+      ) VALUES (
+        ${id}::uuid,
+        ${companyId}::uuid,
+        ${vehicle.makeAndModel.trim()},
+        ${normalizedPlate},
+        ${toPrismaVehicleTransmission(vehicle.transmission)}::"VehicleTransmission",
+        ${toPrismaVehicleFuelType(vehicle.fuelType)}::"VehicleFuelType",
+        ${toPrismaVehicleCategory(vehicle.vehicleType)}::"VehicleCategory",
+        true,
+        CURRENT_TIMESTAMP
+      )
+      ON CONFLICT ("company_id", "registration_number") WHERE "deleted_at" IS NULL
+      DO NOTHING
+      RETURNING ${this.vehicleColumns()}
+    `);
+    if (inserted[0]) {
+      return { vehicle: this.toRecord(inserted[0]), created: true };
+    }
+
+    const concurrent = await client.$queryRaw<any[]>(Prisma.sql`
+      SELECT ${this.vehicleColumns()}
+      FROM "company_vehicles"
+      WHERE "company_id" = ${companyId}::uuid
+        AND "registration_number" = ${normalizedPlate}
+        AND "deleted_at" IS NULL
+      LIMIT 1
+    `);
+    return { vehicle: this.toRecord(concurrent[0]), created: false };
   }
 
   async update(companyId: string, id: string, vehicle: UpdateCompanyVehicleDto): Promise<CompanyVehicleRecord | null> {
@@ -137,8 +227,17 @@ export class PrismaCompanyVehiclesRepository implements ICompanyVehiclesReposito
             FROM "order_vehicle_requirements"
             INNER JOIN "orders" ON "orders"."id" = "order_vehicle_requirements"."order_id"
             INNER JOIN "trips" ON "trips"."order_id" = "orders"."id"
-            WHERE "order_vehicle_requirements"."vehicle_id" = "company_vehicles"."id"
-              AND "trips"."status" IN ('ASSIGNED'::"TripStatus", 'ONGOING'::"TripStatus")
+            WHERE (
+              "order_vehicle_requirements"."vehicle_id" = "company_vehicles"."id"
+              OR "order_vehicle_requirements"."secondary_vehicle_id" = "company_vehicles"."id"
+            )
+              AND "trips"."status" IN (
+                'ASSIGNED'::"TripStatus",
+                'DRIVER_REACHED_PICKUP'::"TripStatus",
+                'ONGOING'::"TripStatus",
+                'DRIVER_REACHED_DESTINATION'::"TripStatus",
+                'ISSUE_IN_BETWEEN_TRIP'::"TripStatus"
+              )
           ) AS "hasActiveTrip"
         FROM "company_vehicles"
         WHERE "id" = ${id}::uuid AND "company_id" = ${companyId}::uuid AND "deleted_at" IS NULL

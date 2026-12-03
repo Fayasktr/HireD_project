@@ -1,4 +1,4 @@
-import { TomorrowCalendarStatus } from '@modules/leave-requests/types/leave-request.types.js';
+import { TomorrowCalendarStatus } from '@modules/leave-requests/types/leave-request.types';
 
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -13,6 +13,8 @@ export interface DriverAvailabilityResponse {
   tomorrow: {
     forDate: AvailabilityDate;
     status: TomorrowCalendarStatus;
+    shouldPrompt: boolean;
+    promptSentAt: string | null;
   };
   tripAssignedDates: AvailabilityDate[];
 }

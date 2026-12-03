@@ -2,7 +2,7 @@ import {
   AcceptOrderRepoInput,
   AdminOrderEntity,
   OrderStatus,
-} from './admin-orders.analytics.types.js';
+} from './admin-orders.analytics.types';
 
 export interface AvailabilityWarningDto {
   code: 'DRIVER_LEAVE_PENDING' | 'DRIVER_AVAILABILITY_OVERRIDDEN';
@@ -21,6 +21,8 @@ export interface DispatchAdminOrderDto {
   driverId: string;
   scheduledAt?: string | Date;
   opsOverrideConfirm?: boolean;
+  amount?: number | null;
+  note?: string | null;
 }
 
 export interface DispatchedTripDetailsDto {
@@ -44,15 +46,70 @@ export interface DispatchOrderResponseDto {
 }
 
 export interface DispatchCandidateDriverDto {
+  regionIds?: string[];
   id: string;
   driverCode: string;
   fullName: string;
   phone: string;
   vehicleNumber: string | null;
   status: string;
+  driverType?: string | null;
   unavailableDates?: Array<{ unavailableDate: Date | string }>;
   leaveRequests?: DispatchDriverLeaveRecordDto[];
-  activeTrips: Array<{ id: string; status: string; scheduledAt: Date }>;
+  activeTrips: Array<{
+    id: string;
+    code?: string;
+    status: string;
+    scheduledAt: Date;
+    scheduledStartAt?: Date | null;
+    scheduledEndAt?: Date | null;
+    execution?: { startedAt: Date | null } | null;
+    route?: {
+      etaMinutes: number;
+      destinationLatitude: { toString(): string };
+      destinationLongitude: { toString(): string };
+    } | null;
+  }>;
+}
+
+export type CandidateDriverAvailabilityStatus =
+  | 'AVAILABLE'
+  | 'PENDING_LEAVE'
+  | 'UNMARKED'
+  | 'BUSY';
+
+export interface CandidateDriverConflictTripDto {
+  id: string;
+  code: string;
+  scheduledAt: string;
+  expectedCompletionAt: string | null;
+  estimatedPickupArrivalAt: string | null;
+}
+
+export interface CandidateDriverItemDto {
+  id: string;
+  driverCode: string;
+  fullName: string;
+  phone: string;
+  vehicleModel: string | null;
+  vehiclePlate: string | null;
+  vehicleNumber: string | null;
+  rating: number | null;
+  driverType: string | null;
+  availabilityStatus: CandidateDriverAvailabilityStatus;
+  availabilityLabel: string;
+  isSelectable: boolean;
+  requiresOverride: boolean;
+  conflictTrip: CandidateDriverConflictTripDto | null;
+}
+
+export interface ListCandidateDriversQueryDto {
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  scheduledAt?: Date;
+  excludeTripId?: string;
+  regionId?: string;
+  regionIds?: string[];
 }
 
 export interface CreateTripFromOrderRepoInput {
@@ -65,6 +122,13 @@ export interface CreateTripFromOrderRepoInput {
   routeShortLabel?: string | null;
   updateOrderScheduledAt?: boolean;
   acceptance?: Pick<AcceptOrderRepoInput, 'amount' | 'fareConfirmedAt' | 'fareAdjustmentNote'>;
+  fareUpdate?: {
+    amount: number;
+    fareConfirmedAt: Date;
+    fareAdjustmentNote: string;
+    creditDelta: number;
+    companyId: string | null;
+  };
 }
 
 export interface DispatchedOrderResult {
@@ -104,14 +168,18 @@ export interface ReassignTripRepoInput {
 }
 
 export interface AdminTripProps {
+  pickupRegionId?: string | null;
   id: string;
   code: string;
   orderId: string | null;
+  companyId?: string | null;
   driverId: string;
   status: string;
   scheduledAt: Date;
   notes?: string | null;
   closureNote?: string | null;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
   startedAt?: Date | null;
   endedAt?: Date | null;
   isBackdated?: boolean;
@@ -125,10 +193,14 @@ export class AdminTripEntity {
   public get id(): string { return this.tripProps.id; }
   public get code(): string { return this.tripProps.code; }
   public get orderId(): string | null { return this.tripProps.orderId; }
+  public get companyId(): string | null { return this.tripProps.companyId ?? null; }
   public get driverId(): string { return this.tripProps.driverId; }
+  public get pickupRegionId(): string | null { return this.tripProps.pickupRegionId ?? null; }
   public get status(): string { return this.tripProps.status; }
   public get scheduledAt(): Date { return this.tripProps.scheduledAt; }
   public get notes(): string | null { return this.tripProps.notes ?? null; }
+  public get pickupLatitude(): number | undefined { return this.tripProps.pickupLatitude; }
+  public get pickupLongitude(): number | undefined { return this.tripProps.pickupLongitude; }
   public get closureNote(): string | null { return this.tripProps.closureNote ?? null; }
   public get startedAt(): Date | null { return this.tripProps.startedAt ?? null; }
   public get endedAt(): Date | null { return this.tripProps.endedAt ?? null; }
@@ -157,6 +229,7 @@ export interface CreateDirectTripDto {
   driverSplitPercent: number;
   driverId: string;
   companyId?: string | null;
+  pickupRegionId?: string | null;
   opsOverrideConfirm?: boolean;
   creatorAdminId?: string;
   manualEvidence?: boolean;
@@ -232,8 +305,10 @@ export interface BackdatedTripRecord {
 }
 
 export interface TripEditAuditEntry {
+  action?: string;
   editedByAdminId: string;
   editedAt: string;
+  reason?: string | null;
   changes: Record<string, { from: unknown; to: unknown }>;
 }
 
@@ -241,10 +316,15 @@ export interface PreStartTripRecord {
   id: string;
   code: string;
   status: string;
+  entityType?: 'B2B' | 'B2C';
+  otpRequired?: boolean;
   driverId: string;
   scheduledAt: Date;
   notes: string | null;
+  company?: string;
   companyId: string | null;
+  orderId?: string | null;
+  pickupRegionId?: string | null;
   editAuditLog: TripEditAuditEntry[];
   route: {
     vehicleNeeded: string;
@@ -254,6 +334,16 @@ export interface PreStartTripRecord {
     dropAddress: string;
     destinationLatitude: number;
     destinationLongitude: number;
+  } | null;
+  contact?: {
+    contactName: string;
+    contactPhone: string;
+  } | null;
+  b2cDetail?: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail: string | null;
+    extraContactPhone: string | null;
   } | null;
 }
 
@@ -266,9 +356,61 @@ export interface EditPreStartTripDto {
   dropLatitude?: number;
   dropLongitude?: number;
   driverId?: string;
+  pickupRegionId?: string | null;
+  contactName?: string;
+  contactPhone?: string;
+  customerEmail?: string | null;
+  extraContactPhone?: string | null;
   scheduledAt?: Date;
   notes?: string | null;
+  company?: string;
+  otpRequired?: boolean;
+  tripAmount?: number;
+  customChecklistConfig?: Array<{
+    id: string;
+    label: string;
+    type?: 'checkbox' | 'photo' | 'number' | 'text';
+    required?: boolean;
+  }> | null;
+  driverMessage?: string | null;
+  reason?: string;
   opsOverrideConfirm?: boolean;
+}
+
+export interface TripAmountRecord {
+  id: string;
+  code: string;
+  status: string;
+  entityType: 'B2B' | 'B2C';
+  companyId: string | null;
+  pickupRegionId: string | null;
+  isBilledInStatement: boolean;
+  isB2cInvoiced: boolean;
+  editAuditLog: TripEditAuditEntry[];
+  commercial: {
+    tripAmount: number;
+    driverSplitPercent: number;
+    companySplitPercent: number;
+    walletCreditAmount: number;
+    companyShareAmount: number;
+  } | null;
+}
+
+export interface EditTripAmountDto {
+  tripAmount: number;
+  reason: string;
+}
+
+export interface EditTripAmountResultDto {
+  id: string;
+  code: string;
+  previousAmount: number;
+  tripAmount: number;
+  companyShareAmount: number;
+  walletCreditAmount: number;
+  reason: string;
+  editedByAdminId: string;
+  editedAt: string;
 }
 
 export interface CreateBackdatedTripDto {
@@ -276,6 +418,7 @@ export interface CreateBackdatedTripDto {
   driverId: string;
   clientName: string;
   companyId?: string | null;
+  pickupRegionId?: string | null;
   contactPersonName: string;
   contactPersonPhone: string;
   pickupAddress: string;

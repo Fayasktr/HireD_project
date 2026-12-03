@@ -19,110 +19,67 @@ export const OrderAnalyticsKpiCards: React.FC<OrderAnalyticsKpiCardsProps> = ({
     <div
       data-testid="order-analytics-kpi-cards"
       aria-label="Order Lifecycle and Fulfillment Key Metrics"
-      className="my-3 grid grid-cols-2 min-[527px]:grid-cols-4 gap-2 sm:gap-2.5 w-full"
+      className="my-3 grid grid-cols-2 min-[527px]:grid-cols-4 gap-px rounded-xl border border-slate-200/90 bg-slate-200/80 overflow-hidden w-full"
     >
       {/* Metric 1: Pending Orders */}
-      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-2.5 sm:p-3 transition-all duration-200 hover:border-amber-300 hover:bg-amber-50/20">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-            <Clock size={12} className="text-amber-500 shrink-0" />
-            <span>Pending Orders</span>
-          </div>
-          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800">
-            Pending
-          </span>
+      <div className="bg-white p-3 sm:p-3.5 transition-colors hover:bg-slate-50/80">
+        <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-slate-500">
+          <span className="truncate">Pending Orders</span>
+          <Clock size={13} className="text-amber-500 shrink-0" />
         </div>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-            {showUnavailable ? '—' : (summary?.pendingOrders ?? 0).toLocaleString()}
-          </span>
-          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500">orders</span>
+        <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+          {showUnavailable ? '—' : (summary?.pendingOrders ?? 0).toLocaleString()}
         </div>
-        <div className="mt-0.5 text-[10px] font-medium text-slate-500 truncate">
-          {isError && !summary ? (
-            <span className="text-slate-400">Unavailable</span>
-          ) : (
-            'Awaiting intake & triage'
-          )}
+        <div className="mt-0.5 text-[11px] text-slate-400 truncate">
+          {isError && !summary ? 'Unavailable' : 'Awaiting triage'}
         </div>
       </div>
 
       {/* Metric 2: Confirmed Orders */}
-      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-2.5 sm:p-3 transition-all duration-200 hover:border-purple-300 hover:bg-purple-50/20">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-            <CheckCircle2 size={12} className="text-[#6F2794] shrink-0" />
-            <span>Confirmed Orders</span>
-          </div>
-          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-800">
-            Approved
-          </span>
+      <div className="bg-white p-3 sm:p-3.5 transition-colors hover:bg-slate-50/80">
+        <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-slate-500">
+          <span className="truncate">Confirmed Orders</span>
+          <CheckCircle2 size={13} className="text-[#6F2794] shrink-0" />
         </div>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-            {showUnavailable ? '—' : (summary?.confirmedOrders ?? 0).toLocaleString()}
-          </span>
-          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500">orders</span>
+        <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+          {showUnavailable ? '—' : (summary?.confirmedOrders ?? 0).toLocaleString()}
         </div>
-        <div className="mt-0.5 text-[10px] font-medium text-purple-700 font-semibold truncate">
-          {isError && !summary ? (
-            <span className="text-slate-400 font-normal">Unavailable</span>
-          ) : summary && summary.trendPercentage > 0 ? (
-            `↑ +${summary.trendPercentage}% volume surge`
-          ) : (
-            'Vetted & ready for driver'
-          )}
+        <div className="mt-0.5 text-[11px] text-slate-400 truncate">
+          {isError && !summary ? 'Unavailable' : 'Ready for driver'}
         </div>
       </div>
 
       {/* Metric 3: Completed Orders */}
-      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-2.5 sm:p-3 transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50/20">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-            <CheckCheck size={12} className="text-emerald-600 shrink-0" />
-            <span>Completed Orders</span>
-          </div>
-          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
-            Fulfilled
-          </span>
+      <div className="bg-white p-3 sm:p-3.5 transition-colors hover:bg-slate-50/80">
+        <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-slate-500">
+          <span className="truncate">Completed Orders</span>
+          <CheckCheck size={13} className="text-emerald-600 shrink-0" />
         </div>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-            {showUnavailable ? '—' : (summary?.completedOrders ?? 0).toLocaleString()}
-          </span>
-          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500">fulfilled</span>
+        <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+          {showUnavailable ? '—' : (summary?.completedOrders ?? 0).toLocaleString()}
         </div>
-        <div className="mt-0.5 text-[10px] font-medium text-emerald-700 font-semibold truncate">
+        <div className="mt-0.5 text-[11px] text-emerald-700 truncate">
           {isError && !summary ? (
-            <span className="text-slate-400 font-normal">Unavailable</span>
+            <span className="text-slate-400">Unavailable</span>
           ) : (
-            'Dispatched & closed out'
+            'Closed out'
           )}
         </div>
       </div>
 
       {/* Metric 4: Fulfillment Rate */}
-      <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-2.5 sm:p-3 transition-all duration-200 hover:border-blue-300 hover:bg-blue-50/20">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-            <Sparkles size={12} className="text-blue-600 shrink-0" />
-            <span>Fulfillment Rate</span>
-          </div>
-          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
-            Efficiency
-          </span>
+      <div className="bg-white p-3 sm:p-3.5 transition-colors hover:bg-slate-50/80">
+        <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-slate-500">
+          <span className="truncate">Fulfillment Rate</span>
+          <Sparkles size={13} className="text-blue-600 shrink-0" />
         </div>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-            {showUnavailable ? '—' : `${summary?.fulfillmentRate ?? 0}%`}
-          </span>
+        <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+          {showUnavailable ? '—' : `${summary?.fulfillmentRate ?? 0}%`}
         </div>
-        <div className="mt-0.5 text-[10px] font-medium text-slate-500 truncate">
-          {isError && !summary ? (
-            <span className="text-slate-400">Unavailable</span>
-          ) : (
-            `Peak: ${summary?.peakPeriod ? summary.peakPeriod.label : '—'}`
-          )}
+        <div className="mt-0.5 text-[11px] text-slate-400 truncate">
+          {isError && !summary
+            ? 'Unavailable'
+            : `Peak: ${summary?.peakPeriod ? summary.peakPeriod.label : '—'}`}
         </div>
       </div>
     </div>

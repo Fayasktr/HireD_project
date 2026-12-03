@@ -9,11 +9,11 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import type { INotificationService } from '../../src/modules/notifications/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
-import type { CreateDirectTripDto } from '../../src/modules/admin-orders/types/admin-orders.types.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import type { INotificationService } from '../../src/modules/notifications/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error';
+import type { CreateDirectTripDto } from '../../src/modules/admin-orders/types/admin-orders.types';
 
 describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -207,7 +207,7 @@ describe('AdminOrdersService - Direct Trip Dispatch Unit Tests', () => {
       const dto = createBaseDto({ driverId: conflictingDriverId });
 
       await expect(service.createDirectTrip(dto)).rejects.toThrow(BadRequestError);
-      await expect(service.createDirectTrip(dto)).rejects.toThrow('Driver has a conflicting scheduled trip within the 3-hour window');
+      await expect(service.createDirectTrip(dto)).rejects.toThrow('Driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
       expect(mockNotificationService.sendToDriver).not.toHaveBeenCalled();
     });
   });

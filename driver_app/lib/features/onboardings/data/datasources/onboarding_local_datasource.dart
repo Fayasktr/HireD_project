@@ -33,10 +33,19 @@ abstract class OnboardingLocalDataSource implements OnboardingTokenRepository {
 
   Future<void> setBankDetailsSaved({required bool value});
 
+  Future<bool> isBankDetailsSkipped();
+
+  Future<void> setBankDetailsSkipped({required bool value});
+
   /// `true` after the mandatory onboarding profile selfie was uploaded.
   Future<bool> isProfilePictureUploaded();
 
   Future<void> setProfilePictureUploaded({required bool value});
+
+  /// `true` after residential address was saved during onboarding.
+  Future<bool> isAddressSubmitted();
+
+  Future<void> setAddressSubmitted({required bool value});
 
   Future<bool> isLogged();
 
@@ -140,12 +149,28 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       _storage.writeBool(StorageKeys.bankDetailsSaved, value);
 
   @override
+  Future<bool> isBankDetailsSkipped() =>
+      _storage.readBool(StorageKeys.bankDetailsSkipped);
+
+  @override
+  Future<void> setBankDetailsSkipped({required bool value}) =>
+      _storage.writeBool(StorageKeys.bankDetailsSkipped, value);
+
+  @override
   Future<bool> isProfilePictureUploaded() =>
       _storage.readBool(_didProfileUpdatedKey);
 
   @override
   Future<void> setProfilePictureUploaded({required bool value}) =>
       _storage.writeBool(_didProfileUpdatedKey, value);
+
+  @override
+  Future<bool> isAddressSubmitted() =>
+      _storage.readBool(StorageKeys.isAddressSubmitted);
+
+  @override
+  Future<void> setAddressSubmitted({required bool value}) =>
+      _storage.writeBool(StorageKeys.isAddressSubmitted, value);
 
   @override
   Future<bool> isLogged() => tokens.isLogged();
@@ -177,6 +202,7 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
       return;
     }
 
+    await setAddressSubmitted(value: status.addressCompleted);
     await setVehicleDetailsSaved(value: status.vehicle != null);
     await setOperatingLocationSaved(value: status.location != null);
 
@@ -201,7 +227,9 @@ class OnboardingLocalDataSourceImpl implements OnboardingLocalDataSource {
     await setVehicleDetailsSaved(value: false);
     await setOperatingLocationSaved(value: false);
     await setBankDetailsSaved(value: false);
+    await setBankDetailsSkipped(value: false);
     await setProfilePictureUploaded(value: false);
+    await setAddressSubmitted(value: false);
     for (final type in DocumentType.values) {
       await setDocumentUploaded(type, value: false);
     }

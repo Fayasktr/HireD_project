@@ -12,6 +12,7 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Alert } from '@/Components/Ui/Alert'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import {
   useCompanyCreditStatus,
@@ -20,22 +21,26 @@ import {
 import { toast } from '@/Store/UseToastStore'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { formatCurrency } from '@/Features/Reports/Utils/Formatters'
+import { MAX_CREDIT_LIMIT } from '@/Features/B2B/Schemas/CompanySchemas'
+import type { ApprovalRecord } from '@/Features/Approvals/Types'
 import type { Company } from '@/Features/B2B/Types'
 
 export interface CreditLimitModalProps {
   isOpen: boolean
   onClose: () => void
   company: Company | null
+  pendingApproval?: ApprovalRecord | null
 }
 
 export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
   isOpen,
   onClose,
   company,
+  pendingApproval,
 }) => {
   const companyId = company?.id || null
   const { role, isSuperAdmin } = usePermission()
-  const isDirectAdmin = isSuperAdmin || role === 'ADMIN'
+  const isDirectAdmin = isSuperAdmin || role === STAFF_ROLES.ADMIN
 
   const {
     data: creditStatus,
@@ -66,8 +71,12 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
     setErrorMessage(null)
 
     const parsed = parseFloat(newLimit)
-    if (isNaN(parsed) || parsed < 0) {
+    if (!Number.isFinite(parsed) || parsed < 0) {
       setErrorMessage('Please enter a valid credit limit of ₹0 or greater.')
+      return
+    }
+    if (parsed > MAX_CREDIT_LIMIT) {
+      setErrorMessage('Credit limit cannot exceed ₹1,00,00,00,000.')
       return
     }
 
@@ -146,6 +155,18 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
             </div>
           </div>
 
+          {pendingApproval && (
+            <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 text-xs flex items-start gap-2">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold block">Waiting for Confirmation</span>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  A credit limit change is already pending Admin approval.
+                </p>
+              </div>
+            </div>
+          )}
+
           {errorMessage && (
             <Alert variant="error" title="Action Failed">
               {errorMessage}
@@ -216,6 +237,7 @@ export const CreditLimitModal: React.FC<CreditLimitModalProps> = ({
                 id="new-credit-limit"
                 type="number"
                 min="0"
+                max={MAX_CREDIT_LIMIT}
                 step="1000"
                 value={newLimit}
                 onChange={(e) => {

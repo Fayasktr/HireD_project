@@ -14,6 +14,22 @@ export interface GeocodingResult {
   toPlace?: () => any;
 }
 
+const PLUS_CODE_REGEX = /^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}$/i;
+const PINCODE_ONLY_REGEX = /^\d{5,6}$/;
+
+/**
+ * Extracts a concise human-readable place name from a full formatted address
+ * (e.g. "Kakkanad" from "Infopark Rd, Kakkanad, Kerala 682042, India").
+ */
+export function extractShortPlaceName(address: string | null | undefined): string | undefined {
+  if (!address) return undefined;
+  const parts = address
+    .split(',')
+    .map((p) => p.replace(/\b\d{5,6}\b/g, '').trim())
+    .filter((p) => p.length > 0 && !PLUS_CODE_REGEX.test(p) && !PINCODE_ONLY_REGEX.test(p));
+  return parts[0] || undefined;
+}
+
 /**
  * Common corporate hubs and landmarks in Ernakulam (Kochi) for instant autocomplete suggestions & offline fallback
  */

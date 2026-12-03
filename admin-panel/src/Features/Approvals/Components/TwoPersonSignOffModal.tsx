@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { ShieldCheck, ShieldAlert, AlertCircle, CheckCircle2, XCircle } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, AlertCircle, CheckCircle2, XCircle, FileText } from 'lucide-react'
 import { Modal, Button, Alert } from '@/Components/Ui'
 import { MaskedAmount } from '@/Components/Ui/MaskedAmount'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { ApprovalBadge } from './ApprovalBadge'
-import type { ApprovalItem } from '../Types'
+import { formatRoleLabel, type ApprovalItem } from '../Types'
+import { formatPayloadLabel, formatPayloadEntry } from '../Utils/FormatPayload'
 
 export interface TwoPersonSignOffModalProps {
   isOpen: boolean
@@ -58,11 +59,17 @@ export function TwoPersonSignOffModal({
     try {
       await onSignOff(action, notes.trim() || undefined)
       onClose()
-    } catch (err: unknown) {
-      const errMessage = err instanceof Error ? err.message : 'Failed to complete approval sign-off.'
-      setErrorMessage(errMessage)
+    } catch {
+      // API error toast is handled by useDecideApprovalMutation
     }
   }
+
+  const payload = (
+    item.rawRecord?.payloadJson && typeof item.rawRecord.payloadJson === 'object'
+      ? item.rawRecord.payloadJson
+      : {}
+  ) as Record<string, unknown>
+  const payloadEntries = Object.entries(payload)
 
   return (
     <Modal
@@ -121,8 +128,8 @@ export function TwoPersonSignOffModal({
             <span className="font-semibold text-text">{item.title}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-text-muted">Reference:</span>
-            <span className="font-mono font-bold text-text">{item.entityReference}</span>
+            <span className="text-text-muted">Target:</span>
+            <span className="font-semibold text-text">{item.entityReference}</span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-text-muted">Status:</span>
@@ -131,7 +138,7 @@ export function TwoPersonSignOffModal({
           <div className="flex justify-between items-center">
             <span className="text-text-muted">Initiated By:</span>
             <span className="text-text font-medium">
-              {item.makerName} ({item.makerRole})
+              {item.makerName} ({formatRoleLabel(item.makerRole)})
             </span>
           </div>
           {item.financialAmount !== undefined && (
@@ -143,6 +150,28 @@ export function TwoPersonSignOffModal({
             </div>
           )}
         </div>
+
+        {/* Keep submitted payload details visible during sign-off */}
+        {payloadEntries.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              <FileText className="w-3.5 h-3.5" />
+              <span>Submitted Payload Details</span>
+            </div>
+            <div className="bg-surface-muted/70 border border-border rounded-xl divide-y divide-border/60 text-xs max-h-36 overflow-y-auto">
+              {payloadEntries.map(([key, value]) => (
+                <div key={key} className="px-3 py-1.5 flex items-start justify-between gap-4">
+                  <span className="text-text-muted font-medium shrink-0">
+                    {formatPayloadLabel(key)}
+                  </span>
+                  <span className="font-semibold text-text text-right break-words">
+                    {formatPayloadEntry(key, value)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Action Toggle (Approve vs Reject) for Checker Stage */}
         {isCheckerStage && (
@@ -158,7 +187,8 @@ export function TwoPersonSignOffModal({
               } ${isSelfApprovalBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Verify & Approve</span>
+              <span>{item.rawRecord?.reviewStage === 'ADMIN_CONFIRMATION' ? 'Confirm share'
+                : item.rawRecord?.reviewStage === 'LEAD_HEAD_SIGN_OFF' ? 'Give final sign-off' : 'Verify & Approve'}</span>
             </button>
             <button
               type="button"

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -61,7 +61,7 @@ describe('Admin Management Suite', () => {
 
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(screen.queryByText('Admin Management')).not.toBeInTheDocument()
-    expect(screen.queryByText('ADMINISTRATION')).not.toBeInTheDocument()
+    expect(screen.queryByText('CONFIGURATION')).not.toBeInTheDocument()
   })
 
   it('super admin sees sidebar item and can view /admin-management', async () => {
@@ -82,7 +82,7 @@ describe('Admin Management Suite', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Admin Management' })).toBeInTheDocument()
     })
 
-    expect(screen.getByText('ADMINISTRATION')).toBeInTheDocument()
+    expect(screen.getByText('CONFIGURATION')).toBeInTheDocument()
     expect(screen.getAllByText('Admin Management').length).toBeGreaterThanOrEqual(1)
   })
 
@@ -102,6 +102,32 @@ describe('Admin Management Suite', () => {
       expect(screen.getByText('Operations Admin')).toBeInTheDocument()
       expect(screen.getByText('Inactive Admin')).toBeInTheDocument()
     })
+  })
+
+  it('shows Invited until the staff member signs in', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'super_token',
+      expiresIn: 900,
+      admin: { id: 'adm_super', email: 'superadmin@hired.com', name: 'Super Admin', isSuperAdmin: true },
+    })
+
+    let status = 'INVITED'
+    server.use(http.get(ADMIN_ENDPOINTS.ADMINS, ({ request }) => {
+      const filter = new URL(request.url).searchParams.get('status')
+      const items = !filter || filter === status
+        ? [{ id: 'new-staff', fullName: 'New Staff', isActive: true, status }]
+        : []
+      return HttpResponse.json({ data: { items, total: items.length } })
+    }))
+
+    const { queryClient } = renderApp('/user-management')
+    const row = await screen.findByTestId('admin-row-new-staff')
+    expect(within(row).getByText('Invited')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Deactivate New Staff' })).toBeInTheDocument()
+
+    status = 'ACTIVE'
+    await queryClient.invalidateQueries({ queryKey: ['admins'] })
+    expect(await within(row).findByText('Active')).toBeInTheDocument()
   })
 
   it('search, filter and pagination work', async () => {
@@ -209,7 +235,7 @@ describe('Admin Management Suite', () => {
     })
   })
 
-  it('create succeeds without phone number and omits phone from payload', async () => {
+  it('create requires a phone number and shows inline validation error when empty', async () => {
     const user = userEvent.setup()
     useAuthStore.getState().setSession({
       accessToken: 'super_token',
@@ -217,30 +243,11 @@ describe('Admin Management Suite', () => {
       admin: { id: 'adm_super', email: 'superadmin@hired.com', name: 'Super Admin', isSuperAdmin: true },
     })
 
-    let capturedRequestBody: Record<string, unknown> | null = null
-
+    let requestSent = false
     server.use(
-      http.post(ADMIN_ENDPOINTS.ADMINS, async ({ request }) => {
-        capturedRequestBody = (await request.clone().json()) as Record<string, unknown>
-        const newAdmin = {
-          id: 'adm_new_no_phone',
-          email: capturedRequestBody.email,
-          fullName: capturedRequestBody.fullName,
-          phone: capturedRequestBody.phone,
-          isSuperAdmin: false,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        }
-        return HttpResponse.json(
-          {
-            status: 'success',
-            data: {
-              admin: newAdmin,
-              emailDispatched: true,
-            },
-          },
-          { status: 201 }
-        )
+      http.post(ADMIN_ENDPOINTS.ADMINS, () => {
+        requestSent = true
+        return HttpResponse.json({ status: 'success', data: {} }, { status: 201 })
       })
     )
 
@@ -256,22 +263,13 @@ describe('Admin Management Suite', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Casey Morgan')
     await user.type(screen.getByLabelText(/email address/i), 'casey@hired.com')
-    // Phone number field is deliberately left empty
 
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/invitation sent to casey@hired\.com/i)
-      ).toBeInTheDocument()
+      expect(screen.getByText('Phone number is required')).toBeInTheDocument()
     })
-
-    expect(capturedRequestBody).toBeDefined()
-    expect(capturedRequestBody).toEqual({
-      fullName: 'Casey Morgan',
-      email: 'casey@hired.com',
-    })
-    expect(capturedRequestBody).not.toHaveProperty('phone')
+    expect(requestSent).toBe(false)
   })
 
   it('technical Zod error is converted to a human-friendly inline message on the phone field', async () => {
@@ -312,6 +310,7 @@ describe('Admin Management Suite', () => {
     await user.click(screen.getByRole('button', { name: /(add staff|create admin)/i }))
     await user.type(screen.getByLabelText(/full name/i), 'Dev User')
     await user.type(screen.getByLabelText(/email address/i), 'dev@hired.com')
+    await user.type(screen.getByLabelText(/phone number/i), '1234567')
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
 
     await waitFor(() => {
@@ -342,6 +341,7 @@ describe('Admin Management Suite', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Duplicate User')
     await user.type(screen.getByLabelText(/email address/i), 'admin@hired.com')
+    await user.type(screen.getByLabelText(/phone number/i), '9876543210')
     await user.click(screen.getByRole('button', { name: /send invitation/i }))
 
     await waitFor(() => {

@@ -13,15 +13,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -93,7 +93,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
         status: OrderStatus.DELIVERED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Noida Hub',
         pickupLatitude: 28.57,
         pickupLongitude: 77.32,
@@ -135,7 +134,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
         status: OrderStatus.CLOSED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Delhi North',
         pickupLatitude: 28.7,
         pickupLongitude: 77.1,
@@ -177,7 +175,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
         status: OrderStatus.ONGOING,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Sector 62',
         pickupLatitude: 28.6,
         pickupLongitude: 77.35,
@@ -219,7 +216,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
         status: OrderStatus.CANCELLED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Noida',
         pickupLatitude: 28.57,
         pickupLongitude: 77.32,
@@ -261,7 +257,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
         status: OrderStatus.DELIVERED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Noida',
         pickupLatitude: 28.57,
         pickupLongitude: 77.32,
@@ -303,7 +298,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
         status: OrderStatus.DELIVERED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Noida',
         pickupLatitude: 28.57,
         pickupLongitude: 77.32,
@@ -412,7 +406,6 @@ describe('Admin Orders Payroll Freeze Routes Integration Tests (ADM-031 / US-068
           status: OrderStatus.DELIVERED,
           source: OrderSource.B2B_PORTAL,
           companyId,
-          tripType: 'POINT_TO_POINT',
           pickupAddress: 'Noida',
           pickupLatitude: 28.57,
           pickupLongitude: 77.32,

@@ -1,19 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { httpClient } from '@/Lib/Http/Client'
 import { TELEMETRY_ENDPOINTS } from './Endpoints'
-import { formatConcernRemark } from '../Utils/FormatRemark'
 import type {
   LiveTripsResponse,
   LiveTripsQueryParams,
   LiveTrip,
   DelaySeverity,
-  LiveTripConcern,
-  DriverConcernItem,
-  ConcernsResponse,
-  ConcernsQueryParams,
-  ConcernType,
-  ConcernReason,
-  ConcernStatus,
 } from '../Types'
 
 export function normalizeLiveTrip(raw: any): LiveTrip {
@@ -27,8 +19,8 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       company: 'Corporate Client',
       routeShortLabel: 'Route',
       vehicleNeeded: 'van',
-      origin: { address: 'Origin Depot', latitude: 10.0, longitude: 76.3 },
-      destination: { address: 'Destination Hub', latitude: 10.2, longitude: 76.5 },
+      origin: { address: 'Address unavailable' },
+      destination: { address: 'Address unavailable' },
       driver: {
         id: '',
         driverCode: '',
@@ -39,9 +31,6 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
         vehicleNumber: 'KL-07-XX-0000',
       },
       telemetry: {
-        lastKnownLatitude: 10.0,
-        lastKnownLongitude: 76.3,
-        lastReportedAt: new Date().toISOString(),
         startedAt: new Date().toISOString(),
         scheduledAt: new Date().toISOString(),
         expectedCompletionAt: new Date(Date.now() + 45 * 60000).toISOString(),
@@ -64,17 +53,8 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       : raw.company?.name || raw.company?.companyName || 'Corporate Client'
 
   // Route / Origin / Destination
-  const pickupAddr = raw.origin?.address || raw.route?.pickupAddress || 'Origin Depot'
-  const dropAddr = raw.destination?.address || raw.route?.dropAddress || 'Destination Hub'
-
-  const pickupLat =
-    Number(raw.origin?.latitude ?? raw.route?.pickupCoordinates?.latitude ?? 10.0) || 10.0
-  const pickupLng =
-    Number(raw.origin?.longitude ?? raw.route?.pickupCoordinates?.longitude ?? 76.3) || 76.3
-  const destLat =
-    Number(raw.destination?.latitude ?? raw.route?.destinationCoordinates?.latitude ?? 10.2) || 10.2
-  const destLng =
-    Number(raw.destination?.longitude ?? raw.route?.destinationCoordinates?.longitude ?? 76.5) || 76.5
+  const pickupAddr = raw.origin?.address || raw.route?.pickupAddress || 'Address unavailable'
+  const dropAddr = raw.destination?.address || raw.route?.dropAddress || 'Address unavailable'
 
   const routeShortLabel =
     raw.routeShortLabel ||
@@ -130,51 +110,6 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
     delaySeverity = 'DELAYED'
   }
 
-  const currentLat =
-    rawTelem.lastKnownLatitude ??
-    rawTelem.currentLatitude ??
-    pickupLat
-  const currentLng =
-    rawTelem.lastKnownLongitude ??
-    rawTelem.currentLongitude ??
-    pickupLng
-
-  // Concern details
-  const rawConcern = raw.concern
-  let concern: LiveTripConcern | null = null
-  if (rawConcern) {
-    const hasConcern =
-      typeof rawConcern.hasConcern === 'boolean'
-        ? rawConcern.hasConcern
-        : typeof rawConcern.isPending === 'boolean'
-        ? rawConcern.isPending
-        : Boolean(raw.concernPending)
-
-    if (hasConcern || rawConcern.reason || rawConcern.description) {
-      concern = {
-        id: String(rawConcern.id || `concern-${raw.id || '1'}`),
-        hasConcern: true,
-        type: rawConcern.type || (raw.status === 'ONGOING' ? 'EMERGENCY' : 'PRE_TRIP'),
-        reason: rawConcern.reason || raw.concernReason || 'DISTRESS_ALERT',
-        description: rawConcern.description || raw.concernDescription || 'Driver reported incident en route',
-        status: rawConcern.status || 'PENDING_REVIEW',
-        remark: rawConcern.remark ? formatConcernRemark(rawConcern.remark) : null,
-        raisedAt: rawConcern.raisedAt || rawConcern.createdAt || raw.concernRaisedAt || new Date().toISOString(),
-      }
-    }
-  } else if (raw.concernPending) {
-    concern = {
-      id: `concern-${raw.id || '1'}`,
-      hasConcern: true,
-      type: raw.status === 'ONGOING' ? 'EMERGENCY' : 'PRE_TRIP',
-      reason: raw.concernReason || 'DISTRESS_ALERT',
-      description: raw.concernDescription || 'Driver reported incident en route',
-      status: 'PENDING_REVIEW',
-      remark: null,
-      raisedAt: raw.concernRaisedAt || new Date().toISOString(),
-    }
-  }
-
   return {
     id: String(raw.id || ''),
     code: String(raw.code || 'TRP-N/A'),
@@ -186,13 +121,9 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
     vehicleNeeded: vehicleType,
     origin: {
       address: pickupAddr,
-      latitude: pickupLat,
-      longitude: pickupLng,
     },
     destination: {
       address: dropAddr,
-      latitude: destLat,
-      longitude: destLng,
     },
     driver: {
       id: String(raw.driver?.id || ''),
@@ -205,9 +136,6 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       vehicleModel,
     },
     telemetry: {
-      lastKnownLatitude: currentLat,
-      lastKnownLongitude: currentLng,
-      lastReportedAt: rawTelem.lastReportedAt || rawTelem.lastPingAt || new Date().toISOString(),
       startedAt: startedAt || new Date().toISOString(),
       scheduledAt: scheduledAt || new Date().toISOString(),
       expectedCompletionAt:
@@ -221,147 +149,9 @@ export function normalizeLiveTrip(raw: any): LiveTrip {
       isDelayed,
       delaySeverity,
     },
-    concern,
     notes: raw.notes || undefined,
     createdAt: raw.createdAt || new Date().toISOString(),
     updatedAt: raw.updatedAt || new Date().toISOString(),
-  }
-}
-
-export function normalizeConcernItem(raw: any): DriverConcernItem {
-  if (!raw || typeof raw !== 'object') {
-    return {
-      id: '',
-      tripId: '',
-      tripCode: 'TRP-N/A',
-      tripStatus: 'ONGOING',
-      companyName: 'Corporate Client',
-      type: 'EMERGENCY',
-      reason: 'OTHER',
-      description: '',
-      status: 'PENDING_REVIEW',
-      remark: null,
-      raisedAt: new Date().toISOString(),
-      driver: {
-        id: '',
-        driverCode: 'DRV-N/A',
-        fullName: 'Assigned Driver',
-        phone: '+91 90000 00000',
-        district: 'Ernakulam',
-        vehicleType: 'van',
-        vehicleNumber: 'KL-07-XX-0000',
-      },
-      route: {
-        pickupAddress: 'Origin Depot',
-        dropAddress: 'Destination Hub',
-        scheduledAt: new Date().toISOString(),
-      },
-    }
-  }
-
-  const rawDriver = raw.driver || {}
-  const rawRoute = raw.route || raw.trip?.route || {}
-
-  return {
-    id: String(raw.id || ''),
-    tripId: String(raw.tripId || raw.trip?.id || ''),
-    tripCode: String(raw.tripCode || raw.trip?.code || 'TRP-N/A'),
-    tripStatus: raw.tripStatus || raw.trip?.status || (raw.type === 'PRE_TRIP' ? 'ASSIGNED' : 'ONGOING'),
-    companyName: raw.companyName || raw.company?.name || raw.trip?.order?.company?.companyName || 'Corporate Client',
-    type: raw.type === 'PRE_TRIP' ? 'PRE_TRIP' : 'EMERGENCY',
-    reason: raw.reason || 'OTHER',
-    description: String(raw.description || ''),
-    status: raw.status || 'PENDING_REVIEW',
-    remark: raw.remark ? formatConcernRemark(raw.remark) : null,
-    raisedAt: raw.raisedAt || raw.createdAt || new Date().toISOString(),
-    latitude: raw.latitude !== null && raw.latitude !== undefined ? Number(raw.latitude) : null,
-    longitude: raw.longitude !== null && raw.longitude !== undefined ? Number(raw.longitude) : null,
-    driver: {
-      id: String(rawDriver.id || ''),
-      driverCode: String(rawDriver.driverCode || 'DRV-N/A'),
-      fullName: String(rawDriver.fullName || 'Assigned Driver'),
-      phone: String(rawDriver.phone || '+91 90000 00000'),
-      district: String(rawDriver.district || 'Ernakulam'),
-      vehicleType: String(rawDriver.vehicleType || 'van'),
-      vehicleNumber: String(rawDriver.vehicleNumber || 'KL-07-XX-0000'),
-      vehicleModel: rawDriver.vehicleModel || undefined,
-    },
-    route: {
-      pickupAddress: String(rawRoute.pickupAddress || raw.trip?.pickupAddress || 'Origin Depot'),
-      dropAddress: String(rawRoute.dropAddress || raw.trip?.dropAddress || 'Destination Hub'),
-      scheduledAt: rawRoute.scheduledAt || raw.trip?.scheduledAt || new Date().toISOString(),
-    },
-  }
-}
-
-export function normalizeConcernsResponse(raw: any): ConcernsResponse {
-  if (!raw || typeof raw !== 'object') {
-    return {
-      success: true,
-      concerns: [],
-      summary: {
-        totalConcerns: 0,
-        pendingCount: 0,
-        emergencyCount: 0,
-        preTripCount: 0,
-        approvedCount: 0,
-        rejectedCount: 0,
-      },
-      pagination: {
-        page: 1,
-        limit: 10,
-        total: 0,
-        totalPages: 1,
-      },
-    }
-  }
-
-  const rawConcerns = Array.isArray(raw.concerns)
-    ? raw.concerns
-    : Array.isArray(raw.data)
-    ? raw.data
-    : []
-
-  const concerns: DriverConcernItem[] = rawConcerns.map(normalizeConcernItem)
-
-  const rawSummary = raw.summary || {}
-  const totalConcerns = rawSummary.totalConcerns ?? concerns.length
-  const pendingCount =
-    rawSummary.pendingCount ?? concerns.filter((c) => c.status === 'PENDING_REVIEW').length
-  const emergencyCount =
-    rawSummary.emergencyCount ?? concerns.filter((c) => c.type === 'EMERGENCY').length
-  const preTripCount =
-    rawSummary.preTripCount ?? concerns.filter((c) => c.type === 'PRE_TRIP').length
-  const approvedCount =
-    rawSummary.approvedCount ?? concerns.filter((c) => c.status === 'APPROVED').length
-  const rejectedCount =
-    rawSummary.rejectedCount ?? concerns.filter((c) => c.status === 'REJECTED').length
-
-  const rawPagination = raw.pagination || {}
-  const page = rawPagination.page ?? 1
-  const limit = rawPagination.limit ?? 10
-  const total = rawPagination.total ?? totalConcerns
-  const totalPages = rawPagination.totalPages ?? Math.max(1, Math.ceil(total / limit))
-
-  return {
-    success: true,
-    concerns,
-    summary: {
-      totalConcerns,
-      pendingCount,
-      emergencyCount,
-      preTripCount,
-      approvedCount,
-      rejectedCount,
-    },
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages,
-      hasNextPage: rawPagination.hasNextPage ?? page < totalPages,
-      hasPreviousPage: rawPagination.hasPreviousPage ?? page > 1,
-    },
   }
 }
 
@@ -373,7 +163,6 @@ export function normalizeLiveTripsResponse(raw: any): LiveTripsResponse {
         onTimeCount: 0,
         delayedCount: 0,
         criticalDelayCount: 0,
-        concernsCount: 0,
       },
       trips: [],
       pagination: {
@@ -408,10 +197,6 @@ export function normalizeLiveTripsResponse(raw: any): LiveTripsResponse {
   const criticalDelayCount =
     rawSummary.criticalDelayCount ??
     trips.filter((t) => t.telemetry.delaySeverity === 'CRITICAL').length
-  const concernsCount =
-    rawSummary.concernsCount ??
-    rawSummary.totalWithConcerns ??
-    trips.filter((t) => Boolean(t.concern?.hasConcern)).length
   const totalOngoing =
     rawSummary.totalOngoing ??
     rawSummary.totalActive ??
@@ -429,7 +214,6 @@ export function normalizeLiveTripsResponse(raw: any): LiveTripsResponse {
       onTimeCount,
       delayedCount,
       criticalDelayCount,
-      concernsCount,
     },
     trips,
     pagination: {
@@ -444,7 +228,6 @@ export function normalizeLiveTripsResponse(raw: any): LiveTripsResponse {
 }
 
 const inFlightLiveTripsRequests = new Map<string, Promise<LiveTripsResponse>>()
-const inFlightConcernsRequests = new Map<string, Promise<ConcernsResponse>>()
 
 export const telemetryApi = {
   getLiveTrips: async (params?: LiveTripsQueryParams): Promise<LiveTripsResponse> => {
@@ -465,7 +248,6 @@ export const telemetryApi = {
         if (params.district) cleanParams.district = params.district
         if (params.vehicleType && params.vehicleType !== 'ALL') cleanParams.vehicleType = params.vehicleType
         if (params.delayStatus && params.delayStatus !== 'ALL') cleanParams.delayStatus = params.delayStatus
-        if (params.hasConcern !== undefined) cleanParams.hasConcern = params.hasConcern
         if (params.sortBy) cleanParams.sortBy = params.sortBy
         if (params.sortOrder) cleanParams.sortOrder = params.sortOrder
       }
@@ -489,145 +271,6 @@ export const telemetryApi = {
     const res = await httpClient.get(TELEMETRY_ENDPOINTS.LIVE_TRIP_DETAIL(id))
     const payload = res.data?.data || res.data
     return normalizeLiveTrip(payload)
-  },
-
-  getConcerns: async (params?: ConcernsQueryParams): Promise<ConcernsResponse> => {
-    const key = JSON.stringify(params || {})
-    const existing = inFlightConcernsRequests.get(key)
-    if (existing) {
-      return existing
-    }
-
-    const promise = (async () => {
-      const cleanParams: Record<string, unknown> = {}
-      if (params) {
-        if (params.type && params.type !== 'ALL') cleanParams.type = params.type
-        if (params.status && params.status !== 'ALL') cleanParams.status = params.status
-        if (params.search) cleanParams.search = params.search
-        if (params.page !== undefined) cleanParams.page = params.page
-        if (params.limit !== undefined) cleanParams.limit = params.limit
-      }
-
-      try {
-        const res = await httpClient.get(TELEMETRY_ENDPOINTS.CONCERNS, {
-          params: cleanParams,
-        })
-        const payload = res.data?.data || res.data
-        return normalizeConcernsResponse(payload)
-      } catch (err: any) {
-        // If /api/v1/admin/trips/concerns is not mounted on the backend, fetch concerns stored in the database via live trips
-        if (err?.response?.status === 404 || err?.response?.status === 400 || !err?.response) {
-          return telemetryApi.getConcernsFromDatabase(params)
-        }
-        throw err
-      } finally {
-        inFlightConcernsRequests.delete(key)
-      }
-    })()
-
-    inFlightConcernsRequests.set(key, promise)
-    return promise
-  },
-
-  getConcernsFromDatabase: async (params?: ConcernsQueryParams): Promise<ConcernsResponse> => {
-    const tripParams: LiveTripsQueryParams = {
-      hasConcern: true,
-      search: params?.search,
-      page: params?.page ?? 1,
-      limit: params?.limit ?? 10,
-    }
-    const liveTripsRes = await telemetryApi.getLiveTrips(tripParams)
-
-    const rawConcerns: DriverConcernItem[] = []
-    for (const trip of liveTripsRes.trips) {
-      if (trip.concern && trip.concern.hasConcern) {
-        if (params?.type && params.type !== 'ALL' && trip.concern.type !== params.type) {
-          continue
-        }
-        if (params?.status && params.status !== 'ALL' && trip.concern.status !== params.status) {
-          continue
-        }
-
-        rawConcerns.push({
-          id: trip.concern.id,
-          tripId: trip.id,
-          tripCode: trip.code,
-          tripStatus: trip.status,
-          companyName: trip.company,
-          type: (trip.concern.type as ConcernType) || 'EMERGENCY',
-          reason: (trip.concern.reason as ConcernReason) || 'OTHER',
-          description: trip.concern.description || '',
-          status: (trip.concern.status as ConcernStatus) || 'PENDING_REVIEW',
-          remark: null,
-          raisedAt: trip.concern.raisedAt || trip.updatedAt,
-          latitude: trip.telemetry?.lastKnownLatitude ?? null,
-          longitude: trip.telemetry?.lastKnownLongitude ?? null,
-          driver: {
-            id: trip.driver.id,
-            driverCode: trip.driver.driverCode,
-            fullName: trip.driver.fullName,
-            phone: trip.driver.phone,
-            district: trip.driver.district,
-            vehicleType: trip.driver.vehicleType,
-            vehicleNumber: trip.driver.vehicleNumber,
-            vehicleModel: trip.driver.vehicleModel,
-          },
-          route: {
-            pickupAddress: trip.origin.address,
-            dropAddress: trip.destination.address,
-            scheduledAt: trip.telemetry.scheduledAt,
-          },
-        })
-      }
-    }
-
-    const total = liveTripsRes.pagination.total
-    const limit = liveTripsRes.pagination.limit || 10
-    const page = liveTripsRes.pagination.page || 1
-    const totalPages = liveTripsRes.pagination.totalPages || Math.max(1, Math.ceil(total / limit))
-
-    return {
-      success: true,
-      concerns: rawConcerns,
-      summary: {
-        totalConcerns: liveTripsRes.summary.concernsCount || total,
-        pendingCount: liveTripsRes.summary.concernsCount || rawConcerns.filter((c) => c.status === 'PENDING_REVIEW').length,
-        emergencyCount: rawConcerns.filter((c) => c.type === 'EMERGENCY').length,
-        preTripCount: rawConcerns.filter((c) => c.type === 'PRE_TRIP').length,
-        approvedCount: rawConcerns.filter((c) => c.status === 'APPROVED').length,
-        rejectedCount: rawConcerns.filter((c) => c.status === 'REJECTED').length,
-      },
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: liveTripsRes.pagination.hasNextPage ?? page < totalPages,
-        hasPreviousPage: liveTripsRes.pagination.hasPreviousPage ?? page > 1,
-      },
-    }
-  },
-
-  approveConcern: async (id: string, remark?: string): Promise<{ success: boolean; concern: DriverConcernItem }> => {
-    const res = await httpClient.patch(TELEMETRY_ENDPOINTS.CONCERN_APPROVE(id), {
-      remark,
-    })
-    const payload = res.data?.data || res.data
-    return {
-      success: true,
-      concern: normalizeConcernItem(payload.concern || payload),
-    }
-  },
-
-  rejectConcern: async (id: string, reason: string): Promise<{ success: boolean; concern: DriverConcernItem }> => {
-    const res = await httpClient.patch(TELEMETRY_ENDPOINTS.CONCERN_REJECT(id), {
-      reason,
-    })
-    const payload = res.data?.data || res.data
-    return {
-      success: true,
-      concern: normalizeConcernItem(payload.concern || payload),
-    }
   },
 
   closeTripWithoutOtp: async (

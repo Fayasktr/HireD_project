@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/expenses/presentation/content/expenses_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ExpenseTypeGrid extends StatelessWidget {
   const ExpenseTypeGrid({
@@ -61,11 +61,23 @@ class _TypeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = enabled ? AppColors.primaryDark : AppColors.textMuted;
-    final labelColor = enabled ? AppColors.primaryDark : AppColors.textMuted;
+    final isSelected = selected && enabled;
+    final bg = !enabled
+        ? AppColors.buttonDisabledFill
+        : isSelected
+            ? AppColors.surfaceSelected
+            : AppColors.surfaceAlt;
+    final border = isSelected
+        ? AppColors.primary
+        : AppColors.borderDefault;
+    final fg = !enabled
+        ? AppColors.textMuted
+        : isSelected
+            ? AppColors.primary
+            : AppColors.textSecondary;
 
     return Material(
-      color: enabled ? AppColors.brandLight : AppColors.buttonDisabledFill,
+      color: bg,
       borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
       child: InkWell(
         onTap: enabled ? onTap : null,
@@ -76,21 +88,18 @@ class _TypeTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
             border: Border.all(
-              color: selected && enabled ? AppColors.primary : Colors.transparent,
-              width: 2,
+              color: border,
+              width: isSelected ? 1.5 : 1,
             ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: iconColor, size: 22),
+              Icon(icon, color: fg, size: AppDimensions.iconSm),
               const SizedBox(height: AppDimensions.space4),
               Text(
                 label,
-                style: AppTextStyles.caption(
-                  color: labelColor,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTextStyles.chipLabel(color: fg),
               ),
             ],
           ),

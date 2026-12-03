@@ -1,52 +1,32 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
-import 'package:driver_app/features/earnings/presentation/widgets/wallet_period_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// "Transactions" title, recent-count chip, and period filter.
+/// "Transactions" title and recent-count chip (filters live on All transactions).
 class WalletTransactionsHeader extends StatelessWidget {
   const WalletTransactionsHeader({
     super.key,
     required this.recentCount,
-    required this.periodLabel,
-    required this.periodEnabled,
-    required this.onPeriodSelected,
   });
 
   final int recentCount;
-  final String periodLabel;
-  final bool periodEnabled;
-  final ValueChanged<WalletPeriod> onPeriodSelected;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Flexible(
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  EarningsStrings.transactions,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.titleLarge(color: AppColors.textPrimary),
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space8),
-              _RecentChip(label: EarningsStrings.recentCount(recentCount)),
-            ],
+          child: Text(
+            EarningsStrings.transactions,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.titleLarge(color: AppColors.textPrimary),
           ),
         ),
         const SizedBox(width: AppDimensions.space8),
-        WalletPeriodButton(
-          label: periodLabel,
-          enabled: periodEnabled,
-          onSelected: onPeriodSelected,
-        ),
+        _RecentChip(label: EarningsStrings.recentCount(recentCount)),
       ],
     );
   }

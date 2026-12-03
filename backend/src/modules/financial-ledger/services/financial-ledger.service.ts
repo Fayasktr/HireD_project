@@ -1,6 +1,6 @@
-import { UnauthorizedError } from '../../../shared/errors/app.error.js';
-import { LedgerReader, LedgerScope } from '../repositories/financial-ledger.repository.js';
-import { LedgerQuery } from '../validations/financial-ledger.validation.js';
+import { UnauthorizedError } from '../../../shared/errors/app.error';
+import { LedgerReader, LedgerScope } from '../repositories/financial-ledger.repository';
+import { LedgerQuery } from '../validations/financial-ledger.validation';
 
 export class FinancialLedgerService {
   constructor(private readonly repository: LedgerReader) {}

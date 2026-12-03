@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -8,21 +9,19 @@ import {
   DriverStatus,
   ImpactedUpcomingTripDto,
   DriverPayoutBatchWithRelations,
-} from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.types';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '@shared/driver-bank/index.js';
+} from '@shared/driver-bank/index';
 
 export const DRIVER_TIME_ZONE = 'Asia/Kolkata';
+const driverDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: DRIVER_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 export function toDriverCalendarDate(value: Date): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: DRIVER_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(value);
+  const parts = driverDateFormatter.formatToParts(value);
   const part = (type: 'year' | 'month' | 'day'): string =>
     parts.find((entry) => entry.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
@@ -65,6 +64,25 @@ export const driverUserInclude = {
     },
   },
 } as const;
+
+export const driverPreferredZonesInclude = {
+  region: { select: { name: true } },
+  assignedRegions: {
+    select: { region: { select: { name: true } } },
+    orderBy: { region: { name: 'asc' } },
+  },
+} satisfies Prisma.DriverInclude;
+
+export function mapDriverPreferredZones(record: {
+  region?: { name: string } | null;
+  assignedRegions?: { region: { name: string } }[];
+}): string[] {
+  if (!record.assignedRegions?.length) return [];
+
+  const names = record.assignedRegions.map(({ region }) => region.name);
+  if (record.region) names.unshift(record.region.name);
+  return [...new Set(names)];
+}
 
 export const driverNameSelect = {
   id: true,

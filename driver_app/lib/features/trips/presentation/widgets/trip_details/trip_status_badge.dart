@@ -1,7 +1,7 @@
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_pill.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ASSIGNED / ONGOING / CLOSED badge. Cross-fades when the status changes
 /// (e.g. right after the trip starts).

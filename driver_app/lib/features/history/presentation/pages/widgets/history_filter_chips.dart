@@ -2,7 +2,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_filter_chip.dart';
 import 'package:driver_app/features/history/domain/value_objects/history_filter.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Horizontal trip-history filter chips (All / Completed / Issues).
 class HistoryFilterChips extends StatelessWidget {

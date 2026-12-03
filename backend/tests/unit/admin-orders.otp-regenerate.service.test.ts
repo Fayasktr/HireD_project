@@ -6,15 +6,15 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   AdminOrderProps,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -33,7 +33,6 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
       status: OrderStatus.ACCEPTED,
       source: OrderSource.B2B_PORTAL,
       companyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Pickup A',
       pickupLatitude: 10,
       pickupLongitude: 76,
@@ -155,7 +154,7 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
 
       expect(result.orderId).toBe(validOrderId);
       expect(result.orderCode).toBe('ORD-TEST-003');
-      expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
       expect(result.deliveryOtp).not.toBe(initialOtp);
       expect(result.previousOtpInvalidated).toBe(true);
       expect(result.regeneratedBy).toBe(adminId);
@@ -198,7 +197,7 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
         adminId
       );
 
-      expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
       expect(result.deliveryOtp).not.toBe(initialOtp);
       expect(result.tripId).toBe(validTripId);
       expect(result.tripCode).toBe('TRP-TEST-004');
@@ -241,7 +240,7 @@ describe('AdminOrdersService.regenerateOrderOtp Unit Tests (ADM-024 / US-059)', 
         adminId
       );
 
-      expect(result.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(result.deliveryOtp).toMatch(/^\d{6}$/);
       expect(result.deliveryOtp).not.toBe(initialOtp);
       expect(result.tripId).toBe(validTripId);
 

@@ -22,6 +22,12 @@
 
 ---
 
+## Find a story
+
+- [Epic portfolio](#7-master-19-epic-portfolio--summary-statistics) lists story ranges by feature.
+- [Story traceability matrix](#8-the-exhaustive-master-agile-user-stories-traceability-matrix-us-001-to-us-105) lists individual story IDs.
+- [Story specifications](#9-the-complete-105-canonical-user-stories-technical-specifications-us-001-to-us-105) contain acceptance criteria and implementation notes.
+
 ## 1. Executive Overview & Stakeholder Personas
 
 The **HireD Unified Canonical User Stories Suite** bridges commercial logistics requirements and enterprise software architecture. The platform orchestrates high-velocity on-demand freight transport across the Bangalore metropolitan area, connecting enterprise factories, FMCG distributors, and warehouses in Peenya, Whitefield, Bommasandra, and Electronic City with vetted commercial truck and lorry drivers.
@@ -262,7 +268,7 @@ The table below harmonizes all historical user story drafts from **Brito (`legac
 | **Brito** | `A-09` to `A-15` | Driver Walk-in, KYC Review, Activation, Suspension | EPIC-04 | `US-018` to `US-023` | 🟢 `DONE` (Presigned S3 re-upload) |
 | **Brito** | `A-16` to `A-18` | Phone Order Intake, Pricing Lock, Order Acceptance | EPIC-07 | `US-032`, `US-034`, `US-035` | 🟢 `DONE` (`distance` & `eta` attached) |
 | **Brito** | `A-19` to `A-23` | Driver Matching, Mandatory Dispatch, Reassignment | EPIC-08 | `US-041`, `US-042`, `US-043` | 🟢 `DONE` (Triage `fromDate`/`toDate`) |
-| **Brito** | `A-24` to `A-27` | Live Trip Monitoring, Vehicle Replacement & Recovery Desk | EPIC-09, EPIC-12 | `US-047`, `US-062`, `US-065` | 🟢 `DONE` (Concern Desk) |
+| **Brito** | `A-24` to `A-27` | Live Trip Monitoring, Vehicle Replacement & Recovery Desk | EPIC-09, EPIC-12 | `US-047`, `US-062`, `US-065` | 🟢 `DONE` (Live Monitor) |
 | **Brito** | `A-28` to `A-31` | Road Expense Audit & Approval | EPIC-10 | `US-055` | 🟢 `DONE` (Single `/review` endpoint) |
 | **Brito** | `A-32` to `A-35` | OTP Regenerate, Lockout Unlock, Closure Check | EPIC-11 | `US-059`, `US-061` | 🟢 `DONE` |
 | **Brito** | `A-36` to `A-38` | Two-Person Monthly Invoicing Verification | EPIC-16 | `US-081`, `US-083`, `US-084` | 🟢 `DONE` (`/sign-off` & `/verify`) |
@@ -278,7 +284,7 @@ The table below harmonizes all historical user story drafts from **Brito (`legac
 | **Brito** | `S-01` to `S-10` | Order-Level OTP, Tenant Isolation, Atomic Close, Audit | EPIC-01, EPIC-11, EPIC-13, 19| `US-008`, `US-056`, `US-071`, `US-102`| 🟢 `DONE` |
 | **Fayas** | `US-ADM-01..03` | Dual Admin Auth, Session Refresh & Navigation | EPIC-01, EPIC-02 | `US-001`, `US-004`, `US-009` | 🟢 `DONE` |
 | **Fayas** | `US-ADM-04..06` | Central Orders Inbox, Phone Intake, Pricing & Splits | EPIC-07, EPIC-08 | `US-032`, `US-033`, `US-035` | 🟢 `DONE` (Date range filters) |
-| **Fayas** | `US-ADM-07..09` | Mandatory Dispatch, Driver Reassignment, Live Monitor| EPIC-08, EPIC-09 | `US-041`, `US-042`, `US-047` | 🟢 `DONE` (Concern Desk) |
+| **Fayas** | `US-ADM-07..09` | Mandatory Dispatch, Driver Reassignment, Live Monitor| EPIC-08, EPIC-09 | `US-041`, `US-042`, `US-047` | 🟢 `DONE` (Live Monitor) |
 | **Fayas** | `US-ADM-10..12` | Breakdown Interruption, Vehicle Replacement, POD Review | EPIC-12, EPIC-15 | `US-062`, `US-065`, `US-078` | 🟢 `DONE` |
 | **Fayas** | `US-ADM-13..15` | Driver KYC Approval, Split Adjustments, Expense Audit | EPIC-04, EPIC-03, EPIC-10 | `US-021`, `US-015`, `US-055` | 🟢 `DONE` (Single review route) |
 | **Fayas** | `US-ADM-16..18` | Two-Person Monthly Invoices, 7 Executive PRD Reports| EPIC-16, EPIC-17 | `US-081` to `US-084`, `US-089..95` | 🟢 `DONE` (Calendar intervals) |
@@ -329,111 +335,111 @@ The table below catalogs all 105 stories with direct links to verified backend e
 
 | Story ID | Title & User Story Description | Role | Pts | Status | Verified Backend Route & File Link | Verified Frontend / Mobile Screen Link | Technical Invariant & Verification Note |
 |---|---|:---:|:---:|:---:|---|---|---|
-| **`US-001`** | **Admin Secure Login**<br/>*As an Admin, I want to authenticate with email and password so that I can access the operations desk.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/auth/login`<br/>[`auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/routes/auth.routes.ts#L74-L88) | [`LoginPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Auth/Pages/LoginPage.tsx#L40-L110) | Bcrypt hash check, signed JWT with `role: 'ADMIN'`. Rate limit: 5 attempts/15 min. |
-| **`US-002`** | **B2B Company Login**<br/>*As a B2B Partner, I want to log in with corporate credentials so that I can manage shipments.* | ``CMP`` | 3 | 🟢 `DONE` | `POST /api/v1/company/auth/login`<br/>[`company-auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/routes/company-auth.routes.ts#L25-L42) | [`CompanyLoginPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/CompanyLoginPage.tsx#L35-L95) | JWT claims include immutable `companyId`. Rejects inactive companies. |
-| **`US-003`** | **Driver Phone & PIN Auth**<br/>*As a Driver, I want to authenticate using phone and 4-digit PIN so that I can access my shift jobs.* | ``DRV`` | 5 | 🟢 `DONE` | `POST /api/v1/driver-auth/login`<br/>[`driver-auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/routes/driver-auth.routes.ts#L7-L20) | [`sign_in_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/authentication/presentation/pages/sign_in_screen.dart#L50-L120) | Bcrypt 4-digit PIN verification. Initial setup requires 6-digit SMS OTP verification. |
-| **`US-004`** | **Silent JWT Token Refresh**<br/>*As a System, I want to silently rotate expiring JWT access tokens using refresh cookies.* | ``SYS`` | 3 | 🟢 `DONE` | `POST /api/v1/auth/refresh`<br/>[`auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/routes/auth.routes.ts#L50-L65) | [`AuthApi.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Auth/Api/AuthApi.ts#L45-L75) | 15-minute access token lifespan. Refresh token rotated in Redis; reuse invalidates session. |
-| **`US-005`** | **Universal Logout**<br/>*As a User, I want to invalidate my session across devices upon logging out.* | ``ALL`` | 1 | 🟢 `DONE` | `POST /api/v1/auth/logout`<br/>[`auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/routes/auth.routes.ts#L67-L80) | [`SessionExpirationBanner.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Auth/Components/SessionExpirationBanner.tsx#L12-L30) | Deletes refresh token from Redis and issues `Set-Cookie` clear headers. |
-| **`US-006`** | **Company Forgot Password**<br/>*As a B2B Partner, I want to reset my password via email verification link.* | ``CMP`` | 3 | 🟢 `DONE` | `POST /api/v1/company/auth/forgot-password`<br/>[`company-auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/routes/company-auth.routes.ts#L44-L60) | [`CompanyForgotPasswordPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/CompanyForgotPasswordPage.tsx#L25-L80) | Generates crypto random token with 1-hour expiration; dispatches reset link. |
-| **`US-007`** | **Driver PIN Reset**<br/>*As a Driver, I want to reset my 4-digit PIN via SMS OTP if I forget it.* | ``DRV`` | 3 | 🟡 `PARTIAL` | `POST /api/v1/driver-auth/reset-password`<br/>[`driver-auth.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/routes/driver-auth.routes.ts#L7-L20) | [`otp_verification_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/shared/presentation/pages/otp_verification_screen.dart#L30-L85) | Backend OTP logic complete; Flutter app reset wizard currently simulates SMS delivery in local dev. |
-| **`US-008`** | **Tenant Isolation Middleware**<br/>*As a System, I want to force all corporate queries to filter by the token's company ID.* | ``SYS`` | 5 | 🟢 `DONE` | Core Express Middleware<br/>[`app.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/app.ts#L106-L115) | [`AppRoutes.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/routes/AppRoutes.tsx#L48-L80) | Middleware overrides request body `companyId` with verified JWT claim. Eliminates BOLA/IDOR. |
-| **`US-009`** | **Create Normal Admin**<br/>*As a Super Admin, I want to create operations admin accounts so staff can manage dispatch.* | ``SAD`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/admins`<br/>[`super-admin-management.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts#L7-L14) | [`CreateAdminModal.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/AdminManagement/Components/CreateAdminModal.tsx#L30-L90) | Inserts into `AdminProfile` with `isSuperAdmin: false`. Emits temporary setup token. |
-| **`US-010`** | **Edit Admin Profile**<br/>*As a Super Admin, I want to update admin details and roles to reflect personnel changes.* | ``SAD`` | 2 | 🟢 `DONE` | `PUT /api/v1/admin/admins/:id`<br/>[`super-admin-management.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts#L7-L14) | [`EditAdminModal.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/AdminManagement/Components/EditAdminModal.tsx#L25-L85) | Updates phone, name, and permissions. Records update actor ID in `AuditLog`. |
-| **`US-011`** | **Deactivate Admin & Anti-Lockout**<br/>*As a Super Admin, I want to deactivate staff while preventing accidental self-lockout.* | ``SAD`` | 5 | 🟢 `DONE` | `PATCH /api/v1/admin/admins/:id/status`<br/>[`super-admin-management.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts#L7-L14) | [`DeactivateAdminModal.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/AdminManagement/Components/DeactivateAdminModal.tsx#L20-L70) | **Anti-Lockout Invariant:** Count query ensures $\ge 1$ active Super Admin remains; throws HTTP 409 if last admin. |
-| **`US-012`** | **Create Company Profile**<br/>*As an Admin, I want to onboard corporate clients with legal name and GSTIN.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/companies`<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L40-L48) | [`B2BAccountsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L55-L130) | Regex validates 15-character Indian GSTIN format. Creates `CompanyProfile`. |
-| **`US-013`** | **Edit Company Details**<br/>*As an Admin, I want to update corporate client address and billing contacts.* | ``ADM`` | 2 | 🟢 `DONE` | `PATCH /api/v1/admin/companies/:id`<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L61-L69) | [`B2BAccountsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L135-L180) | Validates SPOC phone and email. Enriched overview endpoint `GET /api/v1/admin/companies/:id/details` provides operational metrics, active vehicles, and order status breakdown. |
-| **`US-014`** | **Deactivate Company**<br/>*As an Admin, I want to suspend a delinquent company while preserving active trips.* | ``ADM`` | 3 | 🟢 `DONE` | `PATCH /api/v1/admin/companies/:id/status`<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L72-L80) | [`B2BAccountsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L185-L220) | Blocks new order intake; active `ONGOING` trips continue uninterrupted. |
-| **`US-015`** | **Set Initial Payout Split**<br/>*As an Admin, I want to configure the commercial split percentage for a client.* | ``ADM`` | 3 | 🟢 `DONE` | `PATCH /api/v1/admin/companies/:id/splits`<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L82-L91) | [`B2BAccountsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L225-L260) | **Split Invariant:** Validates `driverSplit + companySplit == 100.00%`. Stored in `DECIMAL(5,2)`. |
-| **`US-016`** | **Forward-Looking Rate Updates**<br/>*As an Admin, I want rate revisions to apply strictly to future orders without altering historical records.* | ``ADM`` | 5 | 🟡 `PARTIAL` | `PATCH /api/v1/admin/companies/:id/splits`<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L82-L91) | [`B2BAccountsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L265-L290) | Rate freeze enforced in DB; visual diff comparison modal in web UI is partial. |
-| **`US-017`** | **Driver Self-Registration**<br/>*As a Driver, I want to register with mobile number and initial profile details.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver-onboarding/register`<br/>[`driver-onboarding.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L22-L40) | [`sign_up_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/authentication/presentation/pages/sign_up_screen.dart#L45-L115) | Creates `DriverProfile` with status `KYC_PENDING`. Uniqueness constraint on phone. |
-| **`US-018`** | **Admin Manually Creates Driver**<br/>*As an Admin, I want to enter walk-in drivers at the operations desk.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/driver-onboarding`<br/>[`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L30-L52) | [`DriverOnboardingPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L40-L110) | Generates temporary 4-digit PIN dispatched to driver's phone. Status `KYC_PENDING`. |
-| **`US-019`** | **Upload 4-Doc KYC Dossier**<br/>*As a Driver, I want to upload License, Aadhaar, PCC, and portrait photo under 1.5 MB.* | ``DRV`` | 5 | 🟢 `DONE` | `POST /api/v1/driver-onboarding/documents`<br/>[`driver-onboarding.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L42-L70) | [`document_onboarding_flow.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/onboardings/presentation/pages/document_onboarding_flow.dart#L50-L140) | Client-side compression limits images to $< 1.5\text{ MB}$. Enforces all 4 doc types. |
-| **`US-020`** | **Admin KYC Triage Queue**<br/>*As an Admin, I want an inspection desk with document zoom to audit submitted KYC files.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/drivers/kyc-pending`<br/>[`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L54-L75) | [`DriverOnboardingPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L115-L180) | Image viewer with zoom. Checks document expiry dates against current system date. |
-| **`US-021`** | **1-Click Driver Activation**<br/>*As an Admin, I want to approve verified drivers with one click to make them eligible for dispatch.* | ``ADM`` | 2 | 🟢 `DONE` | `POST /api/v1/admin/drivers/:id/approve`<br/>[`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L77-L95) | [`DriverOnboardingPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L185-L230) | Updates status to `ACTIVE`. Records `verifiedByAdminId` and timestamp in `AuditLog`. |
-| **`US-022`** | **Driver Suspension / Deactivation**<br/>*As an Admin, I want to suspend drivers violating safety rules and reassign their active trips.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/drivers/:id/suspend`<br/>[`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L97-L120) | [`DriverDirectoryPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Drivers/Pages/DriverDirectoryPage.tsx#L120-L165) | Status changes to `SUSPENDED`. Future assigned trips are unassigned automatically. |
-| **`US-023`** | **Driver Directory & Filters**<br/>*As an Admin, I want to search and filter drivers by status, vehicle type, and availability.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/drivers`<br/>[`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L122-L150) | [`DriverDirectoryPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Drivers/Pages/DriverDirectoryPage.tsx#L45-L115) | Real-time filters: `ACTIVE`, `OFFLINE`, `IN_TRANSIT`, `SUSPENDED`, `KYC_PENDING`. |
-| **`US-024`** | **Re-Upload Rejected Documents**<br/>*As a Driver, I want to view admin rejection notes and re-upload corrected documents.* | ``DRV`` | 3 | 🟡 `PARTIAL` | `PUT /api/v1/driver-onboarding/documents/:id`<br/>[`driver-onboarding.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L72-L95) | [`document_onboarding_flow.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/onboardings/presentation/pages/document_onboarding_flow.dart#L145-L185) | Uses S3 presigned upload URL (`POST /api/v1/driver/me/documents/:type/upload-url`) and completion hook (`/complete`). Supports view-only inspection for verified documents. |
-| **`US-025`** | **Duty Toggle (Online/Offline)**<br/>*As a Driver, I want to toggle my duty status to signal when I am ready for dispatch.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver/status`<br/>[`driver-online-status.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-online-status/routes/driver-online-status.routes.ts#L18-L35) | [`home_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/home/presentation/pages/home_screen.dart#L40-L95) | Updates `DriverOnlineStatus`. Cannot switch to offline while bound to `ONGOING` trip. |
-| **`US-026`** | **Calendar Availability**<br/>*As a Driver, I want to mark planned off-days in a calendar to prevent assignment.* | ``DRV`` | 3 | 🟡 `PARTIAL` | `POST /api/v1/driver/availability`<br/>[`driver-availability.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/routes/driver-availability.routes.ts#L18-L40) | [`availability_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/availability/presentation/pages/availability_screen.dart#L35-L90) | Single-date blackout works; complex recurring weekly shifts and admin calendar overlay are partial. |
-| **`US-027`** | **Assignment Hard Block & Conflicts**<br/>*As an Admin, I want the dispatch engine to block assignments to drivers marked off-duty.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/dispatch`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L75) | **Dispatch Hard-Block:** Validates driver is `ACTIVE`, `ONLINE`, and has no calendar blackout on trip date. Throws HTTP 409 on conflict. |
-| **`US-028`** | **Company Registers Fleet Vehicle**<br/>*As a B2B Company Manager, I want to register our commercial fleet vehicles (Tata Ace, Eicher, BharatBenz) with registration plate, fuel type, transmission, and payload capacity in the B2B portal, so that the platform can dispatch vetted drivers to operate our fleet.* | ``CMP`` | 3 | 🟢 `DONE` | `POST /api/v1/company/vehicles`<br/>[`company-vehicles.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/routes/company-vehicles.routes.ts#L25-L50) | [`FleetVehiclesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/FleetVehiclesPage.tsx#L50-L110) | Scoped to authenticated `companyId`. Drivers do NOT register vehicles; drivers only select certified driving capabilities (`DriverVehicleCapability`) during onboarding. |
-| **`US-029`** | **Company Edits Fleet Vehicle Specifications**<br/>*As a B2B Company Manager, I want to update our vehicle specifications, maintenance status, or transmission type in the B2B portal, so that our fleet roster remains accurate.* | ``CMP`` | 2 | 🟢 `DONE` | `PATCH /api/v1/company/vehicles/:id`<br/>[`company-vehicles.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/routes/company-vehicles.routes.ts#L40-L60) | [`FleetVehiclesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/FleetVehiclesPage.tsx#L50-L110) | Enforces strict tenant isolation (`WHERE id = :id AND company_id = :authCompanyId`). |
-| **`US-030`** | **Prevent Vehicle Double Assignment**<br/>*As a System, I want to prevent assigning a vehicle to overlapping trips.* | ``SYS`` | 5 | 🟢 `DONE` | Dispatch Assignment Guard<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L75) | **Double-Booking Invariant:** Checks if `Vehicle.id` is bound to any trip with status `ONGOING` or Order status `OrderStatus.DRIVER_ASSIGNED`. Throws HTTP 409. |
-| **`US-031`** | **B2B Self-Service Order Creation**<br/>*As a B2B Partner, I want to book freight orders online with pickup, drop, and cargo details.* | ``CMP`` | 5 | 🟢 `DONE` | `POST /api/v1/company/trip-requests`<br/>[`company-trip-requests.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L25-L50) | [`BookDriverPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/BookDriverPage.tsx#L40-L120) | Creates `Order` with `status: 'RECEIVED'`. Persists supplied `distance` (km) and `eta` (minutes) into `OrderRoute` (`distanceKm Decimal(10,2)`, `etaMinutes Int`). Automatically scoped to tenant. |
-| **`US-032`** | **Admin Manual Walk-In & Phone Order Intake**<br/>*As an Operations Dispatcher, I want to manually capture transport bookings received via phone calls or walk-in client visits at the logistics depot, so that all offline freight demands are immediately triaged and scheduled without automated bot dependency.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L70-L75) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L65) | Sets `intakeChannel: 'MANUAL_PHONE'`. Calculates and attaches route `distance` (km) and estimated duration `eta` (minutes). Pre-populates corporate contract rates. |
-| **`US-033`** | **Admin Orders Triage Inbox**<br/>*As an Admin, I want a unified real-time inbox to triage incoming shipments across all channels.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/orders/triage`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L58-L63) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L35-L85) | Real-time TanStack Query polling. Accepts inclusive date range filters `fromDate` and `toDate` (`YYYY-MM-DD`, UTC), plus status drawer (`ALL`, `RECEIVED`, `ACCEPTED`, `ASSIGNED`, `ONGOING`, `DELIVERED`, `CANCELLED`, `REJECTED`). |
-| **`US-034`** | **Order Detail Inspection**<br/>*As an Admin, I want to inspect cargo weight, vehicle category, and route requirements.* | ``ADM`` | 2 | 🟢 `DONE` | `GET /api/v1/admin/orders/:id`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L64-L68) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L65) | Renders full cargo specifications, sender/recipient phone numbers, and location coordinates. |
-| **`US-035`** | **Admin Order Acceptance & Pricing**<br/>*As an Admin, I want to confirm freight pricing and accept orders to spawn fulfillable trips.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/accept`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L77-L82) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L75) | **State Machine Transition:** Updates `Order` to `ACCEPTED`, sets `commercialAmount` in `DECIMAL(12,2)`, and spawns Trip #1 as `UNASSIGNED`. |
-| **`US-036`** | **Admin Order Rejection**<br/>*As an Admin, I want to reject unserviceable orders with a logged explanation.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/reject`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L84-L89) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L75) | Transitions order to `REJECTED`. Mandates rejection reason string. Notifies client. |
-| **`US-037`** | **Company Views Own Orders**<br/>*As a B2B Partner, I want to view the status of all shipments booked by my organization.* | ``CMP`` | 3 | 🟢 `DONE` | `GET /api/v1/company/trip-requests`<br/>[`company-trip-requests.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L52-L75) | [`MyRequestsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/MyRequestsPage.tsx#L35-L100) | Strictly scoped: `WHERE companyId = current_jwt_tenant`. Completely isolates data. |
-| **`US-038`** | **Order Completion Closure**<br/>*As a System, I want an order to transition to completed immediately when its child trip closes.* | ``SYS`` | 3 | 🟢 `DONE` | Delivery Handshake Service<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`ActiveTripsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/ActiveTripsPage.tsx#L40-L95) | Triggered inside atomic OTP validation transaction. Sets `Order.status = 'COMPLETED'`. |
-| **`US-039`** | **Adjust Commercial Order Amount**<br/>*As an Admin, I want to adjust freight charges with audit justification prior to monthly invoicing.* | ``ADM`` | 5 | 🟡 `PARTIAL` | `PATCH /api/v1/admin/orders/:id/fare`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L91-L96) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | DB update requires audit reason; interactive price adjustment history slider in UI is partial. |
-| **`US-040`** | **Initial Trip Creation**<br/>*As a System, I want to spawn Trip #1 linked to the accepted commercial Order.* | ``SYS`` | 3 | 🟢 `DONE` | Order Acceptance Hook<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L77-L82) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L75) | Generates `Trip` row with `attemptNumber: 1`, linked to parent `orderId` via 1:N foreign key. |
-| **`US-041`** | **Direct Driver Assignment**<br/>*As an Admin, I want to assign an active, available driver matching cargo vehicle class.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/dispatch`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Validates driver status is `ACTIVE` and `ONLINE`. Generates secret Order OTP on first assignment. |
-| **`US-042`** | **Reassign Driver Before Start**<br/>*As an Admin, I want to reassign an un-started trip to another driver if issues arise.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/reassign`<br/>[`admin-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L60-L120) | Preserves Trip ID and original Order OTP. Appends previous driver and reason to `AuditLog`. |
-| **`US-043`** | **Driver Views Assigned Trip**<br/>*As a Driver, I want to view assigned trip route, cargo, and destination coordinates on my mobile app.* | ``DRV`` | 3 | 🟢 `DONE` | `GET /api/v1/driver/trips`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L40-L110) | **Phase 1 Rule:** Direct mandatory assignment. No reject button; driver sees navigation and pickup details immediately. |
-| **`US-044`** | **Maps Routing & ETA with Fallback**<br/>*As a System, I want to calculate driving distances with Haversine spherical math when map APIs fail.* | ``SYS`` | 5 | 🟡 `PARTIAL` | Maps Calculation Service<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`Maps.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Config/Maps.ts#L10-L35) | Haversine with 1.25x road factor fallback implemented in backend; live Google Maps turn-by-turn API is mocked. |
-| **`US-045`** | **Pre-Trip Verification Selfie**<br/>*As a Driver, I want to submit a geotagged selfie at pickup to verify driver identity.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`selfie_preview_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/pages/selfie/selfie_preview_screen.dart#L30-L95) | Compresses photo $< 1.5\text{ MB}$. Stamps GPS coordinates and verification timestamp. |
-| **`US-046`** | **Slide-to-Start Trip Handshake**<br/>*As a Driver, I want to slide to start transit after loading cargo.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver/trips/:id/start`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L115-L165) | Sets `Trip.startedAt = NOW()`, `Trip.status = 'ONGOING'`, and `Driver.status = 'IN_TRANSIT'`. |
-| **`US-047`** | **Admin Ongoing Trips Monitor**<br/>*As an Admin, I want to monitor all active transit trips on an auto-refreshing dashboard.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/trips/live`<br/>[`admin-telemetry.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/routes/admin-telemetry.routes.ts#L25-L50) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L40-L110) | Active trips queryable with coordinates; driver concern tickets managed via Concern Handling Desk (`OPEN`, `IN_REVIEW`, `RESOLVED`, `CLOSED`), eliminating animated clutter. |
-| **`US-048`** | **B2B Live Tracking Stepper**<br/>*As a B2B Partner, I want a 4-step progress stepper to track shipment delivery stages.* | ``CMP`` | 5 | 🟡 `PARTIAL` | `GET /api/v1/company/trip-requests/:id`<br/>[`company-trip-requests.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L78-L105) | [`ActiveTripsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/ActiveTripsPage.tsx#L100-L155) | 4-step stepper (`Created` $\rightarrow$ `DRIVER_ASSIGNED` $\rightarrow$ `In Transit` $\rightarrow$ `Delivered`) works; live moving map truck marker is partial. |
-| **`US-049`** | **GPS Live Tracking & Corridor Alerts**<br/>*As a System, I want to record periodic driver GPS coordinates and flag route deviations.* | ``SYS`` | 5 | 🟡 `PARTIAL` | `POST /api/v1/admin/trips/:id/live tracking`<br/>[`admin-telemetry.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/routes/admin-telemetry.routes.ts#L52-L80) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L115-L160) | REST GPS GPS location ping endpoint active; automated corridor geofence breach alert is partial. |
+| **`US-001`** | **Admin Secure Login**<br/>*As an Admin, I want to authenticate with email and password so that I can access the operations desk.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/auth/login`<br/>[`auth.routes.ts`](../../backend/src/modules/auth/routes/auth.routes.ts#L74-L88) | [`LoginPage.tsx`](../../admin-panel/src/Features/Auth/Pages/LoginPage.tsx#L40-L110) | Bcrypt hash check, signed JWT with `role: 'ADMIN'`. Rate limit: 5 attempts/15 min. |
+| **`US-002`** | **B2B Company Login**<br/>*As a B2B Partner, I want to log in with corporate credentials so that I can manage shipments.* | ``CMP`` | 3 | 🟢 `DONE` | `POST /api/v1/company/auth/login`<br/>[`company-auth.routes.ts`](../../backend/src/modules/company-auth/routes/company-auth.routes.ts#L25-L42) | [`CompanyLoginPage.tsx`](../../b2b-portal/src/pages/CompanyLoginPage.tsx#L35-L95) | JWT claims include immutable `companyId`. Rejects inactive companies. |
+| **`US-003`** | **Driver Phone & PIN Auth**<br/>*As a Driver, I want to authenticate using phone and 4-digit PIN so that I can access my shift jobs.* | ``DRV`` | 5 | 🟢 `DONE` | `POST /api/v1/driver-auth/login`<br/>[`driver-auth.routes.ts`](../../backend/src/modules/driver-auth/routes/driver-auth.routes.ts#L7-L20) | [`sign_in_screen.dart`](../../driver_app/lib/features/authentication/presentation/pages/sign_in_screen.dart#L50-L120) | Bcrypt 4-digit PIN verification. Initial setup requires 6-digit SMS OTP verification. |
+| **`US-004`** | **Silent JWT Token Refresh**<br/>*As a System, I want to silently rotate expiring JWT access tokens using refresh cookies.* | ``SYS`` | 3 | 🟢 `DONE` | `POST /api/v1/auth/refresh`<br/>[`auth.routes.ts`](../../backend/src/modules/auth/routes/auth.routes.ts#L50-L65) | [`AuthApi.ts`](../../admin-panel/src/Features/Auth/Api/AuthApi.ts#L45-L75) | 15-minute access token lifespan. Refresh token rotated in Redis; reuse invalidates session. |
+| **`US-005`** | **Universal Logout**<br/>*As a User, I want to invalidate my session across devices upon logging out.* | ``ALL`` | 1 | 🟢 `DONE` | `POST /api/v1/auth/logout`<br/>[`auth.routes.ts`](../../backend/src/modules/auth/routes/auth.routes.ts#L67-L80) | [`SessionExpirationBanner.tsx`](../../admin-panel/src/Features/Auth/Components/SessionExpirationBanner.tsx#L12-L30) | Deletes refresh token from Redis and issues `Set-Cookie` clear headers. |
+| **`US-006`** | **Company Forgot Password**<br/>*As a B2B Partner, I want to reset my password via email verification link.* | ``CMP`` | 3 | 🟢 `DONE` | `POST /api/v1/company/auth/forgot-password`<br/>[`company-auth.routes.ts`](../../backend/src/modules/company-auth/routes/company-auth.routes.ts#L44-L60) | [`CompanyForgotPasswordPage.tsx`](../../b2b-portal/src/pages/CompanyForgotPasswordPage.tsx#L25-L80) | Generates crypto random token with 1-hour expiration; dispatches reset link. |
+| **`US-007`** | **Driver PIN Reset**<br/>*As a Driver, I want to reset my 4-digit PIN via SMS OTP if I forget it.* | ``DRV`` | 3 | 🟡 `PARTIAL` | `POST /api/v1/driver-auth/reset-password`<br/>[`driver-auth.routes.ts`](../../backend/src/modules/driver-auth/routes/driver-auth.routes.ts#L7-L20) | [`otp_verification_screen.dart`](../../driver_app/lib/shared/presentation/pages/otp_verification_screen.dart#L30-L85) | Backend OTP logic complete; Flutter app reset wizard currently simulates SMS delivery in local dev. |
+| **`US-008`** | **Tenant Isolation Middleware**<br/>*As a System, I want to force all corporate queries to filter by the token's company ID.* | ``SYS`` | 5 | 🟢 `DONE` | Core Express Middleware<br/>[`app.ts`](../../backend/src/app.ts#L106-L115) | [`AppRoutes.tsx`](../../b2b-portal/src/routes/AppRoutes.tsx#L48-L80) | Middleware overrides request body `companyId` with verified JWT claim. Eliminates BOLA/IDOR. |
+| **`US-009`** | **Create Normal Admin**<br/>*As a Super Admin, I want to create operations admin accounts so staff can manage dispatch.* | ``SAD`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/admins`<br/>[`super-admin-management.routes.ts`](../../backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts#L7-L14) | [`CreateAdminModal.tsx`](../../admin-panel/src/Features/AdminManagement/Components/CreateAdminModal.tsx#L30-L90) | Inserts into `AdminProfile` with `isSuperAdmin: false`. Emits temporary setup token. |
+| **`US-010`** | **Edit Admin Profile**<br/>*As a Super Admin, I want to update admin details and roles to reflect personnel changes.* | ``SAD`` | 2 | 🟢 `DONE` | `PUT /api/v1/admin/admins/:id`<br/>[`super-admin-management.routes.ts`](../../backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts#L7-L14) | [`EditAdminModal.tsx`](../../admin-panel/src/Features/AdminManagement/Components/EditAdminModal.tsx#L25-L85) | Updates phone, name, and permissions. Records update actor ID in `AuditLog`. |
+| **`US-011`** | **Deactivate Admin & Anti-Lockout**<br/>*As a Super Admin, I want to deactivate staff while preventing accidental self-lockout.* | ``SAD`` | 5 | 🟢 `DONE` | `PATCH /api/v1/admin/admins/:id/status`<br/>[`super-admin-management.routes.ts`](../../backend/src/modules/super-admin-management/routes/super-admin-management.routes.ts#L7-L14) | [`DeactivateAdminModal.tsx`](../../admin-panel/src/Features/AdminManagement/Components/DeactivateAdminModal.tsx#L20-L70) | **Anti-Lockout Invariant:** Count query ensures $\ge 1$ active Super Admin remains; throws HTTP 409 if last admin. |
+| **`US-012`** | **Create Company Profile**<br/>*As an Admin, I want to onboard corporate clients with legal name and GSTIN.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/companies`<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L40-L48) | [`B2BAccountsPage.tsx`](../../admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L55-L130) | Regex validates 15-character Indian GSTIN format. Creates `CompanyProfile`. |
+| **`US-013`** | **Edit Company Details**<br/>*As an Admin, I want to update corporate client address and billing contacts.* | ``ADM`` | 2 | 🟢 `DONE` | `PATCH /api/v1/admin/companies/:id`<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L61-L69) | [`B2BAccountsPage.tsx`](../../admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L135-L180) | Validates SPOC phone and email. Enriched overview endpoint `GET /api/v1/admin/companies/:id/details` provides operational metrics, active vehicles, and order status breakdown. |
+| **`US-014`** | **Deactivate Company**<br/>*As an Admin, I want to suspend a delinquent company while preserving active trips.* | ``ADM`` | 3 | 🟢 `DONE` | `PATCH /api/v1/admin/companies/:id/status`<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L72-L80) | [`B2BAccountsPage.tsx`](../../admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L185-L220) | Blocks new order intake; active `ONGOING` trips continue uninterrupted. |
+| **`US-015`** | **Set Initial Payout Split**<br/>*As an Admin, I want to configure the commercial split percentage for a client.* | ``ADM`` | 3 | 🟢 `DONE` | `PATCH /api/v1/admin/companies/:id/splits`<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L82-L91) | [`B2BAccountsPage.tsx`](../../admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L225-L260) | **Split Invariant:** Validates `driverSplit + companySplit == 100.00%`. Stored in `DECIMAL(5,2)`. |
+| **`US-016`** | **Forward-Looking Rate Updates**<br/>*As an Admin, I want rate revisions to apply strictly to future orders without altering historical records.* | ``ADM`` | 5 | 🟡 `PARTIAL` | `PATCH /api/v1/admin/companies/:id/splits`<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L82-L91) | [`B2BAccountsPage.tsx`](../../admin-panel/src/Features/B2B/Pages/B2BAccountsPage.tsx#L265-L290) | Rate freeze enforced in DB; visual diff comparison modal in web UI is partial. |
+| **`US-017`** | **Driver Self-Registration**<br/>*As a Driver, I want to register with mobile number and initial profile details.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver-onboarding/register`<br/>[`driver-onboarding.routes.ts`](../../backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L22-L40) | [`sign_up_screen.dart`](../../driver_app/lib/features/authentication/presentation/pages/sign_up_screen.dart#L45-L115) | Creates `DriverProfile` with status `KYC_PENDING`. Uniqueness constraint on phone. |
+| **`US-018`** | **Admin Manually Creates Driver**<br/>*As an Admin, I want to enter walk-in drivers at the operations desk.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/driver-onboarding`<br/>[`admin-drivers.routes.ts`](../../backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L30-L52) | [`DriverOnboardingPage.tsx`](../../admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L40-L110) | Generates temporary 4-digit PIN dispatched to driver's phone. Status `KYC_PENDING`. |
+| **`US-019`** | **Upload 4-Doc KYC Dossier**<br/>*As a Driver, I want to upload License, Aadhaar, PCC, and portrait photo under 1.5 MB.* | ``DRV`` | 5 | 🟢 `DONE` | `POST /api/v1/driver-onboarding/documents`<br/>[`driver-onboarding.routes.ts`](../../backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L42-L70) | [`document_onboarding_flow.dart`](../../driver_app/lib/features/onboardings/presentation/pages/document_onboarding_flow.dart#L50-L140) | Client-side compression limits images to $< 1.5\text{ MB}$. Enforces all 4 doc types. |
+| **`US-020`** | **Admin KYC Triage Queue**<br/>*As an Admin, I want an inspection desk with document zoom to audit submitted KYC files.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/drivers/kyc-pending`<br/>[`admin-drivers.routes.ts`](../../backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L54-L75) | [`DriverOnboardingPage.tsx`](../../admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L115-L180) | Image viewer with zoom. Checks document expiry dates against current system date. |
+| **`US-021`** | **1-Click Driver Activation**<br/>*As an Admin, I want to approve verified drivers with one click to make them eligible for dispatch.* | ``ADM`` | 2 | 🟢 `DONE` | `POST /api/v1/admin/drivers/:id/approve`<br/>[`admin-drivers.routes.ts`](../../backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L77-L95) | [`DriverOnboardingPage.tsx`](../../admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L185-L230) | Updates status to `ACTIVE`. Records `verifiedByAdminId` and timestamp in `AuditLog`. |
+| **`US-022`** | **Driver Suspension / Deactivation**<br/>*As an Admin, I want to suspend drivers violating safety rules and reassign their active trips.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/drivers/:id/suspend`<br/>[`admin-drivers.routes.ts`](../../backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L97-L120) | [`DriverDirectoryPage.tsx`](../../admin-panel/src/Features/Drivers/Pages/DriverDirectoryPage.tsx#L120-L165) | Status changes to `SUSPENDED`. Future assigned trips are unassigned automatically. |
+| **`US-023`** | **Driver Directory & Filters**<br/>*As an Admin, I want to search and filter drivers by status, vehicle type, and availability.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/drivers`<br/>[`admin-drivers.routes.ts`](../../backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L122-L150) | [`DriverDirectoryPage.tsx`](../../admin-panel/src/Features/Drivers/Pages/DriverDirectoryPage.tsx#L45-L115) | Real-time filters: `ACTIVE`, `OFFLINE`, `IN_TRANSIT`, `SUSPENDED`, `KYC_PENDING`. |
+| **`US-024`** | **Re-Upload Rejected Documents**<br/>*As a Driver, I want to view admin rejection notes and re-upload corrected documents.* | ``DRV`` | 3 | 🟡 `PARTIAL` | `PUT /api/v1/driver-onboarding/documents/:id`<br/>[`driver-onboarding.routes.ts`](../../backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L72-L95) | [`document_onboarding_flow.dart`](../../driver_app/lib/features/onboardings/presentation/pages/document_onboarding_flow.dart#L145-L185) | Uses S3 presigned upload URL (`POST /api/v1/driver/me/documents/:type/upload-url`) and completion hook (`/complete`). Supports view-only inspection for verified documents. |
+| **`US-025`** | **Duty Toggle (Online/Offline)**<br/>*As a Driver, I want to toggle my duty status to signal when I am ready for dispatch.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver/status`<br/>[`driver-online-status.routes.ts`](../../backend/src/modules/driver-online-status/routes/driver-online-status.routes.ts#L18-L35) | [`home_screen.dart`](../../driver_app/lib/features/home/presentation/pages/home_screen.dart#L40-L95) | Updates `DriverOnlineStatus`. Cannot switch to offline while bound to `ONGOING` trip. |
+| **`US-026`** | **Calendar Availability**<br/>*As a Driver, I want to mark planned off-days in a calendar to prevent assignment.* | ``DRV`` | 3 | 🟡 `PARTIAL` | `POST /api/v1/driver/availability`<br/>[`driver-availability.routes.ts`](../../backend/src/modules/driver-availability/routes/driver-availability.routes.ts#L18-L40) | [`availability_screen.dart`](../../driver_app/lib/features/availability/presentation/pages/availability_screen.dart#L35-L90) | Single-date blackout works; complex recurring weekly shifts and admin calendar overlay are partial. |
+| **`US-027`** | **Assignment Hard Block & Conflicts**<br/>*As an Admin, I want the dispatch engine to block assignments to drivers marked off-duty.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/dispatch`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L75) | **Dispatch Hard-Block:** Validates driver is `ACTIVE`, `ONLINE`, and has no calendar blackout on trip date. Throws HTTP 409 on conflict. |
+| **`US-028`** | **Company Registers Fleet Vehicle**<br/>*As a B2B Company Manager, I want to register our commercial fleet vehicles (Tata Ace, Eicher, BharatBenz) with registration plate, fuel type, transmission, and payload capacity in the B2B portal, so that the platform can dispatch vetted drivers to operate our fleet.* | ``CMP`` | 3 | 🟢 `DONE` | `POST /api/v1/company/vehicles`<br/>[`company-vehicles.routes.ts`](../../backend/src/modules/company-vehicles/routes/company-vehicles.routes.ts#L25-L50) | [`FleetVehiclesPage.tsx`](../../b2b-portal/src/pages/FleetVehiclesPage.tsx#L50-L110) | Scoped to authenticated `companyId`. Drivers do NOT register vehicles; drivers only select certified driving capabilities (`DriverVehicleCapability`) during onboarding. |
+| **`US-029`** | **Company Edits Fleet Vehicle Specifications**<br/>*As a B2B Company Manager, I want to update our vehicle specifications, maintenance status, or transmission type in the B2B portal, so that our fleet roster remains accurate.* | ``CMP`` | 2 | 🟢 `DONE` | `PATCH /api/v1/company/vehicles/:id`<br/>[`company-vehicles.routes.ts`](../../backend/src/modules/company-vehicles/routes/company-vehicles.routes.ts#L40-L60) | [`FleetVehiclesPage.tsx`](../../b2b-portal/src/pages/FleetVehiclesPage.tsx#L50-L110) | Enforces strict tenant isolation (`WHERE id = :id AND company_id = :authCompanyId`). |
+| **`US-030`** | **Prevent Vehicle Double Assignment**<br/>*As a System, I want to prevent assigning a vehicle to overlapping trips.* | ``SYS`` | 5 | 🟢 `DONE` | Dispatch Assignment Guard<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L75) | **Double-Booking Invariant:** Checks if `Vehicle.id` is bound to any trip with status `ONGOING` or Order status `OrderStatus.DRIVER_ASSIGNED`. Throws HTTP 409. |
+| **`US-031`** | **B2B Self-Service Order Creation**<br/>*As a B2B Partner, I want to book freight orders online with pickup, drop, and cargo details.* | ``CMP`` | 5 | 🟢 `DONE` | `POST /api/v1/company/trip-requests`<br/>[`company-trip-requests.routes.ts`](../../backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L25-L50) | [`BookDriverPage.tsx`](../../b2b-portal/src/pages/BookDriverPage.tsx#L40-L120) | Creates `Order` with `status: 'RECEIVED'`. Persists supplied `distance` (km) and `eta` (minutes) into `OrderRoute` (`distanceKm Decimal(10,2)`, `etaMinutes Int`). Automatically scoped to tenant. |
+| **`US-032`** | **Admin Manual Walk-In & Phone Order Intake**<br/>*As an Operations Dispatcher, I want to manually capture transport bookings received via phone calls or walk-in client visits at the logistics depot, so that all offline freight demands are immediately triaged and scheduled without automated bot dependency.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L70-L75) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L65) | Sets `intakeChannel: 'MANUAL_PHONE'`. Calculates and attaches route `distance` (km) and estimated duration `eta` (minutes). Pre-populates corporate contract rates. |
+| **`US-033`** | **Admin Orders Triage Inbox**<br/>*As an Admin, I want a unified real-time inbox to triage incoming shipments across all channels.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/orders/triage`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L58-L63) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L35-L85) | Real-time TanStack Query polling. Accepts inclusive date range filters `fromDate` and `toDate` (`YYYY-MM-DD`, UTC), plus status drawer (`ALL`, `RECEIVED`, `ACCEPTED`, `ASSIGNED`, `ONGOING`, `DELIVERED`, `CANCELLED`, `REJECTED`). |
+| **`US-034`** | **Order Detail Inspection**<br/>*As an Admin, I want to inspect cargo weight, vehicle category, and route requirements.* | ``ADM`` | 2 | 🟢 `DONE` | `GET /api/v1/admin/orders/:id`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L64-L68) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L65) | Renders full cargo specifications, sender/recipient phone numbers, and location coordinates. |
+| **`US-035`** | **Admin Order Acceptance & Pricing**<br/>*As an Admin, I want to confirm freight pricing and accept orders to spawn fulfillable trips.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/accept`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L77-L82) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L75) | **State Machine Transition:** Updates `Order` to `ACCEPTED`, sets `commercialAmount` in `DECIMAL(12,2)`, and spawns Trip #1 as `UNASSIGNED`. |
+| **`US-036`** | **Admin Order Rejection**<br/>*As an Admin, I want to reject unserviceable orders with a logged explanation.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/reject`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L84-L89) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L75) | Transitions order to `REJECTED`. Mandates rejection reason string. Notifies client. |
+| **`US-037`** | **Company Views Own Orders**<br/>*As a B2B Partner, I want to view the status of all shipments booked by my organization.* | ``CMP`` | 3 | 🟢 `DONE` | `GET /api/v1/company/trip-requests`<br/>[`company-trip-requests.routes.ts`](../../backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L52-L75) | [`MyRequestsPage.tsx`](../../b2b-portal/src/pages/MyRequestsPage.tsx#L35-L100) | Strictly scoped: `WHERE companyId = current_jwt_tenant`. Completely isolates data. |
+| **`US-038`** | **Order Completion Closure**<br/>*As a System, I want an order to transition to completed immediately when its child trip closes.* | ``SYS`` | 3 | 🟢 `DONE` | Delivery Handshake Service<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`ActiveTripsPage.tsx`](../../b2b-portal/src/pages/ActiveTripsPage.tsx#L40-L95) | Triggered inside atomic OTP validation transaction. Sets `Order.status = 'COMPLETED'`. |
+| **`US-039`** | **Adjust Commercial Order Amount**<br/>*As an Admin, I want to adjust freight charges with audit justification prior to monthly invoicing.* | ``ADM`` | 5 | 🟡 `PARTIAL` | `PATCH /api/v1/admin/orders/:id/fare`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L91-L96) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | DB update requires audit reason; interactive price adjustment history slider in UI is partial. |
+| **`US-040`** | **Initial Trip Creation**<br/>*As a System, I want to spawn Trip #1 linked to the accepted commercial Order.* | ``SYS`` | 3 | 🟢 `DONE` | Order Acceptance Hook<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L77-L82) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L25-L75) | Generates `Trip` row with `attemptNumber: 1`, linked to parent `orderId` via 1:N foreign key. |
+| **`US-041`** | **Direct Driver Assignment**<br/>*As an Admin, I want to assign an active, available driver matching cargo vehicle class.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/dispatch`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Validates driver status is `ACTIVE` and `ONLINE`. Generates secret Order OTP on first assignment. |
+| **`US-042`** | **Reassign Driver Before Start**<br/>*As an Admin, I want to reassign an un-started trip to another driver if issues arise.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/reassign`<br/>[`admin-trips.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](../../admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L60-L120) | Preserves Trip ID and original Order OTP. Appends previous driver and reason to `AuditLog`. |
+| **`US-043`** | **Driver Views Assigned Trip**<br/>*As a Driver, I want to view assigned trip route, cargo, and destination coordinates on my mobile app.* | ``DRV`` | 3 | 🟢 `DONE` | `GET /api/v1/driver/trips`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](../../driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L40-L110) | **Phase 1 Rule:** Direct mandatory assignment. No reject button; driver sees navigation and pickup details immediately. |
+| **`US-044`** | **Maps Routing & ETA with Fallback**<br/>*As a System, I want to calculate driving distances with Haversine spherical math when map APIs fail.* | ``SYS`` | 5 | 🟡 `PARTIAL` | Maps Calculation Service<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`Maps.ts`](../../admin-panel/src/Config/Maps.ts#L10-L35) | Haversine with 1.25x road factor fallback implemented in backend; live Google Maps turn-by-turn API is mocked. |
+| **`US-045`** | **Pre-Trip Verification Selfie**<br/>*As a Driver, I want to submit a geotagged selfie at pickup to verify driver identity.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver/trips/:tripId/start-selfie/upload-url`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`selfie_preview_screen.dart`](../../driver_app/lib/features/trips/presentation/pages/selfie/selfie_preview_screen.dart#L30-L95) | Compresses photo $< 1.5\text{ MB}$. Stamps GPS coordinates and verification timestamp. |
+| **`US-046`** | **Slide-to-Start Trip Handshake**<br/>*As a Driver, I want to slide to start transit after loading cargo.* | ``DRV`` | 3 | 🟢 `DONE` | `POST /api/v1/driver/trips/:id/start`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](../../driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L115-L165) | Sets `Trip.startedAt = NOW()`, `Trip.status = 'ONGOING'`, and `Driver.status = 'IN_TRANSIT'`. |
+| **`US-047`** | **Admin Ongoing Trips Monitor**<br/>*As an Admin, I want to monitor all active transit trips on an auto-refreshing dashboard.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/trips/live`<br/>[`admin-telemetry.routes.ts`](../../backend/src/modules/admin-telemetry/routes/admin-telemetry.routes.ts#L25-L50) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L40-L110) | Staff can inspect active trips, coordinates, and delays in Live Monitor. |
+| **`US-048`** | **B2B Live Tracking Stepper**<br/>*As a B2B Partner, I want a 4-step progress stepper to track shipment delivery stages.* | ``CMP`` | 5 | 🟡 `PARTIAL` | `GET /api/v1/company/trip-requests/:id`<br/>[`company-trip-requests.routes.ts`](../../backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L78-L105) | [`ActiveTripsPage.tsx`](../../b2b-portal/src/pages/ActiveTripsPage.tsx#L100-L155) | 4-step stepper (`Created` $\rightarrow$ `DRIVER_ASSIGNED` $\rightarrow$ `In Transit` $\rightarrow$ `Delivered`) works; live moving map truck marker is partial. |
+| **`US-049`** | **GPS Live Tracking & Corridor Alerts**<br/>*As a System, I want to record periodic driver GPS coordinates and flag route deviations.* | ``SYS`` | 5 | 🟡 `PARTIAL` | `POST /api/v1/admin/trips/:id/live tracking`<br/>[`admin-telemetry.routes.ts`](../../backend/src/modules/admin-telemetry/routes/admin-telemetry.routes.ts#L52-L80) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L115-L160) | REST GPS GPS location ping endpoint active; automated corridor geofence breach alert is partial. |
 | **`US-050`** | **Driver Mobile Offline Queue**<br/>*As a Driver, I want my app to buffer live tracking and status updates in SQLite during cellular drops.* | ``DRV`` | 8 | ⚪ `BACKLOG` | Offline Sync Ingest Worker<br/>*Deferred to Phase 2* | Local SQLite Queue<br/>*Deferred to Phase 2* | **Phase 2 Deferral:** Mobile app currently relies on active HTTP connectivity. Local SQLite engine (`sqflite`) is not included in MVP. |
-| **`US-051`** | **Mid-Transit Vehicle Replacement**<br/>*As an Admin, I want to update the assigned vehicle if a mechanical swap occurs mid-route.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `PATCH /api/v1/admin/trips/:id/vehicle`<br/>[`admin-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L125-L170) | Updates vehicle foreign key with audit note; push trigger to notify driver mobile UI of vehicle change is partial. |
-| **`US-052`** | **Full Execution History View**<br/>*As an Admin, I want to view a chronological event timeline of every status change on a trip.* | ``ADM`` | 2 | 🟡 `PARTIAL` | `GET /api/v1/admin/trips/:id/timeline`<br/>[`admin-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L175-L220) | Timeline events queryable from `AuditLog`; interactive visual DAG graph in web UI is partial. |
-| **`US-053`** | **Log In-Transit Trip Expense**<br/>*As a Driver, I want to log toll and parking costs with photo receipts during transit.* | ``DRV`` | 5 | 🟢 `DONE` | `POST /api/v1/driver/trips/:id/expenses`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L170-L230) | Captures expense category, amount in `DECIMAL(10,2)`, and receipt photo ($< 1.5\text{ MB}$). |
-| **`US-054`** | **Edit Expense Before Trip Close**<br/>*As a Driver, I want to correct an expense amount before the delivery is completed.* | ``DRV`` | 2 | 🟡 `PARTIAL` | `PUT /api/v1/driver/trips/:tripId/expenses/:id`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L235-L270) | **Locking Invariant:** Cannot edit once `Trip.status = 'CLOSED'`. In-place mobile edit modal is partial. |
-| **`US-055`** | **Admin Trip Expense Audit**<br/>*As an Admin, I want to audit submitted expense receipts before finalizing trip settlement.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/expenses`<br/>[`admin-expenses.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/routes/admin-expenses.routes.ts#L22-L50) | [`PayrollPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L50-L115) | Audited via unified review endpoint `POST /api/v1/admin/expenses/:id/review` (`APPROVED` / `REJECTED`) with audit notes and approved amount overrides. |
-| **`US-056`** | **Generate Secure Order OTP**<br/>*As a System, I want to generate a 4-digit numeric OTP and store only its SHA-256 hash.* | ``SYS`` | 5 | 🟢 `DONE` | Order Dispatch Hook<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | **Cryptographic Invariant:** Plaintext OTP is generated once via `crypto.randomInt(1000, 9999)`. DB stores only SHA-256 hash. |
-| **`US-057`** | **B2B Partner Views Order OTP**<br/>*As a B2B Partner, I want to view the delivery OTP so I can share it with the storekeeper.* | ``CMP`` | 3 | 🟢 `DONE` | `GET /api/v1/company/trip-requests/:id/otp`<br/>[`company-trip-requests.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L108-L130) | [`MyRequestsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/MyRequestsPage.tsx#L105-L145) | Displayed on portal after dispatch. Masked to non-tenant users. |
-| **`US-058`** | **Driver Submits OTP & Atomic Close**<br/>*As a Driver, I want to submit the recipient's OTP to complete delivery and get paid instantly.* | ``DRV`` | 8 | 🟢 `DONE` | `POST /api/v1/driver/trips/:tripId/close`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trip_close_flow.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/trip_close_flow.dart#L40-L120) | **Pessimistic Lock & Atomic Settlement:** `SELECT ... FOR UPDATE` locks row. Validates OTP hash, closes Trip and Order, and credits `DriverWallet` atomically. |
-| **`US-059`** | **Admin Regenerates Order OTP**<br/>*As an Admin, I want to regenerate an OTP if the storekeeper accidentally deleted it.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `POST /api/v1/admin/orders/:id/otp/regenerate`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L106-L112) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Replaces SHA-256 hash in DB; automated SMS dispatch of new OTP to storekeeper phone is partial. |
-| **`US-060`** | **Preserve OTP Across Replacements**<br/>*As a System, I want replacement rescue trips to use the original Order OTP.* | ``SYS`` | 3 | 🟢 `DONE` | Recovery Dispatch Engine<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L165-L210) | **Consignment Invariant:** OTP belongs to parent `Order`, not child `Trip`. Storekeeper provides identical code to rescue driver. |
-| **`US-061`** | **OTP Lockout & Admin Override**<br/>*As an Admin, I want to unlock an order if 3 failed OTP attempts freeze the delivery flow.* | ``ADM`` | 5 | 🟡 `PARTIAL` | `POST /api/v1/admin/orders/:id/otp/override-lockout`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L115-L121) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | 3 failed attempts sets `Order.status = 'OTP_LOCKED'`. Admin telephone unlock active; automated voice confirmation workflow is manual. |
-| **`US-062`** | **Mark Trip Interrupted**<br/>*As an Admin, I want to mark an active trip as Interrupted upon breakdown notification.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/interrupt`<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L34-L43) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L215-L260) | Sets `Trip.status = 'INTERRUPTED'`. Preserves logged distance and expenses. Parent Order remains open. |
-| **`US-063`** | **Mark Trip Failed**<br/>*As an Admin, I want to mark a trip as Failed if cargo is destroyed or lost.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/fail`<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L46-L55) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L265-L310) | Sets `Trip.status = 'FAILED'`. Requires mandatory root-cause reason. Archived in audit history. |
-| **`US-064`** | **Cancel Trip Attempt**<br/>*As an Admin or Client, I want to cancel a trip prior to pickup without billing penalty.* | ``ALL`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/cancel`<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L58-L67) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Distinguishes free pre-dispatch cancellation vs billable en-route cancellation. |
-| **`US-065`** | **Create Replacement Trip**<br/>*As an Admin, I want to spawn rescue Trip #2 under the same Order ID to finish delivery.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/recover`<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L315-L365) | Creates `Trip` with `attemptNumber: 2`, inherits parent `orderId` and active Order OTP hash. |
-| **`US-066`** | **Prevent Parallel Active Trips**<br/>*As a System, I want to guarantee that an order has at most one active fulfilling trip.* | ``SYS`` | 5 | 🟢 `DONE` | Rescue Spawning Guard<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L370-L400) | **Single-Active-Attempt Invariant:** Rejects spawning replacement if any child trip remains in `ASSIGNED` or `ONGOING`. |
-| **`US-067`** | **Preserve Attempt History**<br/>*As an Admin, I want to view the complete genealogy tree of all attempts for an order.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/orders/:id/attempts`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L44-L49) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | DB relational tree intact; interactive customer-facing attempt tree in B2B portal is partial. |
-| **`US-068`** | **Set Commercial Order Amount**<br/>*As an Admin, I want to set freight price in high-precision currency.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/payroll-freeze`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L123-L129) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | **Financial Precision:** Stored as PostgreSQL `DECIMAL(12, 2)` (zero JavaScript floating-point errors). |
-| **`US-069`** | **Single-Driver Payout & Rate Freeze**<br/>*As a System, I want to write an immutable payroll snapshot when single-driver delivery completes.* | ``SYS`` | 5 | 🟢 `DONE` | Delivery Closure Service<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`PayrollPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L120-L165) | Writes immutable row into `TripPayrollRecord` with frozen driver split percentage. |
-| **`US-070`** | **Multi-Driver Payout Pool Creation**<br/>*As a System, I want to aggregate a single driver payout pool in multi-attempt rescue scenarios.* | ``SYS`` | 5 | 🟡 `PARTIAL` | Recovery Closure Service<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`PayrollPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L170-L215) | Driver share pool calculated in backend; visual distance ratio calculator widget in UI is partial. |
-| **`US-071`** | **Admin Allocates Multi-Driver Pool**<br/>*As an Admin, I want to divide the driver payout pool between participating drivers.* | ``ADM`` | 8 | 🟡 `PARTIAL` | `POST /api/v1/admin/orders/:id/split-payout`<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L131-L137) | [`PayrollPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L220-L270) | **Zero-Leakage Invariant:** Sum of per-driver allocations must equal total driver pool exactly. Automated odometer auto-split is partial. |
-| **`US-072`** | **Prevent Duplicate Payout Processing**<br/>*As a System, I want to ensure an order payout can never be executed twice.* | ``SYS`` | 5 | 🟢 `DONE` | Payroll Settlement Guard<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`PayrollPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L275-L310) | Database unique constraint `@@unique([orderId, transactionType])` prevents duplicate payouts. |
-| **`US-073`** | **External B2B Payment Settlement**<br/>*As an Admin, I want to record offline bank wire reference numbers (UTR) for corporate settlements.* | ``ADM`` | 2 | 🟡 `PARTIAL` | `POST /api/v1/admin/statements/:id/settle-bank-payment`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L99-L107) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L50-L100) | UTR reference number recorded; automated direct banking API (NEFT/RTGS) reconciliation webhook is partial. |
-| **`US-074`** | **Credit Driver Wallet on Closure**<br/>*As a System, I want to credit the driver's wallet atomically when the delivery OTP is validated.* | ``SYS`` | 5 | 🟢 `DONE` | Delivery Handshake Service<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trip_close_flow.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/trips/presentation/trip_close_flow.dart#L125-L165) | Creates `DriverWalletTransaction` and updates `DriverWallet.balance` in same transaction as trip closure. |
-| **`US-075`** | **View Live Wallet Balance**<br/>*As a Driver, I want to see my current available balance on my mobile dashboard.* | ``DRV`` | 2 | 🟢 `DONE` | `GET /api/v1/driver/wallet`<br/>[`driver-wallet.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/routes/driver-wallet.routes.ts#L18-L40) | [`earnings_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/earnings/presentation/pages/earnings_screen.dart#L35-L95) | Real-time balance display in INR currency format. |
-| **`US-076`** | **View Itemized Wallet Ledger**<br/>*As a Driver, I want to review an itemized statement of trip credits and fuel deductions.* | ``DRV`` | 3 | 🟢 `DONE` | `GET /api/v1/driver/wallet/transactions`<br/>[`driver-wallet.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/routes/driver-wallet.routes.ts#L42-L70) | [`earnings_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/earnings/presentation/pages/earnings_screen.dart#L100-L160) | Chronological transaction feed with trip ID, transaction type, timestamp, and amount. |
-| **`US-077`** | **Admin Driver Payout Overview**<br/>*As an Admin, I want to view total unpaid driver balances to process weekly bank transfers.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/drivers/payouts`<br/>[`admin-drivers.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L152-L180) | [`PayrollPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L315-L365) | Payout overview active; automated NACH/ACH batch payment file generation is partial. |
-| **`US-078`** | **Generate Post-Trip Report**<br/>*As a System, I want to generate a delivery summary containing timestamps, route, and OTP status.* | ``SYS`` | 3 | 🟢 `DONE` | Trip Closure Hook<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`TripHistoryPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/TripHistoryPage.tsx#L40-L100) | Binds Order ID, driver name, vehicle number, departure/arrival timestamps, and OTP validation record. |
-| **`US-079`** | **B2B Partner Views Trip Report & POD**<br/>*As a B2B Partner, I want to download Proof of Delivery (POD) documentation for fulfilled orders.* | ``CMP`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/company/trip-requests/:id/pod`<br/>[`company-trip-requests.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L132-L160) | [`TripHistoryPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/TripHistoryPage.tsx#L105-L150) | Web delivery summary viewable; server-side branded PDF Proof of Delivery generation is partial. |
-| **`US-080`** | **Driver Views Historical Trips**<br/>*As a Driver, I want to browse previous completed trips and earned payouts.* | ``DRV`` | 2 | 🟢 `DONE` | `GET /api/v1/driver/trips/history`<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L23-L29) | [`history_screen.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/features/history/presentation/pages/pages/history_screen.dart#L35-L95) | Read-only historical list displaying completed routes, dates, and earned payout amounts. |
-| **`US-081`** | **Generate Monthly Company Statement**<br/>*As an Admin, I want to compile all completed orders for a company in a month into a draft statement.* | ``ADM`` | 8 | 🟢 `DONE` | `POST /api/v1/admin/statements/generate`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L35-L42) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L105-L165) | Aggregates completed orders in calendar month into `Statement` (table `statements`) with status `StatementStatus.DRAFT`. Calculates 18% GST. |
-| **`US-082`** | **View Order-Level Statement Items**<br/>*As an Admin, I want to inspect individual order line items inside a draft statement.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/statements/:id/line-items`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L53-L59) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L170-L215) | Line items reflect parent `Order` freight amounts (not internal child trip attempts). |
-| **`US-083`** | **Creator Signs Off Statement**<br/>*As the Drafting Admin, I want to verify statement accuracy and initiate dual-control workflow.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/statements/:id/sign-off`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L70-L77) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L220-L265) | Sets `creatorAdminId = admin1_id`, `firstVerifiedAt = NOW()`, status `StatementStatus.PENDING_VERIFICATION`. |
-| **`US-084`** | **Enforce Anti-Self-Approval**<br/>*As a System, I want to reject attempts by the drafting admin to provide the second verification.* | ``SYS`` | 5 | 🟢 `DONE` | Second Verification Guard<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L79-L87) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L270-L305) | **Two-Person Anti-Self-Approval Invariant:** Database check constraint `first_verified_by <> second_verified_by`. Rejects with HTTP 403. |
-| **`US-085`** | **Second Admin Verifies Statement**<br/>*As a Second Admin, I want to review and approve the draft statement to complete audit verification.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/statements/:id/verify`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L80-L87) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L310-L355) | Validates `current_admin_id != creatorAdminId`. Updates status to `StatementStatus.VERIFIED`. |
-| **`US-086`** | **Admin Publishes Verified Statement**<br/>*As an Admin, I want to release the dual-verified statement to the corporate client portal.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/statements/:id/publish`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L89-L97) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L360-L400) | Only statements with status `VERIFIED` can be published. Status changes to `PUBLISHED`. Emits email alert. |
-| **`US-087`** | **Company Views Published Statement**<br/>*As a B2B Partner, I want to view verified monthly billing statements and tax summaries.* | ``CMP`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/company/statements`<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L45-L50) | [`TripHistoryPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/TripHistoryPage.tsx#L155-L195) | Verified statements queryable; dedicated B2B billing statements ledger view in client portal is partial. |
+| **`US-051`** | **Mid-Transit Vehicle Replacement**<br/>*As an Admin, I want to update the assigned vehicle if a mechanical swap occurs mid-route.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `PATCH /api/v1/admin/trips/:id/vehicle`<br/>[`admin-trips.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](../../admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L125-L170) | Updates vehicle foreign key with audit note; push trigger to notify driver mobile UI of vehicle change is partial. |
+| **`US-052`** | **Full Execution History View**<br/>*As an Admin, I want to view a chronological event timeline of every status change on a trip.* | ``ADM`` | 2 | 🟡 `PARTIAL` | `GET /api/v1/admin/trips/:id/timeline`<br/>[`admin-trips.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](../../admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L175-L220) | Timeline events queryable from `AuditLog`; interactive visual DAG graph in web UI is partial. |
+| **`US-053`** | **Log In-Transit Trip Expense**<br/>*As a Driver, I want to log toll and parking costs with photo receipts during transit.* | ``DRV`` | 5 | 🟢 `DONE` | `POST /api/v1/driver/trips/:id/expenses`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](../../driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L170-L230) | Captures expense category, amount in `DECIMAL(10,2)`, and receipt photo ($< 1.5\text{ MB}$). |
+| **`US-054`** | **Edit Expense Before Trip Close**<br/>*As a Driver, I want to correct an expense amount before the delivery is completed.* | ``DRV`` | 2 | 🟡 `PARTIAL` | `PUT /api/v1/driver/trips/:tripId/expenses/:id`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trips_screen.dart`](../../driver_app/lib/features/trips/presentation/pages/trips_screen.dart#L235-L270) | **Locking Invariant:** Cannot edit once `Trip.status = 'CLOSED'`. In-place mobile edit modal is partial. |
+| **`US-055`** | **Admin Trip Expense Audit**<br/>*As an Admin, I want to audit submitted expense receipts before finalizing trip settlement.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/expenses`<br/>[`admin-expenses.routes.ts`](../../backend/src/modules/admin-expenses/routes/admin-expenses.routes.ts#L22-L50) | [`PayrollPage.tsx`](../../admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L50-L115) | Audited via unified review endpoint `POST /api/v1/admin/expenses/:id/review` (`APPROVED` / `REJECTED`) with audit notes and approved amount overrides. |
+| **`US-056`** | **Generate Secure Order OTP**<br/>*As a System, I want to generate a 4-digit numeric OTP and store only its SHA-256 hash.* | ``SYS`` | 5 | 🟢 `DONE` | Order Dispatch Hook<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L98-L103) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | **Cryptographic Invariant:** Plaintext OTP is generated once via `crypto.randomInt(1000, 9999)`. DB stores only SHA-256 hash. |
+| **`US-057`** | **B2B Partner Views Order OTP**<br/>*As a B2B Partner, I want to view the delivery OTP so I can share it with the storekeeper.* | ``CMP`` | 3 | 🟢 `DONE` | `GET /api/v1/company/trip-requests/:id/otp`<br/>[`company-trip-requests.routes.ts`](../../backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L108-L130) | [`MyRequestsPage.tsx`](../../b2b-portal/src/pages/MyRequestsPage.tsx#L105-L145) | Displayed on portal after dispatch. Masked to non-tenant users. |
+| **`US-058`** | **Driver Submits OTP & Atomic Close**<br/>*As a Driver, I want to submit the recipient's OTP to complete delivery and get paid instantly.* | ``DRV`` | 8 | 🟢 `DONE` | `POST /api/v1/driver/trips/:tripId/close`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trip_close_flow.dart`](../../driver_app/lib/features/trips/presentation/trip_close_flow.dart#L40-L120) | **Pessimistic Lock & Atomic Settlement:** `SELECT ... FOR UPDATE` locks row. Validates OTP hash, closes Trip and Order, and credits `DriverWallet` atomically. |
+| **`US-059`** | **Admin Regenerates Order OTP**<br/>*As an Admin, I want to regenerate an OTP if the storekeeper accidentally deleted it.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `POST /api/v1/admin/orders/:id/otp/regenerate`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L106-L112) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Replaces SHA-256 hash in DB; automated SMS dispatch of new OTP to storekeeper phone is partial. |
+| **`US-060`** | **Preserve OTP Across Replacements**<br/>*As a System, I want replacement rescue trips to use the original Order OTP.* | ``SYS`` | 3 | 🟢 `DONE` | Recovery Dispatch Engine<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L165-L210) | **Consignment Invariant:** OTP belongs to parent `Order`, not child `Trip`. Storekeeper provides identical code to rescue driver. |
+| **`US-061`** | **OTP Lockout & Admin Override**<br/>*As an Admin, I want to unlock an order if 3 failed OTP attempts freeze the delivery flow.* | ``ADM`` | 5 | 🟡 `PARTIAL` | `POST /api/v1/admin/orders/:id/otp/override-lockout`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L115-L121) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | 3 failed attempts sets `Order.status = 'OTP_LOCKED'`. Admin telephone unlock active; automated voice confirmation workflow is manual. |
+| **`US-062`** | **Mark Trip Interrupted**<br/>*As an Admin, I want to mark an active trip as Interrupted upon breakdown notification.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/interrupt`<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L34-L43) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L215-L260) | Sets `Trip.status = 'INTERRUPTED'`. Preserves logged distance and expenses. Parent Order remains open. |
+| **`US-063`** | **Mark Trip Failed**<br/>*As an Admin, I want to mark a trip as Failed if cargo is destroyed or lost.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/fail`<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L46-L55) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L265-L310) | Sets `Trip.status = 'FAILED'`. Requires mandatory root-cause reason. Archived in audit history. |
+| **`US-064`** | **Cancel Trip Attempt**<br/>*As an Admin or Client, I want to cancel a trip prior to pickup without billing penalty.* | ``ALL`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/cancel`<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L58-L67) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Distinguishes free pre-dispatch cancellation vs billable en-route cancellation. |
+| **`US-065`** | **Create Replacement Trip**<br/>*As an Admin, I want to spawn rescue Trip #2 under the same Order ID to finish delivery.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/trips/:id/recover`<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L315-L365) | Creates `Trip` with `attemptNumber: 2`, inherits parent `orderId` and active Order OTP hash. |
+| **`US-066`** | **Prevent Parallel Active Trips**<br/>*As a System, I want to guarantee that an order has at most one active fulfilling trip.* | ``SYS`` | 5 | 🟢 `DONE` | Rescue Spawning Guard<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L370-L400) | **Single-Active-Attempt Invariant:** Rejects spawning replacement if any child trip remains in `ASSIGNED` or `ONGOING`. |
+| **`US-067`** | **Preserve Attempt History**<br/>*As an Admin, I want to view the complete genealogy tree of all attempts for an order.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/orders/:id/attempts`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L44-L49) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | DB relational tree intact; interactive customer-facing attempt tree in B2B portal is partial. |
+| **`US-068`** | **Set Commercial Order Amount**<br/>*As an Admin, I want to set freight price in high-precision currency.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/orders/:id/payroll-freeze`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L123-L129) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | **Financial Precision:** Stored as PostgreSQL `DECIMAL(12, 2)` (zero JavaScript floating-point errors). |
+| **`US-069`** | **Single-Driver Payout & Rate Freeze**<br/>*As a System, I want to write an immutable payroll snapshot when single-driver delivery completes.* | ``SYS`` | 5 | 🟢 `DONE` | Delivery Closure Service<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`PayrollPage.tsx`](../../admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L120-L165) | Writes immutable row into `TripPayrollRecord` with frozen driver split percentage. |
+| **`US-070`** | **Multi-Driver Payout Pool Creation**<br/>*As a System, I want to aggregate a single driver payout pool in multi-attempt rescue scenarios.* | ``SYS`` | 5 | 🟡 `PARTIAL` | Recovery Closure Service<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L70-L79) | [`PayrollPage.tsx`](../../admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L170-L215) | Driver share pool calculated in backend; visual distance ratio calculator widget in UI is partial. |
+| **`US-071`** | **Admin Allocates Multi-Driver Pool**<br/>*As an Admin, I want to divide the driver payout pool between participating drivers.* | ``ADM`` | 8 | 🟡 `PARTIAL` | `POST /api/v1/admin/orders/:id/split-payout`<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L131-L137) | [`PayrollPage.tsx`](../../admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L220-L270) | **Zero-Leakage Invariant:** Sum of per-driver allocations must equal total driver pool exactly. Automated odometer auto-split is partial. |
+| **`US-072`** | **Prevent Duplicate Payout Processing**<br/>*As a System, I want to ensure an order payout can never be executed twice.* | ``SYS`` | 5 | 🟢 `DONE` | Payroll Settlement Guard<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`PayrollPage.tsx`](../../admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L275-L310) | Database unique constraint `@@unique([orderId, transactionType])` prevents duplicate payouts. |
+| **`US-073`** | **External B2B Payment Settlement**<br/>*As an Admin, I want to record offline bank wire reference numbers (UTR) for corporate settlements.* | ``ADM`` | 2 | 🟡 `PARTIAL` | `POST /api/v1/admin/statements/:id/settle-bank-payment`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L99-L107) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L50-L100) | UTR reference number recorded; automated direct banking API (NEFT/RTGS) reconciliation webhook is partial. |
+| **`US-074`** | **Credit Driver Wallet on Closure**<br/>*As a System, I want to credit the driver's wallet atomically when the delivery OTP is validated.* | ``SYS`` | 5 | 🟢 `DONE` | Delivery Handshake Service<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`trip_close_flow.dart`](../../driver_app/lib/features/trips/presentation/trip_close_flow.dart#L125-L165) | Creates `DriverWalletTransaction` and updates `DriverWallet.balance` in same transaction as trip closure. |
+| **`US-075`** | **View Live Wallet Balance**<br/>*As a Driver, I want to see my current available balance on my mobile dashboard.* | ``DRV`` | 2 | 🟢 `DONE` | `GET /api/v1/driver/wallet`<br/>[`driver-wallet.routes.ts`](../../backend/src/modules/driver-wallet/routes/driver-wallet.routes.ts#L18-L40) | [`earnings_screen.dart`](../../driver_app/lib/features/earnings/presentation/pages/earnings_screen.dart#L35-L95) | Real-time balance display in INR currency format. |
+| **`US-076`** | **View Itemized Wallet Ledger**<br/>*As a Driver, I want to review an itemized statement of trip credits and fuel deductions.* | ``DRV`` | 3 | 🟢 `DONE` | `GET /api/v1/driver/wallet/transactions`<br/>[`driver-wallet.routes.ts`](../../backend/src/modules/driver-wallet/routes/driver-wallet.routes.ts#L42-L70) | [`earnings_screen.dart`](../../driver_app/lib/features/earnings/presentation/pages/earnings_screen.dart#L100-L160) | Chronological transaction feed with trip ID, transaction type, timestamp, and amount. |
+| **`US-077`** | **Admin Driver Payout Overview**<br/>*As an Admin, I want to view total unpaid driver balances to process weekly bank transfers.* | ``ADM`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/admin/drivers/payouts`<br/>[`admin-drivers.routes.ts`](../../backend/src/modules/admin-drivers/routes/admin-drivers.routes.ts#L152-L180) | [`PayrollPage.tsx`](../../admin-panel/src/Features/Payroll/Pages/PayrollPage.tsx#L315-L365) | Payout overview active; automated NACH/ACH batch payment file generation is partial. |
+| **`US-078`** | **Generate Post-Trip Report**<br/>*As a System, I want to generate a delivery summary containing timestamps, route, and OTP status.* | ``SYS`` | 3 | 🟢 `DONE` | Trip Closure Hook<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | [`TripHistoryPage.tsx`](../../b2b-portal/src/pages/TripHistoryPage.tsx#L40-L100) | Binds Order ID, driver name, vehicle number, departure/arrival timestamps, and OTP validation record. |
+| **`US-079`** | **B2B Partner Views Trip Report & POD**<br/>*As a B2B Partner, I want to download Proof of Delivery (POD) documentation for fulfilled orders.* | ``CMP`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/company/trip-requests/:id/pod`<br/>[`company-trip-requests.routes.ts`](../../backend/src/modules/company-trip-requests/routes/company-trip-requests.routes.ts#L132-L160) | [`TripHistoryPage.tsx`](../../b2b-portal/src/pages/TripHistoryPage.tsx#L105-L150) | Web delivery summary viewable; server-side branded PDF Proof of Delivery generation is partial. |
+| **`US-080`** | **Driver Views Historical Trips**<br/>*As a Driver, I want to browse previous completed trips and earned payouts.* | ``DRV`` | 2 | 🟢 `DONE` | `GET /api/v1/driver/trips/history`<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L23-L29) | [`history_screen.dart`](../../driver_app/lib/features/history/presentation/pages/pages/history_screen.dart#L35-L95) | Read-only historical list displaying completed routes, dates, and earned payout amounts. |
+| **`US-081`** | **Generate Monthly Company Statement**<br/>*As an Admin, I want to compile all completed orders for a company in a month into a draft statement.* | ``ADM`` | 8 | 🟢 `DONE` | `POST /api/v1/admin/statements/generate`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L35-L42) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L105-L165) | Aggregates completed orders in calendar month into `Statement` (table `statements`) with status `StatementStatus.DRAFT`. Calculates 18% GST. |
+| **`US-082`** | **View Order-Level Statement Items**<br/>*As an Admin, I want to inspect individual order line items inside a draft statement.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/statements/:id/line-items`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L53-L59) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L170-L215) | Line items reflect parent `Order` freight amounts (not internal child trip attempts). |
+| **`US-083`** | **Creator Signs Off Statement**<br/>*As the Drafting Admin, I want to verify statement accuracy and initiate dual-control workflow.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/statements/:id/sign-off`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L70-L77) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L220-L265) | Sets `creatorAdminId = admin1_id`, `firstVerifiedAt = NOW()`, status `StatementStatus.PENDING_VERIFICATION`. |
+| **`US-084`** | **Enforce Anti-Self-Approval**<br/>*As a System, I want to reject attempts by the drafting admin to provide the second verification.* | ``SYS`` | 5 | 🟢 `DONE` | Second Verification Guard<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L79-L87) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L270-L305) | **Two-Person Anti-Self-Approval Invariant:** Database check constraint `first_verified_by <> second_verified_by`. Rejects with HTTP 403. |
+| **`US-085`** | **Second Admin Verifies Statement**<br/>*As a Second Admin, I want to review and approve the draft statement to complete audit verification.* | ``ADM`` | 5 | 🟢 `DONE` | `POST /api/v1/admin/statements/:id/verify`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L80-L87) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L310-L355) | Validates `current_admin_id != creatorAdminId`. Updates status to `StatementStatus.VERIFIED`. |
+| **`US-086`** | **Admin Publishes Verified Statement**<br/>*As an Admin, I want to release the dual-verified statement to the corporate client portal.* | ``ADM`` | 3 | 🟢 `DONE` | `POST /api/v1/admin/statements/:id/publish`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L89-L97) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L360-L400) | Only statements with status `VERIFIED` can be published. Status changes to `PUBLISHED`. Emits email alert. |
+| **`US-087`** | **Company Views Published Statement**<br/>*As a B2B Partner, I want to view verified monthly billing statements and tax summaries.* | ``CMP`` | 3 | 🟡 `PARTIAL` | `GET /api/v1/company/statements`<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L45-L50) | [`TripHistoryPage.tsx`](../../b2b-portal/src/pages/TripHistoryPage.tsx#L155-L195) | Verified statements queryable; dedicated B2B billing statements ledger view in client portal is partial. |
 | **`US-088`** | **Download Detailed Excel Audit Sheet**<br/>*As a B2B Partner, I want to export multi-tab Excel workbooks with order legs and tax breakdowns.* | ``CMP`` | 3 | ⚪ `BACKLOG` | Excel Workbook Generator<br/>*Deferred to Phase 2* | Excel Export Button<br/>*Deferred to Phase 2* | **Phase 2 Deferral:** Basic CSV export exists; rich multi-tab formatted Excel sheet (`.xlsx`) generation is deferred. |
-| **`US-089`** | **Billing Issues & Discrepancies**<br/>*As an Admin, I want to detect orders where freight pricing differs from contractual split rules.* | ``ADM`` | 5 | 🟢 `DONE` | `GET /api/v1/admin/reports/billing-issues`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L29-L41) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L60-L110) | Flags orders missing invoices, unallocated driver splits, or rate discrepancies. |
-| **`US-090`** | **Driver Delay Report**<br/>*As an Admin, I want to identify trips exceeding calculated ETA thresholds.* | ``ADM`` | 5 | 🟢 `DONE` | `GET /api/v1/admin/reports/driver-delays`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L43-L49) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L115-L165) | Compares actual delivery timestamps against estimated ETAs with delay minutes. |
-| **`US-091`** | **Client Order Volume & Success Rate**<br/>*As an Admin, I want to track corporate partner booking frequency, cancellations, and delivery rates.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/client-performance`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L51-L69) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L170-L220) | Aggregates monthly order volume, revenue per corporate account, and fulfillment rates. |
-| **`US-092`** | **Driver Payout & Earnings Report**<br/>*As an Admin, I want an audit report of driver earnings, wallet credits, and cash adjustments.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/driver-payouts`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L71-L77) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L225-L270) | Itemizes gross freight earnings, platform commissions, and net driver credits. |
-| **`US-093`** | **Central Trip Report Dashboard**<br/>*As an Admin, I want a centralized summary of all executed trips filterable by date and status.* | ``ADM`` | 5 | 🟢 `DONE` | `GET /api/v1/admin/reports/trips-summary`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L79-L91) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L275-L325) | Auto-refreshing grid with daily, weekly, and custom calendar date range filters. |
-| **`US-094`** | **Orders by Status & Source Report**<br/>*As an Admin, I want to analyze intake channels (B2B Portal vs Phone Intake).* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/orders-summary`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L94-L111) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L330-L375) | Tracks digital adoption percentage (`B2B_PORTAL` vs `PHONE_WHATSAPP`). |
-| **`US-095`** | **Driver Staff Work Report**<br/>*As an Admin, I want to audit driver duty hours, completed trips, and rest compliance.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/driver-work-activity`<br/>[`admin-reports.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L114-L132) | [`ReportsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L380-L425) | Calculates total online duty hours, active transit time, and trip completion rate. |
-| **`US-096`** | **In-App Real-Time WebSocket Alerts**<br/>*As a System, I want to stream live order alerts to admin dashboards via WebSockets.* | ``SYS`` | 3 | ⚪ `BACKLOG` | WebSocket Gateway Hub<br/>*Deferred to Phase 2* | Live Notification Toast<br/>[`ToastContainer.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Components/Ui/ToastContainer.tsx#L20-L65) | **Phase 2 Deferral:** Admin web panel currently synchronizes state via TanStack React Query polling. WebSocket server is deferred. |
-| **`US-097`** | **Driver FCM Push Notifications**<br/>*As a Driver, I want high-priority push notifications when new trips are assigned to me.* | ``DRV`` | 5 | 🟡 `PARTIAL` | FCM Push Dispatch Service<br/>[`driver-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | FCM Background Handler<br/>[`main.dart`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/lib/main.dart#L30-L75) | Flutter client configured with Firebase push listeners; automated backend dispatch worker is stubbed in local dev. |
-| **`US-098`** | **Transactional Email Alerts**<br/>*As a B2B Partner, I want email confirmation when shipments are dispatched and statements are published.* | ``CMP`` | 3 | 🟡 `PARTIAL` | `shared/utils/email.util.ts`<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L26-L93) | Client Portal Inbox<br/>[`CompanyDashboardPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/b2b-portal/src/pages/CompanyDashboardPage.tsx#L45-L95) | Brevo SMTP integration active for password resets and statements; full shipment milestone templates are partial. |
+| **`US-089`** | **Billing Issues & Discrepancies**<br/>*As an Admin, I want to detect orders where freight pricing differs from contractual split rules.* | ``ADM`` | 5 | 🟢 `DONE` | `GET /api/v1/admin/reports/billing-issues`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L29-L41) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L60-L110) | Flags orders missing invoices, unallocated driver splits, or rate discrepancies. |
+| **`US-090`** | **Driver Delay Report**<br/>*As an Admin, I want to identify trips exceeding calculated ETA thresholds.* | ``ADM`` | 5 | 🟢 `DONE` | `GET /api/v1/admin/reports/driver-delays`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L43-L49) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L115-L165) | Compares actual delivery timestamps against estimated ETAs with delay minutes. |
+| **`US-091`** | **Client Order Volume & Success Rate**<br/>*As an Admin, I want to track corporate partner booking frequency, cancellations, and delivery rates.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/client-performance`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L51-L69) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L170-L220) | Aggregates monthly order volume, revenue per corporate account, and fulfillment rates. |
+| **`US-092`** | **Driver Payout & Earnings Report**<br/>*As an Admin, I want an audit report of driver earnings, wallet credits, and cash adjustments.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/driver-payouts`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L71-L77) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L225-L270) | Itemizes gross freight earnings, platform commissions, and net driver credits. |
+| **`US-093`** | **Central Trip Report Dashboard**<br/>*As an Admin, I want a centralized summary of all executed trips filterable by date and status.* | ``ADM`` | 5 | 🟢 `DONE` | `GET /api/v1/admin/reports/trips-summary`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L79-L91) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L275-L325) | Auto-refreshing grid with daily, weekly, and custom calendar date range filters. |
+| **`US-094`** | **Orders by Status & Source Report**<br/>*As an Admin, I want to analyze intake channels (B2B Portal vs Phone Intake).* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/orders-summary`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L94-L111) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L330-L375) | Tracks digital adoption percentage (`B2B_PORTAL` vs `PHONE_WHATSAPP`). |
+| **`US-095`** | **Driver Staff Work Report**<br/>*As an Admin, I want to audit driver duty hours, completed trips, and rest compliance.* | ``ADM`` | 3 | 🟢 `DONE` | `GET /api/v1/admin/reports/driver-work-activity`<br/>[`admin-reports.routes.ts`](../../backend/src/modules/admin-reports/routes/admin-reports.routes.ts#L114-L132) | [`ReportsPage.tsx`](../../admin-panel/src/Features/Reports/Pages/ReportsPage.tsx#L380-L425) | Calculates total online duty hours, active transit time, and trip completion rate. |
+| **`US-096`** | **In-App Real-Time WebSocket Alerts**<br/>*As a System, I want to stream live order alerts to admin dashboards via WebSockets.* | ``SYS`` | 3 | ⚪ `BACKLOG` | WebSocket Gateway Hub<br/>*Deferred to Phase 2* | Live Notification Toast<br/>[`ToastContainer.tsx`](../../admin-panel/src/Components/Ui/ToastContainer.tsx#L20-L65) | **Phase 2 Deferral:** Admin web panel currently synchronizes state via TanStack React Query polling. WebSocket server is deferred. |
+| **`US-097`** | **Driver FCM Push Notifications**<br/>*As a Driver, I want high-priority push notifications when new trips are assigned to me.* | ``DRV`` | 5 | 🟡 `PARTIAL` | FCM Push Dispatch Service<br/>[`driver-trips.routes.ts`](../../backend/src/modules/driver-trips/routes/driver-trips.routes.ts#L6-L20) | FCM Background Handler<br/>[`main.dart`](../../driver_app/lib/main.dart#L30-L75) | Flutter client configured with Firebase push listeners; automated backend dispatch worker is stubbed in local dev. |
+| **`US-098`** | **Transactional Email Alerts**<br/>*As a B2B Partner, I want email confirmation when shipments are dispatched and statements are published.* | ``CMP`` | 3 | 🟡 `PARTIAL` | `shared/utils/email.util.ts`<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L26-L93) | Client Portal Inbox<br/>[`CompanyDashboardPage.tsx`](../../b2b-portal/src/pages/CompanyDashboardPage.tsx#L45-L95) | Brevo SMTP integration active for password resets and statements; full shipment milestone templates are partial. |
 | **`US-099`** | **Fallback SMS Gateway Alerts**<br/>*As a Driver, I want SMS dispatch alerts when driving in areas with poor mobile data coverage.* | ``DRV`` | 3 | ⚪ `BACKLOG` | SMS Gateway Integration<br/>*Deferred to Phase 2* | Mobile SMS Receiver<br/>*Deferred to Phase 2* | **Phase 2 Deferral:** External SMS gateway provider (Twilio / Fast2SMS) is designated P2 in the PRD. Stored in dev mocks. |
-| **`US-100`** | **Audit Commission Split Changes**<br/>*As a Super Admin, I want an immutable audit trail whenever a company's payout split is revised.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Audit Trail Engine<br/>[`companies.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/routes/companies.routes.ts#L82-L91) | [`AdminManagementPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/AdminManagement/Pages/AdminManagementPage.tsx#L70-L120) | Database logs actor ID, company ID, old split, new split, and timestamp. Visual compliance log viewer in UI is partial. |
-| **`US-101`** | **Audit Commercial Amount Changes**<br/>*As a Super Admin, I want every manual freight price override recorded with a mandatory reason.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Audit Trail Engine<br/>[`admin-orders.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L91-L96) | [`OrdersPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Captures actor ID, order ID, previous price, updated price, and justification. UI price revision history timeline is partial. |
-| **`US-102`** | **Audit Driver Reassignments**<br/>*As a Super Admin, I want to track dispatch desk driver reassignments to detect operational bias.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Audit Trail Engine<br/>[`admin-trips.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L225-L270) | Records original driver, newly assigned driver, reason, and admin ID. Visual reassignment audit widget in UI is partial. |
-| **`US-103`** | **Audit Statement Verifications**<br/>*As a Super Admin, I want immutable timestamps and digital signatures of both invoice verifiers.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Invoicing Verification Service<br/>[`admin-statements.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L70-L87) | [`InvoicesPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L405-L450) | Recorded in `Statement` (table `statements`) and `AuditLog`. Formal compliance certificate export is partial. |
-| **`US-104`** | **Audit Trip Recovery Actions**<br/>*As a Super Admin, I want an audit record of every breakdown interruption and rescue trip dispatch.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Recovery Audit Engine<br/>[`admin-recovery.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L30-L81) | [`LiveMonitorPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L405-L450) | Logs breakdown reason, original vehicle, and replacement driver ID. Visual incident graph in UI is partial. |
-| **`US-105`** | **Protect Sensitive Object Storage**<br/>*As a System, I want KYC documents and driver photos stored in private buckets served via expiring presigned links.* | ``SYS`` | 5 | 🟡 `PARTIAL` | Object Storage Utility<br/>[`driver-onboarding.routes.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L130-L160) | [`DriverOnboardingPage.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L235-L280) | Presigned URL generator implemented with 15-minute expiration; production S3 bucket IAM zero-public-access policy is simulated locally. |
+| **`US-100`** | **Audit Commission Split Changes**<br/>*As a Super Admin, I want an immutable audit trail whenever a company's payout split is revised.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Audit Trail Engine<br/>[`companies.routes.ts`](../../backend/src/modules/admin-company-management/routes/companies.routes.ts#L82-L91) | [`AdminManagementPage.tsx`](../../admin-panel/src/Features/AdminManagement/Pages/AdminManagementPage.tsx#L70-L120) | Database logs actor ID, company ID, old split, new split, and timestamp. Visual compliance log viewer in UI is partial. |
+| **`US-101`** | **Audit Commercial Amount Changes**<br/>*As a Super Admin, I want every manual freight price override recorded with a mandatory reason.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Audit Trail Engine<br/>[`admin-orders.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-orders.routes.ts#L91-L96) | [`OrdersPage.tsx`](../../admin-panel/src/Features/Orders/Pages/OrdersPage.tsx#L30-L80) | Captures actor ID, order ID, previous price, updated price, and justification. UI price revision history timeline is partial. |
+| **`US-102`** | **Audit Driver Reassignments**<br/>*As a Super Admin, I want to track dispatch desk driver reassignments to detect operational bias.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Audit Trail Engine<br/>[`admin-trips.routes.ts`](../../backend/src/modules/admin-orders/routes/admin-trips.routes.ts#L25-L35) | [`TripsPage.tsx`](../../admin-panel/src/Features/Trips/Pages/TripsPage.tsx#L225-L270) | Records original driver, newly assigned driver, reason, and admin ID. Visual reassignment audit widget in UI is partial. |
+| **`US-103`** | **Audit Statement Verifications**<br/>*As a Super Admin, I want immutable timestamps and digital signatures of both invoice verifiers.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Invoicing Verification Service<br/>[`admin-statements.routes.ts`](../../backend/src/modules/admin-statements/routes/admin-statements.routes.ts#L70-L87) | [`InvoicesPage.tsx`](../../admin-panel/src/Features/Invoices/Pages/InvoicesPage.tsx#L405-L450) | Recorded in `Statement` (table `statements`) and `AuditLog`. Formal compliance certificate export is partial. |
+| **`US-104`** | **Audit Trip Recovery Actions**<br/>*As a Super Admin, I want an audit record of every breakdown interruption and rescue trip dispatch.* | ``SAD`` | 3 | 🟡 `PARTIAL` | Recovery Audit Engine<br/>[`admin-recovery.routes.ts`](../../backend/src/modules/admin-recovery/routes/admin-recovery.routes.ts#L30-L81) | [`LiveMonitorPage.tsx`](../../admin-panel/src/Features/Telemetry/Pages/LiveMonitorPage.tsx#L405-L450) | Logs breakdown reason, original vehicle, and replacement driver ID. Visual incident graph in UI is partial. |
+| **`US-105`** | **Protect Sensitive Object Storage**<br/>*As a System, I want KYC documents and driver photos stored in private buckets served via expiring presigned links.* | ``SYS`` | 5 | 🟡 `PARTIAL` | Object Storage Utility<br/>[`driver-onboarding.routes.ts`](../../backend/src/modules/driver-onboarding/routes/driver-onboarding.routes.ts#L130-L160) | [`DriverOnboardingPage.tsx`](../../admin-panel/src/Features/Drivers/Pages/DriverOnboardingPage.tsx#L235-L280) | Presigned URL generator implemented with 15-minute expiration; production S3 bucket IAM zero-public-access policy is simulated locally. |
 
 ---
 
@@ -444,9 +450,9 @@ This section contains the exhaustive, production-grade technical specification f
 ### EPIC-01 — Authentication & Access Control (AUTH)
 
 **Parent Domain:** Authentication & Access Control (AUTH)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/auth/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/)  
-**Controller Path:** [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts)  
-**Service Path:** [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/auth/`](../../backend/src/modules/auth/)  
+**Controller Path:** [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts)  
+**Service Path:** [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts)  
 **Normalized Prisma Models:** `Admin`, `Company`, `Driver`, `RefreshToken`, `User`  
 
 #### Domain Objective & Operational Architecture
@@ -501,8 +507,8 @@ The authentication module manages identity verification and access control for t
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/auth/login`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | Bcrypt password hash comparison (work factor 12); JWT signed with role `ADMIN`; IP-based and account-based rate limit of 5 failed attempts per 15 minutes. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin secure login for Bangalore road freight. |
@@ -594,8 +600,8 @@ And the error response states "Account locked due to excessive failed attempts. 
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/company/auth/login`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | JWT payload strictly binds immutable `company_id`; rejected if company status is not `ACTIVE`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of b2b company login for Bangalore road freight. |
@@ -674,8 +680,8 @@ And the response message states "Company account suspended. Please contact HireD
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver-auth/login`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | Mobile-first authentication; PIN stored as bcrypt hash; returns active shift state and ongoing trip reference upon successful authentication. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver phone & pin auth for Bangalore road freight. |
@@ -756,8 +762,8 @@ Then the server returns HTTP 429 Too Many Requests with retry header "Retry-Afte
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/auth/refresh`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | Refresh tokens rotated upon every use; old refresh token immediately invalidated; token reuse triggers instant session tree revocation. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of silent jwt token refresh for Bangalore road freight. |
@@ -817,8 +823,8 @@ And returns HTTP 401 Unauthorized
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/auth/logout`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | Session token deleted from Redis; clear-cookie header dispatched to browser. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of universal logout for Bangalore road freight. |
@@ -862,8 +868,8 @@ And returns HTTP 200 OK with status "Logged out successfully"
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/company/auth/forgot-password`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | Cryptographically random 256-bit token; 1-hour expiration; previous reset tokens automatically invalidated. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of company forgot password for Bangalore road freight. |
@@ -914,8 +920,8 @@ And all existing active sessions are terminated
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/driver-auth/reset-password`` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | 6-digit SMS OTP verified within 5-minute validity window; maximum 3 OTP retry attempts before 1-hour cooldown. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver pin reset for Bangalore road freight. |
@@ -962,8 +968,8 @@ And a fresh driver session token is returned
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Core Express Middleware` |
-| **Backend Controller** | [`auth.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/controllers/auth.controller.ts) |
-| **Backend Service** | [`auth.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/services/auth.service.ts) |
+| **Backend Controller** | [`auth.controller.ts`](../../backend/src/modules/auth/controllers/auth.controller.ts) |
+| **Backend Service** | [`auth.service.ts`](../../backend/src/modules/auth/services/auth.service.ts) |
 | **Prisma Database Models** | `Admin`, `Company`, `Driver`, `RefreshToken`, `User` |
 | **Security & Architecture Invariant** | Server-side tenant override; `company_id` injected exclusively from verified JWT claims into every database query, ignoring untrusted client parameters. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of tenant isolation middleware for Bangalore road freight. |
@@ -1008,9 +1014,9 @@ And logs a security audit warning if tampering is detected
 ### EPIC-02 — Super Admin & Account Governance (SA)
 
 **Parent Domain:** Super Admin Account Governance (SA)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/super-admin-management/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/)  
-**Controller Path:** [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts)  
-**Service Path:** [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/super-admin-management/`](../../backend/src/modules/super-admin-management/)  
+**Controller Path:** [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts)  
+**Service Path:** [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts)  
 **Normalized Prisma Models:** `Admin`, `AdminZone`, `AdminStatusAudit`, `User`  
 
 #### Domain Objective & Operational Architecture
@@ -1063,8 +1069,8 @@ The account governance module manages administrative roles, permissions, and acc
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/admins`` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `User` |
 | **Security & Architecture Invariant** | Normal Admins cannot create or deactivate other Admins; created with `is_super_admin = false`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of create normal admin for Bangalore road freight. |
@@ -1160,8 +1166,8 @@ Then the system returns HTTP 403 Forbidden with error "SUPER_ADMIN_REQUIRED"
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``PUT /api/v1/admin/admins/:id`` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `User` |
 | **Security & Architecture Invariant** | Updates strictly audited; cannot elevate an admin to Super Admin without explicit re-authentication check. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of edit admin profile for Bangalore road freight. |
@@ -1236,8 +1242,8 @@ Then the system returns HTTP 404 Not Found with message "Admin profile not found
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/admins/:id/status`` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `User` |
 | **Security & Architecture Invariant** | **Anti-Lockout Constraint:** The system rejects deactivation or privilege revocation if active Super Admin count would drop below 1 using an atomic database row lock. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of deactivate admin & anti-lockout for Bangalore road freight. |
@@ -1331,9 +1337,9 @@ And the account remains active and unchanged
 ### EPIC-03 — B2B Corporate Partner Management (COMP)
 
 **Parent Domain:** B2B Corporate Partner Management (COMP)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-company-management/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/)  
-**Controller Path:** [`companies.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/companies.controller.ts)  
-**Service Path:** [`companies.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/companies.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-company-management/`](../../backend/src/modules/admin-company-management/)  
+**Controller Path:** [`companies.controller.ts`](../../backend/src/modules/admin-company-management/controllers/companies.controller.ts)  
+**Service Path:** [`companies.service.ts`](../../backend/src/modules/admin-company-management/services/companies.service.ts)  
 **Normalized Prisma Models:** `Company`, `Order`, `Statement`  
 
 #### Domain Objective & Operational Architecture
@@ -1380,8 +1386,8 @@ The corporate partner management module administers commercial customer accounts
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/companies`` |
-| **Backend Controller** | [`companies.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
-| **Backend Service** | [`companies.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/companies.service.ts) |
+| **Backend Controller** | [`companies.controller.ts`](../../backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
+| **Backend Service** | [`companies.service.ts`](../../backend/src/modules/admin-company-management/services/companies.service.ts) |
 | **Prisma Database Models** | `Company`, `Order`, `Statement` |
 | **Security & Architecture Invariant** | Validates corporate legal name, 15-character GSTIN regex `^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$`, creates company and primary SPOC user within a single atomic database transaction. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of create company profile for Bangalore road freight. |
@@ -1481,8 +1487,8 @@ Then the system returns HTTP 409 Conflict with message "A corporate account with
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/companies/:id`` |
-| **Backend Controller** | [`companies.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
-| **Backend Service** | [`companies.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/companies.service.ts) |
+| **Backend Controller** | [`companies.controller.ts`](../../backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
+| **Backend Service** | [`companies.service.ts`](../../backend/src/modules/admin-company-management/services/companies.service.ts) |
 | **Prisma Database Models** | `Company`, `Order`, `Statement` |
 | **Security & Architecture Invariant** | Updates to legal corporate name or GSTIN generate audit records recording actor ID and business rationale. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of edit company details for Bangalore road freight. |
@@ -1537,8 +1543,8 @@ And the endpoint returns HTTP 200 OK
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/companies/:id/status`` |
-| **Backend Controller** | [`companies.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
-| **Backend Service** | [`companies.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/companies.service.ts) |
+| **Backend Controller** | [`companies.controller.ts`](../../backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
+| **Backend Service** | [`companies.service.ts`](../../backend/src/modules/admin-company-management/services/companies.service.ts) |
 | **Prisma Database Models** | `Company`, `Order`, `Statement` |
 | **Security & Architecture Invariant** | Suspended companies cannot submit new orders; active ongoing trips continue to fulfillment without interruption. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of deactivate company for Bangalore road freight. |
@@ -1593,8 +1599,8 @@ And the ongoing delivery trip proceeds normally to completion and OTP closure
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/companies/:id/splits`` |
-| **Backend Controller** | [`companies.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
-| **Backend Service** | [`companies.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/companies.service.ts) |
+| **Backend Controller** | [`companies.controller.ts`](../../backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
+| **Backend Service** | [`companies.service.ts`](../../backend/src/modules/admin-company-management/services/companies.service.ts) |
 | **Prisma Database Models** | `Company`, `Order`, `Statement` |
 | **Security & Architecture Invariant** | Exact sum constraint: `driver_share_pct + hired_share_pct = 100.00%`. Enforced at database level via check constraint. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of set initial payout split for Bangalore road freight. |
@@ -1671,8 +1677,8 @@ And error code "INVALID_SPLIT_PERCENTAGE_SUM" is returned
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/companies/:id/splits`` |
-| **Backend Controller** | [`companies.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
-| **Backend Service** | [`companies.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/services/companies.service.ts) |
+| **Backend Controller** | [`companies.controller.ts`](../../backend/src/modules/admin-company-management/controllers/companies.controller.ts) |
+| **Backend Service** | [`companies.service.ts`](../../backend/src/modules/admin-company-management/services/companies.service.ts) |
 | **Prisma Database Models** | `Company`, `Order`, `Statement` |
 | **Security & Architecture Invariant** | Historical settled trips and completed orders retain immutable snapshot splits; new split takes effect exclusively on orders created on or after `effective_from`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of forward-looking rate updates for Bangalore road freight. |
@@ -1732,9 +1738,9 @@ And orders created on or after November 1st automatically apply the 75/25 split
 ### EPIC-04 — Driver Onboarding, Identity & KYC (DRV)
 
 **Parent Domain:** Driver Onboarding, Identity & KYC (DRV)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-onboarding/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/)  
-**Controller Path:** [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts)  
-**Service Path:** [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-onboarding/`](../../backend/src/modules/driver-onboarding/)  
+**Controller Path:** [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts)  
+**Service Path:** [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts)  
 **Normalized Prisma Models:** `Driver`, `DriverDocument`, `DriverBankAccount`  
 
 #### Domain Objective & Operational Architecture
@@ -1790,8 +1796,8 @@ The driver onboarding and identity verification module manages candidate intake,
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver-onboarding/register`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Profile created with status `KYC_PENDING`; duty switch disabled. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver self-registration for Bangalore road freight. |
@@ -1846,8 +1852,8 @@ And an authentication token is issued directing the user to the KYC upload scree
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/driver-onboarding`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Generates a temporary 4-digit PIN dispatched via SMS; sets initial status `KYC_PENDING`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin manually creates driver for Bangalore road freight. |
@@ -1904,8 +1910,8 @@ And an audit record logs the creation by Admin ID
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver-onboarding/documents`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Requires all 4 distinct document types: `DRIVING_LICENSE`, `AADHAAR_CARD`, `PCC`, and `PORTRAIT`. Client-side compression strictly enforces file size $< 1.5\text{MB}$ JPEG. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of upload 4-doc kyc dossier for Bangalore road freight. |
@@ -1968,8 +1974,8 @@ And error code "MISSING_REQUIRED_DOCUMENT: PCC" is returned
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/drivers/kyc-pending`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Pre-signed S3 URLs generated on-the-fly with 15-minute expiration to preserve PII confidentiality. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin kyc triage queue for Bangalore road freight. |
@@ -2027,8 +2033,8 @@ And clicking a driver displays all 4 documents in high resolution with expiry da
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/drivers/:id/approve`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Transitions `drivers.status = 'ACTIVE'`; stamps `kyc_verified_at = NOW()` and `verified_by_admin_id`; broadcasts activation notification. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of 1-click driver activation for Bangalore road freight. |
@@ -2088,8 +2094,8 @@ And the driver mobile app unlocks the Online/Offline duty toggle
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/drivers/:id/suspend`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Driver status set to `SUSPENDED`; duty status forced to `OFFLINE`; ongoing Redis geospatial entry removed; future assigned trips flagged for reassignment. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver suspension / deactivation for Bangalore road freight. |
@@ -2145,8 +2151,8 @@ And the driver receives a push notification explaining the suspension
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/drivers`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Multi-attribute filtering across status (`ACTIVE`, `SUSPENDED`, `KYC_PENDING`), duty state (`ONLINE`, `OFFLINE`), vehicle type, and search queries (name, phone, licence). |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver directory & filters for Bangalore road freight. |
@@ -2201,8 +2207,8 @@ And shows their assigned vehicle class and last active ping timestamp
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``PUT /api/v1/driver-onboarding/documents/:id`` |
-| **Backend Controller** | [`driver-onboarding.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
-| **Backend Service** | [`driver-onboarding.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
+| **Backend Controller** | [`driver-onboarding.controller.ts`](../../backend/src/modules/driver-onboarding/controllers/driver-onboarding.controller.ts) |
+| **Backend Service** | [`driver-onboarding.service.ts`](../../backend/src/modules/driver-onboarding/services/driver-onboarding.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverDocument`, `DriverBankAccount` |
 | **Security & Architecture Invariant** | Granular document status; only documents marked `REJECTED` require re-upload; previously approved documents remain verified. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of re-upload rejected documents for Bangalore road freight. |
@@ -2243,9 +2249,9 @@ And the dossier re-enters the Admin review queue
 ### EPIC-05 — Driver Shift Availability & Calendar Management (AVAIL)
 
 **Parent Domain:** Driver Shift Availability & Calendar (AVAIL)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-availability/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/)  
-**Controller Path:** [`driver-availability.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/controllers/driver-availability.controller.ts)  
-**Service Path:** [`driver-availability.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/services/driver-availability.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-availability/`](../../backend/src/modules/driver-availability/)  
+**Controller Path:** [`driver-availability.controller.ts`](../../backend/src/modules/driver-availability/controllers/driver-availability.controller.ts)  
+**Service Path:** [`driver-availability.service.ts`](../../backend/src/modules/driver-availability/services/driver-availability.service.ts)  
 **Normalized Prisma Models:** `DriverAvailability`, `Driver`  
 
 #### Domain Objective & Operational Architecture
@@ -2287,8 +2293,8 @@ The driver availability module manages immediate operational duty states and adv
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver/status`` |
-| **Backend Controller** | [`driver-availability.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) |
-| **Backend Service** | [`driver-availability.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/services/driver-availability.service.ts) |
+| **Backend Controller** | [`driver-availability.controller.ts`](../../backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) |
+| **Backend Service** | [`driver-availability.service.ts`](../../backend/src/modules/driver-availability/services/driver-availability.service.ts) |
 | **Prisma Database Models** | `DriverAvailability`, `Driver` |
 | **Security & Architecture Invariant** | Only drivers with `status = 'ACTIVE'` can go Online; going Online writes to Redis geospatial index `drivers:online`; going Offline immediately purges the geospatial index. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of duty toggle (online/offline) for Bangalore road freight. |
@@ -2374,8 +2380,8 @@ And returns HTTP 200 OK
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/driver/availability`` |
-| **Backend Controller** | [`driver-availability.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) |
-| **Backend Service** | [`driver-availability.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/services/driver-availability.service.ts) |
+| **Backend Controller** | [`driver-availability.controller.ts`](../../backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) |
+| **Backend Service** | [`driver-availability.service.ts`](../../backend/src/modules/driver-availability/services/driver-availability.service.ts) |
 | **Prisma Database Models** | `DriverAvailability`, `Driver` |
 | **Security & Architecture Invariant** | Driver can set date-level availability up to 30 days ahead; upserts records into `driver_availability`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of calendar availability for Bangalore road freight. |
@@ -2457,8 +2463,8 @@ And message "Availability can only be configured up to 30 days in advance."
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/dispatch`` |
-| **Backend Controller** | [`driver-availability.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) |
-| **Backend Service** | [`driver-availability.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/services/driver-availability.service.ts) |
+| **Backend Controller** | [`driver-availability.controller.ts`](../../backend/src/modules/driver-availability/controllers/driver-availability.controller.ts) |
+| **Backend Service** | [`driver-availability.service.ts`](../../backend/src/modules/driver-availability/services/driver-availability.service.ts) |
 | **Prisma Database Models** | `DriverAvailability`, `Driver` |
 | **Security & Architecture Invariant** | Dispatch query filters out unavailable drivers; assignment API verifies date availability before binding driver to a trip. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of assignment hard block & conflicts for Bangalore road freight. |
@@ -2519,9 +2525,9 @@ WHERE driver_id = $driver_id
 ### EPIC-06 — Commercial Vehicle Management & Conflict Prevention (VEH)
 
 **Parent Domain:** Commercial Vehicle Management (VEH)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/company-vehicles/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/)  
-**Controller Path:** [`company-vehicles.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts)  
-**Service Path:** [`company-vehicles.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/services/company-vehicles.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/company-vehicles/`](../../backend/src/modules/company-vehicles/)  
+**Controller Path:** [`company-vehicles.controller.ts`](../../backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts)  
+**Service Path:** [`company-vehicles.service.ts`](../../backend/src/modules/company-vehicles/services/company-vehicles.service.ts)  
 **Normalized Prisma Models:** `CompanyVehicle`, `Company`, `Driver`  
 
 #### Domain Objective & Operational Architecture
@@ -2564,8 +2570,8 @@ The commercial vehicle management module maintains fleet asset records, operatio
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/company/vehicles`` |
-| **Backend Controller** | [`company-vehicles.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) |
-| **Backend Service** | [`company-vehicles.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/services/company-vehicles.service.ts) |
+| **Backend Controller** | [`company-vehicles.controller.ts`](../../backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) |
+| **Backend Service** | [`company-vehicles.service.ts`](../../backend/src/modules/company-vehicles/services/company-vehicles.service.ts) |
 | **Prisma Database Models** | `CompanyVehicle`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | Validates vehicle plate regex (e.g., `^[A-Z]{2}[0-9]{2}[A-Z]{1,2}[0-9]{4}$`), standard vehicle class enum, and payload capacity $\ge 100\text{ kg}$. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver adds vehicle for Bangalore road freight. |
@@ -2654,8 +2660,8 @@ Then the system returns HTTP 409 Conflict with message "A vehicle with this lice
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``PATCH /api/v1/company/vehicles/:id`` |
-| **Backend Controller** | [`company-vehicles.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) |
-| **Backend Service** | [`company-vehicles.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/services/company-vehicles.service.ts) |
+| **Backend Controller** | [`company-vehicles.controller.ts`](../../backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) |
+| **Backend Service** | [`company-vehicles.service.ts`](../../backend/src/modules/company-vehicles/services/company-vehicles.service.ts) |
 | **Prisma Database Models** | `CompanyVehicle`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | Driver can only edit vehicles owned by their profile (`WHERE driver_id = :currentDriverId`); plate number alterations restricted if active trips exist. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver edits vehicle for Bangalore road freight. |
@@ -2716,8 +2722,8 @@ Then the system returns HTTP 403 Forbidden with error "FORBIDDEN_VEHICLE_ACCESS"
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Dispatch Assignment Guard` |
-| **Backend Controller** | [`company-vehicles.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) |
-| **Backend Service** | [`company-vehicles.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/services/company-vehicles.service.ts) |
+| **Backend Controller** | [`company-vehicles.controller.ts`](../../backend/src/modules/company-vehicles/controllers/company-vehicles.controller.ts) |
+| **Backend Service** | [`company-vehicles.service.ts`](../../backend/src/modules/company-vehicles/services/company-vehicles.service.ts) |
 | **Prisma Database Models** | `CompanyVehicle`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | Assignment transaction checks active trips table; rejects assignment if vehicle is currently linked to any trip with status `ASSIGNED` or `ONGOING`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of prevent vehicle double assignment for Bangalore road freight. |
@@ -2787,9 +2793,9 @@ FOR UPDATE;
 ### EPIC-07 — Commercial Order Intake & Management (ORD)
 
 **Parent Domain:** Commercial Order Intake & Pricing (ORD)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/company-trip-requests/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/)  
-**Controller Path:** [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts)  
-**Service Path:** [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/company-trip-requests/`](../../backend/src/modules/company-trip-requests/)  
+**Controller Path:** [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts)  
+**Service Path:** [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts)  
 **Normalized Prisma Models:** `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact`  
 
 #### Domain Objective & Operational Architecture
@@ -2842,8 +2848,8 @@ The commercial order management module governs multi-channel demand intake, oper
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/company/trip-requests`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Order initialized with `status = 'RECEIVED'`; `intake_channel = 'PORTAL'`; `company_id` injected from authenticated JWT. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of b2b self-service order creation for Bangalore road freight. |
@@ -2919,8 +2925,8 @@ And returns error "Scheduled pickup time must be at least 30 minutes in the futu
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Admin selects target company; sets `intake_channel = 'PHONE'`; records `created_by_admin_id`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin phone/whatsapp order intake for Bangalore road freight. |
@@ -2985,8 +2991,8 @@ And the endpoint returns HTTP 201 Created
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/orders/triage`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Real-time inbox displaying pending orders sorted by scheduled pickup time; auto-refreshes via WebSocket subscriptions. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin orders triage inbox for Bangalore road freight. |
@@ -3042,8 +3048,8 @@ And provides quick actions for "Inspect & Accept" or "Reject"
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/orders/:id`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Displays comprehensive order metadata, route distance calculation, and company contract details. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of order detail inspection for Bangalore road freight. |
@@ -3100,8 +3106,8 @@ And shows special cargo handling notes, contact phone numbers, and company credi
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/accept`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Atomic database transaction: Transitions Order `RECEIVED -> ACCEPTED`; sets `commercial_amount`; creates child Trip record with `trip_number = 1`, `status = 'UNASSIGNED'`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin order acceptance & pricing for Bangalore road freight. |
@@ -3177,8 +3183,8 @@ COMMIT;
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/reject`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Order transitions to `REJECTED`; mandatory non-empty reason; sends email notification to corporate client SPOC. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin order rejection for Bangalore road freight. |
@@ -3240,8 +3246,8 @@ And error "Mandatory rejection reason must be provided."
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/company/trip-requests`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Multi-tenant query enforcement; strictly filtered by `WHERE company_id = :authCompanyId`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of company views own orders for Bangalore road freight. |
@@ -3296,8 +3302,8 @@ And all orders belonging to Company B are completely excluded
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Delivery Handshake Service` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Automatically executed within the atomic trip closure transaction when destination OTP is verified; stamps `completed_at = NOW()`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of order completion closure for Bangalore road freight. |
@@ -3340,8 +3346,8 @@ And emits an event "order:completed" to the client portal
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/orders/:id/fare`` |
-| **Backend Controller** | [`company-trip-requests.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
-| **Backend Service** | [`company-trip-requests.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
+| **Backend Controller** | [`company-trip-requests.controller.ts`](../../backend/src/modules/company-trip-requests/controllers/company-trip-requests.controller.ts) |
+| **Backend Service** | [`company-trip-requests.service.ts`](../../backend/src/modules/company-trip-requests/services/company-trip-requests.service.ts) |
 | **Prisma Database Models** | `Order`, `OrderRoute`, `OrderFare`, `OrderVehicleRequirement`, `OrderContact` |
 | **Security & Architecture Invariant** | Requires mandatory audit reason; modification strictly locked once `is_invoiced = true`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of adjust commercial order amount for Bangalore road freight. |
@@ -3402,9 +3408,9 @@ And error code "ORDER_ALREADY_INVOICED_LOCKED" is returned
 ### EPIC-08 — Smart Dispatch & Driver Assignment (DISP)
 
 **Parent Domain:** Smart Dispatch & Driver Assignment (DISP)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-orders/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/)  
-**Controller Path:** [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts)  
-**Service Path:** [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-orders/`](../../backend/src/modules/admin-orders/)  
+**Controller Path:** [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts)  
+**Service Path:** [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts)  
 **Normalized Prisma Models:** `Order`, `Trip`, `Driver`, `CompanyVehicle`  
 
 #### Domain Objective & Operational Architecture
@@ -3459,8 +3465,8 @@ The smart dispatch and driver assignment module allocates verified drivers and s
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Order Acceptance Hook` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Driver`, `CompanyVehicle` |
 | **Security & Architecture Invariant** | Child Trip strictly references parent Order ID ($1:N$ model); attempt counter set to `trip_number = 1`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of initial trip creation for Bangalore road freight. |
@@ -3504,8 +3510,8 @@ And the trip appears in the Admin dispatch queue
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/dispatch`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Driver`, `CompanyVehicle` |
 | **Security & Architecture Invariant** | Validates that driver is `ACTIVE`, `ONLINE`, has no other `ASSIGNED` or `ONGOING` trip, and is marked available on scheduled date; dispatches FCM push notification. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of direct driver assignment for Bangalore road freight. |
@@ -3586,8 +3592,8 @@ WHERE id = $trip_id AND status = 'UNASSIGNED';
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/trips/:id/reassign`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Driver`, `CompanyVehicle` |
 | **Security & Architecture Invariant** | Allowed strictly while trip status is `ASSIGNED` (before `started_at` is stamped); preserves the existing Trip record; appends reassignment audit trail. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of reassign driver before start for Bangalore road freight. |
@@ -3655,8 +3661,8 @@ And error "CANNOT_REASSIGN_STARTED_TRIP: Must use Trip Interruption flow."
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/driver/trips`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Driver`, `CompanyVehicle` |
 | **Security & Architecture Invariant** | Direct assignment model (no decline button); assigned trip takes over mobile home dashboard. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver views assigned trip for Bangalore road freight. |
@@ -3720,8 +3726,8 @@ And hides any decline or reject button
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Maps Calculation Service` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Driver`, `CompanyVehicle` |
 | **Security & Architecture Invariant** | 60-second in-memory LRU cache per coordinate pair; if Maps API rate-limited or fails after 2000ms timeout, falls back to Haversine straight-line distance $\times 1.25$ road curvature factor. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of maps routing & eta with fallback for Bangalore road freight. |
@@ -3792,9 +3798,9 @@ And does not crash the dispatch process
 ### EPIC-09 — Trip Execution, Live Tracking & In-Transit Tracking (TRIP)
 
 **Parent Domain:** Trip Execution, Live Tracking & In-Transit Telemetry (TRIP)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-telemetry/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/)  
-**Controller Path:** [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts)  
-**Service Path:** [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-telemetry/`](../../backend/src/modules/admin-telemetry/)  
+**Controller Path:** [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts)  
+**Service Path:** [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts)  
 **Normalized Prisma Models:** `Trip`, `TripExecution`, `TripRoute`, `Driver`  
 
 #### Domain Objective & Operational Architecture
@@ -3837,8 +3843,8 @@ The trip execution lifecycle coordinates drivers, dispatchers, and corporate cli
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver/trips/:tripId/start-selfie/upload-url`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Camera capture compressed to < 1.5MB JPEG; tagged with client timestamp and GPS coordinates; validated against pickup geofence (500m). |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of pre-trip verification selfie for Bangalore road freight. |
@@ -3909,8 +3915,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver/trips/:id/start`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Transitions trip status `ASSIGNED -> ONGOING`; records `started_at = NOW()`; updates driver duty state to `IN_TRANSIT`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of slide-to-start trip handshake for Bangalore road freight. |
@@ -3996,8 +4002,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/admin/trips/live`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Auto-refreshing dashboard showing driver name, current ETA, last GPS ping age, and route progress bar. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin ongoing trips monitor for Bangalore road freight. |
@@ -4062,8 +4068,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/company/trip-requests/:id`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | 4 visual steps: Order Received -> Driver Assigned -> In Transit -> Delivery Complete. Shows driver contact number and vehicle plate once assigned. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of b2b live tracking stepper for Bangalore road freight. |
@@ -4140,8 +4146,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/admin/trips/:id/live tracking`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Driver mobile transmits GPS ping every 10 seconds; system triggers deviation alert if driver is > 2.5 km away from planned route corridor. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of gps live tracking & corridor alerts for Bangalore road freight. |
@@ -4207,8 +4213,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | ⚪ `BACKLOG` |
 | **Verified Route & Method** | `Offline Sync Ingest Worker` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Mobile app persists state transitions and expense submissions in encrypted SQLite queue; auto-replays upon network reconnection with idempotency keys. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver mobile offline queue for Bangalore road freight. |
@@ -4255,8 +4261,8 @@ Then the server returns the cached response with HTTP 200 without creating a dup
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``PATCH /api/v1/admin/trips/:id/vehicle`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Allowed only when replacement vehicle belongs to the same driver or is authorized by admin; logs vehicle replacement audit event. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of mid-transit vehicle replacement for Bangalore road freight. |
@@ -4315,8 +4321,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/admin/trips/:id/timeline`` |
-| **Backend Controller** | [`admin-telemetry.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
-| **Backend Service** | [`admin-telemetry.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
+| **Backend Controller** | [`admin-telemetry.controller.ts`](../../backend/src/modules/admin-telemetry/controllers/admin-telemetry.controller.ts) |
+| **Backend Service** | [`admin-telemetry.service.ts`](../../backend/src/modules/admin-telemetry/services/admin-telemetry.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripExecution`, `TripRoute`, `Driver` |
 | **Security & Architecture Invariant** | Renders an immutable chronological event timeline of all status changes, timestamps, and driver handoffs. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of full execution history view for Bangalore road freight. |
@@ -4367,9 +4373,9 @@ Content-Type: application/json
 ### EPIC-10 — In-Transit Expense Logging & Verification (EXP)
 
 **Parent Domain:** In-Transit Expense Logging & Audit (EXP)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-expenses/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/)  
-**Controller Path:** [`admin-expenses.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts)  
-**Service Path:** [`admin-expenses.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/services/admin-expenses.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-expenses/`](../../backend/src/modules/admin-expenses/)  
+**Controller Path:** [`admin-expenses.controller.ts`](../../backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts)  
+**Service Path:** [`admin-expenses.service.ts`](../../backend/src/modules/admin-expenses/services/admin-expenses.service.ts)  
 **Normalized Prisma Models:** `TripExpense`, `TripExpenseReceiptUpload`, `Trip`  
 
 #### Domain Objective & Operational Architecture
@@ -4406,8 +4412,8 @@ The in-transit expense subsystem captures, verifies, and settles out-of-pocket o
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver/trips/:id/expenses`` |
-| **Backend Controller** | [`admin-expenses.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) |
-| **Backend Service** | [`admin-expenses.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/services/admin-expenses.service.ts) |
+| **Backend Controller** | [`admin-expenses.controller.ts`](../../backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) |
+| **Backend Service** | [`admin-expenses.service.ts`](../../backend/src/modules/admin-expenses/services/admin-expenses.service.ts) |
 | **Prisma Database Models** | `TripExpense`, `TripExpenseReceiptUpload`, `Trip` |
 | **Security & Architecture Invariant** | Captures amount, category (`TOLL`, `PARKING`, `PERMIT`, `OTHER`), receipt image (< 1.5MB JPEG), and timestamp; strictly linked to active `ONGOING` Trip ID. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of log in-transit trip expense for Bangalore road freight. |
@@ -4502,8 +4508,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``PUT /api/v1/driver/trips/:tripId/expenses/:id`` |
-| **Backend Controller** | [`admin-expenses.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) |
-| **Backend Service** | [`admin-expenses.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/services/admin-expenses.service.ts) |
+| **Backend Controller** | [`admin-expenses.controller.ts`](../../backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) |
+| **Backend Service** | [`admin-expenses.service.ts`](../../backend/src/modules/admin-expenses/services/admin-expenses.service.ts) |
 | **Prisma Database Models** | `TripExpense`, `TripExpenseReceiptUpload`, `Trip` |
 | **Security & Architecture Invariant** | Expenses become immutable once trip status reaches `CLOSED`; editing permitted only while trip is `ONGOING`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of edit expense before trip close for Bangalore road freight. |
@@ -4571,8 +4577,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/admin/expenses`` |
-| **Backend Controller** | [`admin-expenses.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) |
-| **Backend Service** | [`admin-expenses.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/services/admin-expenses.service.ts) |
+| **Backend Controller** | [`admin-expenses.controller.ts`](../../backend/src/modules/admin-expenses/controllers/admin-expenses.controller.ts) |
+| **Backend Service** | [`admin-expenses.service.ts`](../../backend/src/modules/admin-expenses/services/admin-expenses.service.ts) |
 | **Prisma Database Models** | `TripExpense`, `TripExpenseReceiptUpload`, `Trip` |
 | **Security & Architecture Invariant** | Admin can approve, reject, or adjust expense amounts with mandatory audit notes; updates expense status to `APPROVED` or `REJECTED`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin trip expense audit for Bangalore road freight. |
@@ -4630,9 +4636,9 @@ Content-Type: application/json
 ### EPIC-11 — Order-Level OTP Handshake & Atomic Closure (OTP)
 
 **Parent Domain:** Order-Level OTP Handshake & Atomic Closure (OTP)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-trips/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/)  
-**Controller Path:** [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts)  
-**Service Path:** [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-trips/`](../../backend/src/modules/driver-trips/)  
+**Controller Path:** [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts)  
+**Service Path:** [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts)  
 **Normalized Prisma Models:** `Trip`, `TripClosure`, `Order`, `Driver`  
 
 #### Domain Objective & Operational Architecture
@@ -4676,8 +4682,8 @@ The destination handover and closure lifecycle enforces verified custody transfe
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Order Dispatch Hook` |
-| **Backend Controller** | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
-| **Backend Service** | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) |
+| **Backend Controller** | [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
+| **Backend Service** | [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripClosure`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Generated once per Order upon first assignment; stored as SHA-256 hash with salt in database; plaintext never persisted. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of generate secure order otp for Bangalore road freight. |
@@ -4730,8 +4736,8 @@ export function generateOrderOtp(): { rawOtp: string; hash: string; salt: string
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/company/trip-requests/:id/otp`` |
-| **Backend Controller** | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
-| **Backend Service** | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) |
+| **Backend Controller** | [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
+| **Backend Service** | [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripClosure`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Visible only to authorized corporate users of the owning company; masked to drivers and unauthorized parties. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of b2b partner views order otp for Bangalore road freight. |
@@ -4791,8 +4797,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/driver/trips/:tripId/close`` |
-| **Backend Controller** | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
-| **Backend Service** | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) |
+| **Backend Controller** | [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
+| **Backend Service** | [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripClosure`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Executed with pessimistic row lock `SELECT ... FOR UPDATE`; in 1 atomic SQL transaction: verifies OTP, sets Trip `CLOSED`, sets Order `COMPLETED`, calculates split, credits driver wallet. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver submits otp & atomic close for Bangalore road freight. |
@@ -4895,8 +4901,8 @@ COMMIT;
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/otp/regenerate`` |
-| **Backend Controller** | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
-| **Backend Service** | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) |
+| **Backend Controller** | [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
+| **Backend Service** | [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripClosure`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Invalidates previous OTP hash; generates fresh 6-digit Drop OTP; notifies corporate SPOC immediately via email/SMS. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin regenerates order otp for Bangalore road freight. |
@@ -4954,8 +4960,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Recovery Dispatch Engine` |
-| **Backend Controller** | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
-| **Backend Service** | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) |
+| **Backend Controller** | [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
+| **Backend Service** | [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripClosure`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Order-level OTP invariant: Trip #2 and Trip #3 inherit parent `orders.delivery_otp_hash` directly. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of preserve otp across replacements for Bangalore road freight. |
@@ -4988,8 +4994,8 @@ And successfully closes Trip #2 and marks the parent Order 'COMPLETED'.
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/otp/override-lockout`` |
-| **Backend Controller** | [`driver-trips.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
-| **Backend Service** | [`driver-trips.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/services/driver-trips.service.ts) |
+| **Backend Controller** | [`driver-trips.controller.ts`](../../backend/src/modules/driver-trips/controllers/driver-trips.controller.ts) |
+| **Backend Service** | [`driver-trips.service.ts`](../../backend/src/modules/driver-trips/services/driver-trips.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripClosure`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | After 3 failed attempts, trip status transitions to `OTP_LOCKED`; requires Admin telephone override to unlock or complete. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of otp lockout & admin override for Bangalore road freight. |
@@ -5045,9 +5051,9 @@ Content-Type: application/json
 ### EPIC-12 — Trip Interruption, Failure & Recovery Lifecycle (REC)
 
 **Parent Domain:** Trip Interruption, Failure & Recovery Lifecycle (REC)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-recovery/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/)  
-**Controller Path:** [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts)  
-**Service Path:** [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-recovery/`](../../backend/src/modules/admin-recovery/)  
+**Controller Path:** [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts)  
+**Service Path:** [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts)  
 **Normalized Prisma Models:** `Trip`, `Order`, `Concern`  
 
 #### Domain Objective & Operational Architecture
@@ -5086,8 +5092,8 @@ The recovery subsystem resolves on-road interruptions, vehicle breakdowns, and d
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/trips/:id/interrupt`` |
-| **Backend Controller** | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
-| **Backend Service** | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
+| **Backend Controller** | [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
+| **Backend Service** | [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Concern` |
 | **Security & Architecture Invariant** | Requires mandatory interruption reason; parent Order remains active in status `ACCEPTED`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of mark trip interrupted for Bangalore road freight. |
@@ -5157,8 +5163,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/trips/:id/fail`` |
-| **Backend Controller** | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
-| **Backend Service** | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
+| **Backend Controller** | [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
+| **Backend Service** | [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Concern` |
 | **Security & Architecture Invariant** | Trip status becomes `FAILED`; parent Order remains open if replacement planned, or transitions to `CANCELLED` if order cannot proceed. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of mark trip failed for Bangalore road freight. |
@@ -5215,8 +5221,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/trips/:id/cancel`` |
-| **Backend Controller** | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
-| **Backend Service** | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
+| **Backend Controller** | [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
+| **Backend Service** | [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Concern` |
 | **Security & Architecture Invariant** | Free cancellation if cancelled before driver departs; billable cancellation fee applied if cancelled while in transit. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of cancel trip attempt for Bangalore road freight. |
@@ -5285,8 +5291,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/trips/:id/recover`` |
-| **Backend Controller** | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
-| **Backend Service** | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
+| **Backend Controller** | [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
+| **Backend Service** | [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Concern` |
 | **Security & Architecture Invariant** | Spawns child Trip with incremented `trip_number` (e.g. Trip #2); inherits and reuses the original parent Order's delivery OTP. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of create replacement trip for Bangalore road freight. |
@@ -5352,8 +5358,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Rescue Spawning Guard` |
-| **Backend Controller** | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
-| **Backend Service** | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
+| **Backend Controller** | [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
+| **Backend Service** | [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Concern` |
 | **Security & Architecture Invariant** | Rejects creation of a replacement trip if an existing trip under the same order is currently in status `ASSIGNED` or `ONGOING`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of prevent parallel active trips for Bangalore road freight. |
@@ -5394,8 +5400,8 @@ WHERE status IN ('ASSIGNED', 'ONGOING');
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/admin/orders/:id/attempts`` |
-| **Backend Controller** | [`admin-recovery.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
-| **Backend Service** | [`admin-recovery.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
+| **Backend Controller** | [`admin-recovery.controller.ts`](../../backend/src/modules/admin-recovery/controllers/admin-recovery.controller.ts) |
+| **Backend Service** | [`admin-recovery.service.ts`](../../backend/src/modules/admin-recovery/services/admin-recovery.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Concern` |
 | **Security & Architecture Invariant** | Parent Order retains references to all child trip attempts (Trip #1, Trip #2) with full timestamps, failure reasons, and live tracking. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of preserve attempt history for Bangalore road freight. |
@@ -5455,9 +5461,9 @@ Content-Type: application/json
 ### EPIC-13 — Commercial Payroll, Split Snapshots & Multi-Driver Allocation (PAY)
 
 **Parent Domain:** Commercial Payroll, Split Snapshots & Multi-Driver Allocation (PAY)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-orders/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/)  
-**Controller Path:** [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts)  
-**Service Path:** [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-orders/`](../../backend/src/modules/admin-orders/)  
+**Controller Path:** [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts)  
+**Service Path:** [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts)  
 **Normalized Prisma Models:** `TripCommercial`, `OrderFare`, `StatementLineItem`  
 
 #### Domain Objective & Operational Architecture
@@ -5496,8 +5502,8 @@ The commercial payroll and revenue allocation subsystem calculates financial spl
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/payroll-freeze`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `TripCommercial`, `OrderFare`, `StatementLineItem` |
 | **Security & Architecture Invariant** | Stored as `DECIMAL(12,2)` precision; acts as the single commercial basis for customer invoice and driver payout pool. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of set commercial order amount for Bangalore road freight. |
@@ -5555,8 +5561,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Delivery Closure Service` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `TripCommercial`, `OrderFare`, `StatementLineItem` |
 | **Security & Architecture Invariant** | Calculates `driver_earnings = order_amount * (driver_split_pct / 100)`; writes immutable snapshot row to `trip_payroll_records`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of single-driver payout & rate freeze for Bangalore road freight. |
@@ -5605,8 +5611,8 @@ CREATE UNIQUE INDEX uq_trip_payroll ON trip_payroll_records(trip_id);
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Recovery Closure Service` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `TripCommercial`, `OrderFare`, `StatementLineItem` |
 | **Security & Architecture Invariant** | Regardless of whether 1, 2, or 3 drivers participated, total driver payout pool equals `order_amount * driver_split_pct` (e.g. 30%). Never charges client twice. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of multi-driver payout pool creation for Bangalore road freight. |
@@ -5665,8 +5671,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/admin/orders/:id/split-payout`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `TripCommercial`, `OrderFare`, `StatementLineItem` |
 | **Security & Architecture Invariant** | Sum of driver allocations must equal total driver payout pool exactly: `SUM(allocated_amount) == total_driver_pool`. Credits wallets upon confirmation. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin allocates multi-driver pool for Bangalore road freight. |
@@ -5739,8 +5745,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Payroll Settlement Guard` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `TripCommercial`, `OrderFare`, `StatementLineItem` |
 | **Security & Architecture Invariant** | Unique database constraint on `(order_id, transaction_type)` in wallet ledger prevents duplicate credits. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of prevent duplicate payout processing for Bangalore road freight. |
@@ -5778,8 +5784,8 @@ ADD CONSTRAINT uq_order_wallet_transaction UNIQUE (order_id, transaction_type);
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``POST /api/v1/admin/statements/:id/settle-bank-payment`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `TripCommercial`, `OrderFare`, `StatementLineItem` |
 | **Security & Architecture Invariant** | Invoices display corporate bank account details (NEFT/RTGS/IMPS); Admin manually marks statements as `PAID` upon bank clearance. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of external b2b payment settlement for Bangalore road freight. |
@@ -5828,9 +5834,9 @@ Content-Type: application/json
 ### EPIC-14 — Driver Wallet, Ledger & Settlement (WAL)
 
 **Parent Domain:** Driver Wallet, Ledger & Settlement (WAL)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-wallet/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/)  
-**Controller Path:** [`driver-wallet.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts)  
-**Service Path:** [`driver-wallet.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/driver-wallet/`](../../backend/src/modules/driver-wallet/)  
+**Controller Path:** [`driver-wallet.controller.ts`](../../backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts)  
+**Service Path:** [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts)  
 **Normalized Prisma Models:** `Driver`, `DriverBankAccount`, `DriverPayoutBatch`, `DriverPayoutBatchItem`  
 
 #### Domain Objective & Operational Architecture
@@ -5867,8 +5873,8 @@ The driver wallet subsystem maintains real-time earnings balances, transaction l
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Delivery Handshake Service` |
-| **Backend Controller** | [`driver-wallet.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
-| **Backend Service** | [`driver-wallet.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
+| **Backend Controller** | [`driver-wallet.controller.ts`](../../backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
+| **Backend Service** | [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverBankAccount`, `DriverPayoutBatch`, `DriverPayoutBatchItem` |
 | **Security & Architecture Invariant** | Executed in same database transaction as trip closure; increments `driver_wallets.current_balance`; inserts row in `driver_wallet_ledger`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of credit driver wallet on closure for Bangalore road freight. |
@@ -5930,8 +5936,8 @@ CREATE INDEX idx_driver_ledger_driver ON driver_wallet_ledger(driver_id, created
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/driver/wallet`` |
-| **Backend Controller** | [`driver-wallet.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
-| **Backend Service** | [`driver-wallet.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
+| **Backend Controller** | [`driver-wallet.controller.ts`](../../backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
+| **Backend Service** | [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverBankAccount`, `DriverPayoutBatch`, `DriverPayoutBatchItem` |
 | **Security & Architecture Invariant** | Displays live verified balance; updates automatically via WebSocket after trip closure. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of view live wallet balance for Bangalore road freight. |
@@ -5985,8 +5991,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/driver/wallet/transactions`` |
-| **Backend Controller** | [`driver-wallet.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
-| **Backend Service** | [`driver-wallet.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
+| **Backend Controller** | [`driver-wallet.controller.ts`](../../backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
+| **Backend Service** | [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverBankAccount`, `DriverPayoutBatch`, `DriverPayoutBatchItem` |
 | **Security & Architecture Invariant** | Chronological list showing trip ID, timestamp, transaction type, credit amount, and running balance. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of view itemized wallet ledger for Bangalore road freight. |
@@ -6050,8 +6056,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/admin/drivers/payouts`` |
-| **Backend Controller** | [`driver-wallet.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
-| **Backend Service** | [`driver-wallet.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
+| **Backend Controller** | [`driver-wallet.controller.ts`](../../backend/src/modules/driver-wallet/controllers/driver-wallet.controller.ts) |
+| **Backend Service** | [`driver-wallet.service.ts`](../../backend/src/modules/driver-wallet/services/driver-wallet.service.ts) |
 | **Prisma Database Models** | `Driver`, `DriverBankAccount`, `DriverPayoutBatch`, `DriverPayoutBatchItem` |
 | **Security & Architecture Invariant** | Displays driver bank account details, IFSC code, and accrued unpaid balance; exports CSV for batch bank NEFT transfer. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin driver payout overview for Bangalore road freight. |
@@ -6093,9 +6099,9 @@ drv_88,Suresh Gowda,501002349182,ICIC0000501,2850.00,+919876543211
 ### EPIC-15 — Post-Trip Audit & Operational Trip Reports (TREP)
 
 **Parent Domain:** Post-Trip Audit & Operational Trip Reports (TREP)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-reports/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/)  
-**Controller Path:** [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts)  
-**Service Path:** [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-reports/`](../../backend/src/modules/admin-reports/)  
+**Controller Path:** [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts)  
+**Service Path:** [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts)  
 **Normalized Prisma Models:** `Trip`, `TripRoute`, `Order`, `Driver`  
 
 #### Domain Objective & Operational Architecture
@@ -6130,8 +6136,8 @@ The post-trip reporting subsystem compiles execution metrics into immutable oper
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Trip Closure Hook` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripRoute`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Compiles Order ID, Trip ID, driver identity, vehicle details, start/end timestamps, distance covered, start selfie thumbnail, and OTP verification timestamp. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of generate post-trip report for Bangalore road freight. |
@@ -6186,8 +6192,8 @@ CREATE INDEX idx_trip_reports_driver ON trip_reports(driver_id, completed_at DES
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/company/trip-requests/:id/pod`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripRoute`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Downloadable PDF with verified OTP badge, driver name, vehicle plate, timestamps, and route map summary. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of b2b partner views trip report & pod for Bangalore road freight. |
@@ -6240,8 +6246,8 @@ Content-Disposition: attachment; filename="POD_ORD-2026-8891.pdf"
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/driver/trips/history`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `TripRoute`, `Order`, `Driver` |
 | **Security & Architecture Invariant** | Read-only list showing date, route from/to, vehicle used, and payout earned. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver views historical trips for Bangalore road freight. |
@@ -6293,9 +6299,9 @@ Content-Type: application/json
 ### EPIC-16 — Corporate Monthly Invoicing & Two-Person Verification (INV)
 
 **Parent Domain:** Corporate Monthly Invoicing & Two-Person Verification (INV)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-statements/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/)  
-**Controller Path:** [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts)  
-**Service Path:** [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-statements/`](../../backend/src/modules/admin-statements/)  
+**Controller Path:** [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts)  
+**Service Path:** [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts)  
 **Normalized Prisma Models:** `Statement`, `StatementLineItem`, `Company`, `Admin`  
 
 #### Domain Objective & Operational Architecture
@@ -6337,8 +6343,8 @@ The corporate monthly invoicing subsystem consolidates fulfilled orders, enforce
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/statements/generate`` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Aggregates only `COMPLETED` orders in specified month; creates statement in status `DRAFT`; sets `is_invoiced = true` on included orders. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of generate monthly company statement for Bangalore road freight. |
@@ -6407,8 +6413,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/statements/:id/line-items`` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Line items reflect commercial Orders (billed once per completed Order), never individual recovery trip attempts. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of view order-level statement items for Bangalore road freight. |
@@ -6473,8 +6479,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/statements/:id/sign-off`` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Records `first_verified_by_admin_id = currentAdminId` and `first_verified_at = NOW()`; transitions status from `DRAFT` to `UNDER_REVIEW`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of creator signs off statement for Bangalore road freight. |
@@ -6533,8 +6539,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | `Second Verification Guard` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | PostgreSQL database constraint `CONSTRAINT chk_two_person_verification CHECK (first_verified_by != second_verified_by)`. Server returns HTTP 403 Forbidden on attempt. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of enforce anti-self-approval for Bangalore road freight. |
@@ -6578,8 +6584,8 @@ CHECK (
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/statements/:id/verify`` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Requires `second_verified_by_admin_id != first_verified_by_admin_id`; transitions status from `UNDER_REVIEW` to `VERIFIED`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of second admin verifies statement for Bangalore road freight. |
@@ -6638,8 +6644,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``POST /api/v1/admin/statements/:id/publish`` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Only statements in status `VERIFIED` can be published; transitions status to `PUBLISHED`; dispatches email alert to corporate SPOC. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of admin publishes verified statement for Bangalore road freight. |
@@ -6692,8 +6698,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``GET /api/v1/company/statements`` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Strict tenant isolation: clients can only see `PUBLISHED` or `PAID` statements for their company; draft/under review statements are invisible. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of company views published statement for Bangalore road freight. |
@@ -6759,8 +6765,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | ⚪ `BACKLOG` |
 | **Verified Route & Method** | `Excel Workbook Generator` |
-| **Backend Controller** | [`admin-statements.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
-| **Backend Service** | [`admin-statements.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/services/admin-statements.service.ts) |
+| **Backend Controller** | [`admin-statements.controller.ts`](../../backend/src/modules/admin-statements/controllers/admin-statements.controller.ts) |
+| **Backend Service** | [`admin-statements.service.ts`](../../backend/src/modules/admin-statements/services/admin-statements.service.ts) |
 | **Prisma Database Models** | `Statement`, `StatementLineItem`, `Company`, `Admin` |
 | **Security & Architecture Invariant** | Exports detailed spreadsheet containing order IDs, booking timestamps, pickup/delivery addresses, cargo weights, base rates, GST, and net total. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of download detailed excel audit sheet for Bangalore road freight. |
@@ -6798,9 +6804,9 @@ Content-Disposition: attachment; filename="Statement_Oct2026_AcmeRetail.xlsx"
 ### EPIC-17 — Operations, Delayed Fleet & Executive Reporting Dashboard (RPT)
 
 **Parent Domain:** Operations, Delayed Fleet & Executive Reporting Dashboard (RPT)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-reports/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/)  
-**Controller Path:** [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts)  
-**Service Path:** [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-reports/`](../../backend/src/modules/admin-reports/)  
+**Controller Path:** [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts)  
+**Service Path:** [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts)  
 **Normalized Prisma Models:** `Trip`, `Order`, `Driver`, `Statement`, `Company`  
 
 #### Domain Objective & Operational Architecture
@@ -6841,8 +6847,8 @@ The reporting and business intelligence subsystem aggregates fleet performance, 
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/billing-issues`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Flags orders where freight amount was manually modified or where driver expense reimbursements exceed standard thresholds. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of billing issues & discrepancies for Bangalore road freight. |
@@ -6901,8 +6907,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/driver-delays`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Calculates variance between estimated ETA and actual completion timestamp; flags deliveries delayed by > 30 minutes. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver delay report for Bangalore road freight. |
@@ -6962,8 +6968,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/client-performance`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Aggregates total orders placed, completed percentage, cancellation percentage, and gross freight spend per client. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of client order volume & success rate for Bangalore road freight. |
@@ -7021,8 +7027,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/driver-payouts`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Aggregates total credits by driver and date range; verifies zero discrepancy against wallet balance totals. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver payout & earnings report for Bangalore road freight. |
@@ -7075,8 +7081,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/trips-summary`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Real-time metrics widgets: Today's Orders, Ongoing Trips, Completed Trips, Average Fulfillment Duration; auto-refreshes every 30 seconds. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of central trip report dashboard for Bangalore road freight. |
@@ -7134,8 +7140,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/orders-summary`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Categorizes orders by intake channel (`PORTAL`, `PHONE`) and current lifecycle status. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of orders by status & source report for Bangalore road freight. |
@@ -7188,8 +7194,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟢 `DONE` |
 | **Verified Route & Method** | ``GET /api/v1/admin/reports/driver-work-activity`` |
-| **Backend Controller** | [`admin-reports.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
-| **Backend Service** | [`admin-reports.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/services/admin-reports.service.ts) |
+| **Backend Controller** | [`admin-reports.controller.ts`](../../backend/src/modules/admin-reports/controllers/admin-reports.controller.ts) |
+| **Backend Service** | [`admin-reports.service.ts`](../../backend/src/modules/admin-reports/services/admin-reports.service.ts) |
 | **Prisma Database Models** | `Trip`, `Order`, `Driver`, `Statement`, `Company` |
 | **Security & Architecture Invariant** | Tracks total online duty hours, total trips executed, and kilometers driven per driver profile. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver staff work report for Bangalore road freight. |
@@ -7236,9 +7242,9 @@ Content-Type: application/json
 ### EPIC-18 — Multi-Channel Event Notifications (NOTIF)
 
 **Parent Domain:** Multi-Channel Event Notifications (NOTIF)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-orders/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/)  
-**Controller Path:** [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts)  
-**Service Path:** [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/admin-orders/`](../../backend/src/modules/admin-orders/)  
+**Controller Path:** [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts)  
+**Service Path:** [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts)  
 **Normalized Prisma Models:** `Order`, `Trip`, `Company`, `Driver`  
 
 #### Domain Objective & Operational Architecture
@@ -7273,8 +7279,8 @@ The notification subsystem delivers multi-channel operational updates across Web
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | ⚪ `BACKLOG` |
 | **Verified Route & Method** | `WebSocket Gateway Hub` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | WebSocket / SSE connection authenticated via JWT; scoped strictly to user's authorized role and tenant ID. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of in-app real-time websocket alerts for Bangalore road freight. |
@@ -7328,8 +7334,8 @@ io.on('connection', (socket) => {
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `FCM Push Dispatch Service` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | Firebase Cloud Messaging (FCM) high-priority payload; wakes mobile app and plays distinct dispatch chime sound. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of driver fcm push notifications for Bangalore road freight. |
@@ -7389,8 +7395,8 @@ And tapping the notification opens the trip briefing screen directly.
 | **MoSCoW Priority** | **P1** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | ``shared/utils/email.util.ts`` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | HTML email templates with responsive design; dispatched asynchronously via message queue (BullMQ/Redis). |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of transactional email alerts for Bangalore road freight. |
@@ -7446,8 +7452,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P2** |
 | **Implementation Status** | ⚪ `BACKLOG` |
 | **Verified Route & Method** | `SMS Gateway Integration` |
-| **Backend Controller** | [`admin-orders.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
-| **Backend Service** | [`admin-orders.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/services/admin-orders.service.ts) |
+| **Backend Controller** | [`admin-orders.controller.ts`](../../backend/src/modules/admin-orders/controllers/admin-orders.controller.ts) |
+| **Backend Service** | [`admin-orders.service.ts`](../../backend/src/modules/admin-orders/services/admin-orders.service.ts) |
 | **Prisma Database Models** | `Order`, `Trip`, `Company`, `Driver` |
 | **Security & Architecture Invariant** | Triggered only if FCM delivery fails or driver app has not responded within 60 seconds; nice-to-have Phase 1 optimization. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of fallback sms gateway alerts for Bangalore road freight. |
@@ -7487,9 +7493,9 @@ Content-Type: application/json
 ### EPIC-19 — Platform Audit Trails, Anti-Lockout & Security Governance (AUD)
 
 **Parent Domain:** Platform Audit Trails, Anti-Lockout & Security Governance (AUD)  
-**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/super-admin-management/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/)  
-**Controller Path:** [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts)  
-**Service Path:** [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts)  
+**Primary CodeCrew Module:** [`CodeCrew/backend/src/modules/super-admin-management/`](../../backend/src/modules/super-admin-management/)  
+**Controller Path:** [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts)  
+**Service Path:** [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts)  
 **Normalized Prisma Models:** `Admin`, `AdminStatusAudit`, `DriverDocument`  
 
 #### Domain Objective & Operational Architecture
@@ -7526,8 +7532,8 @@ The audit trails and security governance subsystem protects platform data integr
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Audit Trail Engine` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `DriverDocument` |
 | **Security & Architecture Invariant** | Records actor ID, target company ID, previous split, new split, timestamp, and optional remarks in `audit_logs`. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of audit commission split changes for Bangalore road freight. |
@@ -7591,8 +7597,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Audit Trail Engine` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `DriverDocument` |
 | **Security & Architecture Invariant** | Captures actor Admin ID, Order ID, old amount, new amount, and mandatory justification note. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of audit commercial amount changes for Bangalore road freight. |
@@ -7650,8 +7656,8 @@ Content-Type: application/json
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Audit Trail Engine` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `DriverDocument` |
 | **Security & Architecture Invariant** | Records previous driver ID, replacement driver ID, Trip ID, actor Admin ID, and operational reason. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of audit driver reassignments for Bangalore road freight. |
@@ -7682,8 +7688,8 @@ Then audit_logs records entity_type = 'TRIP_REASSIGNMENT', previous_driver_id = 
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Invoicing Verification Service` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `DriverDocument` |
 | **Security & Architecture Invariant** | Records First Verifier ID, Second Verifier ID, timestamps, Statement ID, and Publishing Admin ID. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of audit statement verifications for Bangalore road freight. |
@@ -7718,8 +7724,8 @@ And validates all actor IDs are independently verifiable.
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Recovery Audit Engine` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `DriverDocument` |
 | **Security & Architecture Invariant** | Chronological history linked to parent Order ID; records who interrupted the trip and reasons. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of audit trip recovery actions for Bangalore road freight. |
@@ -7752,8 +7758,8 @@ Then audit_logs records:
 | **MoSCoW Priority** | **P0** |
 | **Implementation Status** | 🟡 `PARTIAL` |
 | **Verified Route & Method** | `Object Storage Utility` |
-| **Backend Controller** | [`super-admin-management.controller.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
-| **Backend Service** | [`super-admin-management.service.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
+| **Backend Controller** | [`super-admin-management.controller.ts`](../../backend/src/modules/super-admin-management/controllers/super-admin-management.controller.ts) |
+| **Backend Service** | [`super-admin-management.service.ts`](../../backend/src/modules/super-admin-management/services/super-admin-management.service.ts) |
 | **Prisma Database Models** | `Admin`, `AdminStatusAudit`, `DriverDocument` |
 | **Security & Architecture Invariant** | S3 buckets configured with zero public read access; all file access occurs via expiring pre-signed URLs (TTL 15 minutes) issued only to authenticated users. |
 | **Business Value & Goal** | Ensures robust, zero-defect execution of protect sensitive object storage for Bangalore road freight. |
@@ -8243,14 +8249,12 @@ The entire platform lifecycle is presented below in step-by-step single-line rea
 
 ### Situation 6.3: Driver Reports Severe On-Road Breakdown / Accident During Transit
 1. `[Driver]` While transporting cargo on highway, driver's truck suffers major transmission failure and vehicle cannot move.
-2. `[Driver]` Pulls to shoulder, puts on hazard lights, opens HireD app, and taps red emergency button "Report Severe Vehicle Breakdown".
-3. `[Driver]` Selects: "Engine / Transmission Failure — Vehicle completely immobilized".
-4. `[Driver]` App captures exact GPS coordinates and triggers immediate SOS alert to Admin Portal with loud alarm.
+2. `[Driver]` Contacts operations through Help & Support and shares the trip code and location.
 
 ### Situation 6.4: Admin Executes Mid-Transit Vehicle Replacement & Reassignment
-1. `[Driver]` Encounters roadside mechanical failure, reports emergency concern with GPS via mobile app (`POST /api/v1/driver/concerns`).
-2. `[Admin]` Operations dispatcher reviews alert on Live Monitor Desk, calls driver to verify physical safety and cargo integrity.
-3. `[Admin]` Opens Vehicle Replacement Desk (`PATCH /api/v1/admin/telemetry/live-trips/:tripId/replace-vehicle`), selects an idle vehicle from the same corporate partner's fleet, and inputs stranded coordinates.
+1. `[Driver]` Encounters roadside mechanical failure, contacts operations through Help & Support and shares their location.
+2. `[Admin]` Operations dispatcher opens the trip in Live Monitor and calls the driver to verify physical safety and cargo integrity.
+3. `[Admin]` Opens Vehicle Replacement Desk (`PATCH /api/v1/staff/trips/:tripId/replace-vehicle`), selects an idle vehicle from the same corporate partner's fleet, and inputs stranded coordinates.
 4. `[System]` Updates vehicle assignment, records audit notes, and preserves original Order Destination Drop OTP.
 5. `[Driver / Relief Driver]` Transfers cargo to replacement vehicle and resumes transit. (If driver is incapacitated, admin reassigns a certified driver via `POST /api/v1/admin/trips/:id/reassign`).
 6. `[B2B Partner]` Receives automated notification: "Shipment transit resumed with replacement vehicle. Cargo secure and proceeding to destination dock."
@@ -8416,7 +8420,7 @@ The four user stories classified under ⚪ **`PLANNED / BACKLOG`** represent con
 
 ### 1. `US-050`: Driver Mobile Offline SQLite Queue (8 Story Points)
 - **Scope & Objective:** Enable the field driver mobile application to buffer GPS live GPS location updates, pickup selfies, and milestone status events in a local SQLite database during cellular dead zones, replaying them with idempotency headers once connectivity resumes.
-- **Why Deferred from Phase 1:** Inspection of [`driver_app/pubspec.yaml`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/driver_app/pubspec.yaml) verifies that no SQLite package (`sqflite`) is registered. The mobile app utilizes active HTTP calls via `package:http`. Introducing an offline reconciliation engine requires complex two-way synchronization, conflict resolution matrices, and local schema migrations. Phase 1 focuses on verified live deliveries with online cellular connectivity.
+- **Why Deferred from Phase 1:** Inspection of [`driver_app/pubspec.yaml`](../../driver_app/pubspec.yaml) verifies that no SQLite package (`sqflite`) is registered. The mobile app utilizes active HTTP calls via `package:http`. Introducing an offline reconciliation engine requires complex two-way synchronization, conflict resolution matrices, and local schema migrations. Phase 1 focuses on verified live deliveries with online cellular connectivity.
 - **Phase 2 Technical Blueprint:**
   1. Add `sqflite: ^2.3.0` and `path_provider: ^2.1.0` to Flutter dependencies.
   2. Implement `OfflineEventQueue` table (`id`, `payload`, `timestamp`, `idempotency_uuid`, `sync_status`).
@@ -8424,7 +8428,7 @@ The four user stories classified under ⚪ **`PLANNED / BACKLOG`** represent con
 
 ### 2. `US-088`: Download Detailed Excel Audit Sheet (3 Story Points)
 - **Scope & Objective:** Allow B2B corporate accountants to download multi-tab Microsoft Excel (`.xlsx`) workbooks containing formatted monthly statements, itemized trip legs, and tax pivot tables.
-- **Why Deferred from Phase 1:** Inspection of [`backend/package.json`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/package.json) verifies that neither `xlsx` nor `exceljs` is installed. The backend currently exports standardized, comma-separated values (`.csv`) which open natively in Excel and Google Sheets. Rich multi-tab formatted workbooks with custom typography and formulas are non-blocking enhancements.
+- **Why Deferred from Phase 1:** Inspection of [`backend/package.json`](../../backend/package.json) verifies that neither `xlsx` nor `exceljs` is installed. The backend currently exports standardized, comma-separated values (`.csv`) which open natively in Excel and Google Sheets. Rich multi-tab formatted workbooks with custom typography and formulas are non-blocking enhancements.
 - **Phase 2 Technical Blueprint:**
   1. Install `exceljs` on backend.
   2. Build a statement workbook generator creating Tab 1: Executive Tax Summary, Tab 2: Itemized Order Legs, Tab 3: Fuel/Expense Audit.
@@ -8432,11 +8436,11 @@ The four user stories classified under ⚪ **`PLANNED / BACKLOG`** represent con
 
 ### 3. `US-096`: In-App Real-Time WebSocket Alerts (3 Story Points)
 - **Scope & Objective:** Maintain persistent, bidirectional WebSocket (or Server-Sent Events) connections between the Express server and administrative web browsers to push order intake and dispatch alerts without page reloads.
-- **Why Deferred from Phase 1:** Inspection of [`backend/src/app.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/app.ts) confirms that no WebSocket or Socket.io server is instantiated. The React web portals (`admin-panel` and `b2b-portal`) leverage TanStack React Query with automated background polling (`refetchInterval: 5000`), providing reliable, near-real-time updates without the connection state complexity of WebSockets.
+- **Why Deferred from Phase 1:** Inspection of [`backend/src/app.ts`](../../backend/src/app.ts) confirms that no WebSocket or Socket.io server is instantiated. The React web portals (`admin-panel` and `b2b-portal`) leverage TanStack React Query with automated background polling (`refetchInterval: 5000`), providing reliable, near-real-time updates without the connection state complexity of WebSockets.
 - **Phase 2 Technical Blueprint:**
   1. Mount `ws` or `socket.io` server attached to Express HTTP server.
   2. Establish Redis Pub/Sub backplane to scale WebSocket broadcasts across multi-node server clusters.
-  3. Implement frontend WebSocket listeners in [`ToastContainer.tsx`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/admin-panel/src/Components/Ui/ToastContainer.tsx).
+  3. Implement frontend WebSocket listeners in [`ToastContainer.tsx`](../../admin-panel/src/Components/Ui/ToastContainer.tsx).
 
 ### 4. `US-099`: Fallback SMS Gateway Alerts (3 Story Points)
 - **Scope & Objective:** Integrate an external commercial SMS gateway provider (such as Twilio or Fast2SMS) to deliver mission-critical dispatch and OTP alerts to feature phones when mobile data coverage is degraded.
@@ -8470,13 +8474,13 @@ As of October 2026, the complete automated test suite executes with **100% pass 
 
 | Engineering Commandment | Architectural Mechanism | Concrete Implementation Verification |
 |---|---|---|
-| **Commandment 1: Mandatory Definition of Done** | Zero TypeScript compilation errors; 100% automated test coverage across unit and integration suites. | [`backend/package.json`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/package.json), 118 Vitest test suites |
-| **Commandment 2: Strict SOLID & Clean Architecture** | Dependencies flow strictly: Routes $\rightarrow$ Controller $\rightarrow$ Service $\rightarrow$ Repository $\rightarrow$ Prisma DB. | [`src/modules/admin-orders/`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/) |
-| **Commandment 3: Defensive Programming & Fail-Closed** | Zod `.strict()` boundary parsing; application crashes immediately if required environment secrets are absent. | [`env.config.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts) |
-| **Commandment 4: Relational ACID & Financial Decimal Safety** | Financial fields use PostgreSQL `DECIMAL(12, 2)`; delivery closure executes inside `prisma.$transaction`. | [`schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L140-L195) |
-| **Commandment 5: Enterprise Security & Multi-Tenancy** | Cryptographically verified JWT `companyId` strictly scopes all corporate database queries. | [`auth.middleware.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/middlewares/auth.middleware.ts) |
+| **Commandment 1: Mandatory Definition of Done** | Zero TypeScript compilation errors; 100% automated test coverage across unit and integration suites. | [`backend/package.json`](../../backend/package.json), 118 Vitest test suites |
+| **Commandment 2: Strict SOLID & Clean Architecture** | Dependencies flow strictly: Routes $\rightarrow$ Controller $\rightarrow$ Service $\rightarrow$ Repository $\rightarrow$ Prisma DB. | [`src/modules/admin-orders/`](../../backend/src/modules/admin-orders/) |
+| **Commandment 3: Defensive Programming & Fail-Closed** | Zod `.strict()` boundary parsing; application crashes immediately if required environment secrets are absent. | [`env.config.ts`](../../backend/src/config/env.config.ts) |
+| **Commandment 4: Relational ACID & Financial Decimal Safety** | Financial fields use PostgreSQL `DECIMAL(12, 2)`; delivery closure executes inside `prisma.$transaction`. | [`schema.prisma`](../../backend/prisma/schema.prisma#L140-L195) |
+| **Commandment 5: Enterprise Security & Multi-Tenancy** | Cryptographically verified JWT `companyId` strictly scopes all corporate database queries. | [`auth.middleware.ts`](../../backend/src/modules/auth/middlewares/auth.middleware.ts) |
 | **Commandment 6: Native Tooling & Documentation** | Full dot notation; clickable file hyperlinks; clean directory hierarchy. | Standardized project structure |
-| **Commandment 7: Git Hygiene & Professional Communication** | Conventional semantic commits; immutable database audit trails. | [`AuditLog` model in `schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma#L240-L265) |
+| **Commandment 7: Git Hygiene & Professional Communication** | Conventional semantic commits; immutable database audit trails. | [`AuditLog` model in `schema.prisma`](../../backend/prisma/schema.prisma#L240-L265) |
 
 ### 12.3 Definition of Done Verification Checklist
 - [x] All 105 user stories mapped to canonical IDs (`US-001` through `US-105`) and 5 stakeholder personas.

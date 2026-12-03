@@ -18,6 +18,7 @@ const basePaginationSchema = {
 };
 
 const baseDateRangeSchema = {
+  regionId: z.string().uuid('regionId must be a valid UUID').optional(),
   startDate: z
     .string()
     .regex(isoDateRegex, 'startDate must be in valid ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss.sssZ)')
@@ -74,7 +75,15 @@ export const billingIssuesQuerySchema = z
     companyId: z.string().uuid('companyId must be a valid UUID').optional(),
     driverId: z.string().uuid('driverId must be a valid UUID').optional(),
     issueType: z
-      .enum(['FARE_OVERRIDE', 'EXPENSE_OVER_THRESHOLD', 'SPLIT_MISMATCH', 'ADMIN_CLOSED_PAYOUT', 'ALL'])
+      .enum([
+        'FARE_OVERRIDE',
+        'EXPENSE_OVER_THRESHOLD',
+        'SPLIT_MISMATCH',
+        'ADMIN_CLOSED_PAYOUT',
+        'DISTANCE_DISCREPANCY',
+        'MANUAL_EVIDENCE_HOLD',
+        'ALL',
+      ])
       .default('ALL'),
     minVariance: z.coerce.number().min(0, 'minVariance must be non-negative').optional(),
     expenseThreshold: z.coerce.number().min(0, 'expenseThreshold must be non-negative').default(1000),
@@ -118,8 +127,25 @@ export const driverPayoutsQuerySchema = z
     ...basePaginationSchema,
     driverId: z.string().uuid('driverId must be a valid UUID').optional(),
     payoutStatus: z.enum(['ALL', 'CREDITED', 'PENDING']).default('ALL'),
+    driverType: z.enum(['ALL', 'SALARIED', 'COMMISSION', 'OUTSOURCED']).default('ALL'),
     sortBy: z.enum(['grossEarnings', 'tripsCompleted', 'netPayable', 'driverName']).default('netPayable'),
     sortOrder: z.enum(['asc', 'desc']).default('desc'),
+  })
+  .strict()
+  .superRefine(refineDateRange);
+
+// 8. Revenue Summary Overview
+export const revenueSummaryQuerySchema = z
+  .object({
+    ...baseDateRangeSchema,
+  })
+  .strict()
+  .superRefine(refineDateRange);
+
+// 9. Driver Payout Trip Drill-down (FR-703)
+export const driverPayoutTripsQuerySchema = z
+  .object({
+    ...baseDateRangeSchema,
   })
   .strict()
   .superRefine(refineDateRange);

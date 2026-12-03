@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import { importHistoricalLedger } from '../src/modules/financial-ledger/services/historical-ledger-import.js';
+import { importHistoricalLedger } from '../src/modules/financial-ledger/services/historical-ledger-import';
 
 const args = process.argv.slice(2);
 if (args.some(arg => arg !== '--apply')) throw new Error('Usage: npx tsx scripts/import-financial-ledger.ts [--apply]');

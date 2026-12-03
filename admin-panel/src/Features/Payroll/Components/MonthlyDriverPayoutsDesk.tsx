@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
+import { useState, useEffect } from 'react'
 import {
   Search,
   Filter,
@@ -11,8 +12,10 @@ import {
   RefreshCw,
   FileText,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useQueryParamsUpdater } from '@/Hooks/UseQueryParamsUpdater'
 import { Button } from '@/Components/Ui'
+import { QueryErrorState } from '@/Components/Ui/QueryErrorState'
 import { Spinner } from '@/Components/Ui/Spinner'
 import { toast } from '@/Store/UseToastStore'
 import { useDebounce } from '@/Hooks/UseDebounce'
@@ -61,17 +64,37 @@ function getStatusBadge(status: MonthlyPayoutStatus) {
 
 export function MonthlyDriverPayoutsDesk() {
   const navigate = useNavigate()
-  const [search, setSearch] = useState('')
+  const location = useLocation()
+  const [searchParams, updateParams] = useQueryParamsUpdater()
+  const { can } = usePermission()
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const debouncedSearch = useDebounce(search, 300)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const [page, setPage] = useState(1)
 
-  // Filters state
-  const [filterValues, setFilterValues] = useState<MonthlyPayoutFilterValues>({
-    month: getCurrentUtcMonth(),
-    status: 'ALL',
-    limit: 20,
-  })
+  useEffect(() => {
+    const trimmed = debouncedSearch.trim()
+    const currentQ = searchParams.get('q') ?? ''
+    if (trimmed === currentQ) return
+    updateParams((next) => {
+      if (trimmed) next.set('q', trimmed)
+      else next.delete('q')
+      next.delete('page')
+    })
+  }, [debouncedSearch, searchParams, updateParams])
+
+  const filterValues: MonthlyPayoutFilterValues = {
+    month: searchParams.get('month') || getCurrentUtcMonth(),
+    status: (searchParams.get('status') as MonthlyPayoutFilterValues['status']) || 'ALL',
+    limit: Number(searchParams.get('limit')) || 20,
+  }
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const setPage = (nextPage: number | ((p: number) => number)) => {
+    const resolved = typeof nextPage === 'function' ? nextPage(page) : nextPage
+    updateParams((next) => {
+      if (resolved <= 1) next.delete('page')
+      else next.set('page', String(resolved))
+    })
+  }
 
   // Action modal state for Hold
   const [holdingDriver, setHoldingDriver] = useState<MonthlyDriverPayoutItem | null>(null)
@@ -79,7 +102,7 @@ export function MonthlyDriverPayoutsDesk() {
   const [settlingDriverId, setSettlingDriverId] = useState<string | null>(null)
 
   // Query monthly payouts
-  const { data, isLoading, isFetching, refetch } = useMonthlyDriverPayouts({
+  const { data, isLoading, isFetching, isError, refetch } = useMonthlyDriverPayouts({
     month: filterValues.month,
     search: debouncedSearch.trim() || undefined,
     status: filterValues.status,
@@ -95,18 +118,35 @@ export function MonthlyDriverPayoutsDesk() {
   const pagination = data?.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 }
 
   const handleApplyFilters = (newFilters: MonthlyPayoutFilterValues) => {
-    setFilterValues(newFilters)
-    setPage(1)
+    updateParams((next) => {
+      if (newFilters.month && newFilters.month !== getCurrentUtcMonth()) {
+        next.set('month', newFilters.month)
+      } else {
+        next.delete('month')
+      }
+      if (newFilters.status && newFilters.status !== 'ALL') {
+        next.set('status', newFilters.status)
+      } else {
+        next.delete('status')
+      }
+      if (newFilters.limit && newFilters.limit !== 20) {
+        next.set('limit', String(newFilters.limit))
+      } else {
+        next.delete('limit')
+      }
+      next.delete('page')
+    })
   }
 
   const handleResetFilters = () => {
-    setFilterValues({
-      month: getCurrentUtcMonth(),
-      status: 'ALL',
-      limit: 20,
-    })
-    setPage(1)
     setSearch('')
+    updateParams((next) => {
+      next.delete('month')
+      next.delete('status')
+      next.delete('limit')
+      next.delete('q')
+      next.delete('page')
+    })
   }
 
   const handleSettle = async (driver: MonthlyDriverPayoutItem) => {
@@ -226,7 +266,13 @@ export function MonthlyDriverPayoutsDesk() {
           </span>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <QueryErrorState
+            title="Failed to load monthly payouts"
+            message="Could not fetch driver monthly payout records. Please try again."
+            onRetry={() => void refetch()}
+          />
+        ) : isLoading ? (
           <div className="bg-surface border border-border rounded-2xl p-16 text-center text-text-muted shadow-card flex flex-col items-center justify-center gap-2">
             <Spinner className="w-6 h-6 text-primary" />
             <span className="text-xs font-medium text-text-muted">Loading driver monthly payouts...</span>
@@ -257,7 +303,11 @@ export function MonthlyDriverPayoutsDesk() {
                   key={row.driverId}
                   data-testid={`driver-payout-card-${row.driverId}`}
                   className="bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-card hover:shadow-lg hover:border-primary/40 transition-all flex flex-col gap-3.5 cursor-pointer group"
-                  onClick={() => navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`)}
+                  onClick={() =>
+                    navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`, {
+                      state: { from: `${location.pathname}${location.search}` },
+                    })
+                  }
                 >
                   {/* Card Header: Driver Info, Period Pill & Status Badge */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
@@ -365,7 +415,9 @@ export function MonthlyDriverPayoutsDesk() {
                         size="sm"
                         variant="outline"
                         onClick={() =>
-                          navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`)
+                          navigate(`/payroll/monthly/${row.driverId}?month=${filterValues.month}`, {
+                            state: { from: `${location.pathname}${location.search}` },
+                          })
                         }
                         className="text-xs h-8 px-3 rounded-xl border-border hover:bg-page"
                         title="View itemized trips breakdown"
@@ -374,6 +426,7 @@ export function MonthlyDriverPayoutsDesk() {
                         View Trips
                       </Button>
 
+                      {can('payroll:manage') && (<>
                       <Button
                         size="sm"
                         disabled={isSettled || isOnHold || outstandingNum <= 0 || isSettlingThis}
@@ -409,6 +462,7 @@ export function MonthlyDriverPayoutsDesk() {
                         <Ban className="w-3.5 h-3.5 mr-1" />
                         Hold
                       </Button>
+                      </>)}
                     </div>
                   </div>
                 </div>

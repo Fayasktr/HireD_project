@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import { IDriverTripsRepository } from '../repositories/driver-trips.repository.js';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import { IDriverTripsRepository } from '../repositories/driver-trips.repository';
 import {
   CloseSelfieUploadResult,
   RequestCloseSelfieUploadDto,
@@ -10,8 +10,8 @@ import {
   StartSelfieUploadResult,
   TripEvidenceUploadResult,
   VerifyCloseSelfieDto,
-} from '../types/driver-trips.types.js';
-import { TripStatePolicy, tripStatePolicy } from './trip-state.policy.js';
+} from '../types/driver-trips.types';
+import { TripStatePolicy, tripStatePolicy } from './trip-state.policy';
 
 const ALLOWED_SELFIE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_SELFIE_SIZE_BYTES = 10 * 1024 * 1024;
@@ -29,6 +29,11 @@ export class TripSelfieService {
     tripId: string,
     dto: RequestStartSelfieUploadDto,
   ): Promise<StartSelfieUploadResult> {
+    const trip = await this.repository.findByIdForDriver(tripId, driverId);
+    if (!trip) throw new NotFoundError('Trip', tripId);
+    this.policy.requireAssigned(trip.status, 'Only an assigned trip can be started');
+    this.policy.requireNoOngoingTrip(await this.repository.hasOngoingTrip(driverId, tripId));
+
     const objectKey = `trip-start-selfies/${driverId}/${tripId}/${randomUUID()}`;
     const upload = await this.storage.createUploadUrl(objectKey, dto.contentType);
     return { objectKey, ...upload };
@@ -69,9 +74,18 @@ export class TripSelfieService {
       throw new BadRequestError('End selfie object key does not belong to this driver and trip');
     }
     await this.verifySelfieObject(dto.selfiePath);
-    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, dto.selfiePath))) {
+    if (!(await this.repository.setCloseSelfiePath(tripId, driverId, dto.selfiePath, dto.deferOtpEmail))) {
       throw new ConflictError('Trip is no longer available to close');
     }
+  }
+
+  // verify start selfie key ownership and S3 metadata
+  async verifyStartSelfieObject(objectKey: string, driverId: string, tripId: string): Promise<void> {
+    const uploadId = objectKey.split('/').at(-1) ?? '';
+    if (objectKey !== `trip-start-selfies/${driverId}/${tripId}/${uploadId}` || !UUID_V4_REGEX.test(uploadId)) {
+      throw new BadRequestError('Start selfie object key does not belong to this driver and trip');
+    }
+    await this.verifySelfieObject(objectKey);
   }
 
   // verify evidence key ownership and S3 metadata

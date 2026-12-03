@@ -1,12 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
-import { env } from '@config/env.config.js';
-import { UnauthorizedError } from '@shared/errors/app.error.js';
-import { sendSuccess } from '@shared/utils/response.util.js';
+import { env } from '@config/env.config';
+import { UnauthorizedError } from '@shared/errors/app.error';
+import { sendSuccess } from '@shared/utils/response.util';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { COMPANY_AUTH_ERRORS, COMPANY_AUTH_MESSAGES } from '../constants/company-auth.constants';
 import {
   ICompanyAuthController,
   ICompanyAuthService,
   ICompanyPasskeyService,
-} from '../types/company-auth.types.js';
+} from '../types/company-auth.types';
 
 const REFRESH_COOKIE_NAME = 'hired_company_refresh';
 
@@ -51,7 +53,7 @@ export class CompanyAuthController implements ICompanyAuthController {
     try {
       await this.authService.changePassword(res.locals.companyId, req.body);
       res.clearCookie(REFRESH_COOKIE_NAME, { httpOnly: true, path: '/api/v1/company/auth' });
-      sendSuccess(res, null, 'Password changed successfully. Please log in again.', 200);
+      sendSuccess(res, null, COMPANY_AUTH_MESSAGES.PASSWORD_CHANGED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -61,7 +63,7 @@ export class CompanyAuthController implements ICompanyAuthController {
     try {
       const result = await this.authService.loginWithPassword(req.body, req.ip, req.headers['user-agent']);
       if (result.requiresPasswordChange) {
-        sendSuccess(res, result, 'First-time login successful. Initial password setup required.', 200);
+        sendSuccess(res, result, COMPANY_AUTH_MESSAGES.FIRST_TIME_LOGIN_SUCCESS, HTTP_STATUS.OK);
         return;
       }
 
@@ -73,7 +75,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         companyName: result.company.companyName,
         contactEmail: result.company.contactEmail,
       };
-      sendSuccess(res, data, 'Company login successful.', 200);
+      sendSuccess(res, data, COMPANY_AUTH_MESSAGES.LOGIN_SUCCESS, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -91,7 +93,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         suggestPasskeyRegistration: true,
         company: result.company,
       };
-      sendSuccess(res, data, 'Permanent password established. Account activated successfully.', 200);
+      sendSuccess(res, data, COMPANY_AUTH_MESSAGES.PERMANENT_PASSWORD_ESTABLISHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -101,7 +103,7 @@ export class CompanyAuthController implements ICompanyAuthController {
     try {
       const oldRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
       if (!oldRefreshToken) {
-        throw new UnauthorizedError('Refresh token cookie or body parameter is required');
+        throw new UnauthorizedError(COMPANY_AUTH_ERRORS.REFRESH_TOKEN_REQUIRED);
       }
 
       const { accessToken, newRefreshToken } = await this.authService.refreshToken(
@@ -110,7 +112,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         req.headers['user-agent']
       );
       res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, getRefreshCookieOptions(req));
-      sendSuccess(res, { accessToken, expiresIn: 900 }, 'Token pair refreshed successfully.', 200);
+      sendSuccess(res, { accessToken, expiresIn: 900 }, COMPANY_AUTH_MESSAGES.TOKEN_REFRESHED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -121,7 +123,7 @@ export class CompanyAuthController implements ICompanyAuthController {
       const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
       await this.authService.logout(refreshToken);
       res.clearCookie(REFRESH_COOKIE_NAME, { ...getRefreshCookieOptions(req), maxAge: undefined });
-      sendSuccess(res, null, 'Logged out successfully.', 200);
+      sendSuccess(res, null, COMPANY_AUTH_MESSAGES.LOGGED_OUT, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -130,7 +132,16 @@ export class CompanyAuthController implements ICompanyAuthController {
   public async getProfile(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const profile = await this.authService.getProfile(this.getCompanyId(req, res));
-      sendSuccess(res, profile, 'Company profile retrieved successfully.', 200);
+      sendSuccess(res, profile, COMPANY_AUTH_MESSAGES.PROFILE_RETRIEVED, HTTP_STATUS.OK);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public async updateProfile(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const company = await this.authService.updateProfile(res.locals.companyId, req.body);
+      sendSuccess(res, { company }, COMPANY_AUTH_MESSAGES.PROFILE_UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -139,7 +150,7 @@ export class CompanyAuthController implements ICompanyAuthController {
   public async getPasskeyRegisterOptions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const options = await this.passkeyService.generateRegistrationOptions(this.getCompanyId(req, res));
-      sendSuccess(res, options, 'Passkey registration options generated.', 200);
+      sendSuccess(res, options, COMPANY_AUTH_MESSAGES.PASSKEY_REG_OPTIONS_GENERATED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -152,7 +163,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         req.body.response,
         req.body.deviceName
       );
-      sendSuccess(res, passkey, 'Passkey registered successfully.', 201);
+      sendSuccess(res, passkey, COMPANY_AUTH_MESSAGES.PASSKEY_REGISTERED, HTTP_STATUS.CREATED);
     } catch (error) {
       next(error);
     }
@@ -161,7 +172,7 @@ export class CompanyAuthController implements ICompanyAuthController {
   public async getPasskeyLoginOptions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const options = await this.passkeyService.generateLoginOptions(req.body.email);
-      sendSuccess(res, options, 'Passkey authentication options generated.', 200);
+      sendSuccess(res, options, COMPANY_AUTH_MESSAGES.PASSKEY_AUTH_OPTIONS_GENERATED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -183,7 +194,7 @@ export class CompanyAuthController implements ICompanyAuthController {
         expiresIn: result.expiresIn,
         company: result.company,
       };
-      sendSuccess(res, data, 'Passkey login successful.', 200);
+      sendSuccess(res, data, COMPANY_AUTH_MESSAGES.PASSKEY_LOGIN_SUCCESS, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -192,7 +203,7 @@ export class CompanyAuthController implements ICompanyAuthController {
   public async listPasskeys(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const passkeys = await this.passkeyService.listPasskeys(this.getCompanyId(req, res));
-      sendSuccess(res, passkeys, 'Registered passkeys retrieved successfully.', 200);
+      sendSuccess(res, passkeys, COMPANY_AUTH_MESSAGES.PASSKEYS_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -201,7 +212,7 @@ export class CompanyAuthController implements ICompanyAuthController {
   public async revokePasskey(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       await this.passkeyService.revokePasskey(this.getCompanyId(req, res), req.params.id);
-      sendSuccess(res, null, 'Passkey revoked successfully.', 200);
+      sendSuccess(res, null, COMPANY_AUTH_MESSAGES.PASSKEY_REVOKED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -210,7 +221,7 @@ export class CompanyAuthController implements ICompanyAuthController {
   public async forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await this.authService.requestPasswordReset(req.body, req.ip, req.headers['user-agent']);
-      sendSuccess(res, null, result.message, 200);
+      sendSuccess(res, null, result.message, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -220,10 +231,10 @@ export class CompanyAuthController implements ICompanyAuthController {
     try {
       const result = await this.authService.verifyResetToken(req.body.token);
       if (!result.valid) {
-        sendSuccess(res, { valid: false }, result.message || 'Invalid or expired password reset link.', 200);
+        sendSuccess(res, { valid: false }, result.message || COMPANY_AUTH_ERRORS.RESET_TOKEN_INVALID, HTTP_STATUS.OK);
         return;
       }
-      sendSuccess(res, result, 'Reset token verified successfully.', 200);
+      sendSuccess(res, result, COMPANY_AUTH_MESSAGES.RESET_TOKEN_VERIFIED, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }
@@ -233,7 +244,7 @@ export class CompanyAuthController implements ICompanyAuthController {
     try {
       const result = await this.authService.resetPassword(req.body, req.ip, req.headers['user-agent']);
       res.clearCookie(REFRESH_COOKIE_NAME, { httpOnly: true, path: '/api/v1/company/auth' });
-      sendSuccess(res, null, result.message, 200);
+      sendSuccess(res, null, result.message, HTTP_STATUS.OK);
     } catch (error) {
       next(error);
     }

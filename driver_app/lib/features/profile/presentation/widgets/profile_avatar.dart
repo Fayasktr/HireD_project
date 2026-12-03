@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Circular driver avatar — network photo with initials fallback.
 ///
@@ -54,9 +54,9 @@ class ProfileAvatar extends StatelessWidget {
             ),
           ),
           if (isUploading)
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
-                color: Color(0x66000000),
+                color: AppColors.brandDeep.withValues(alpha: 0.45),
                 shape: BoxShape.circle,
               ),
               child: Center(

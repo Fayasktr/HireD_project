@@ -2,23 +2,30 @@
 
 This directory houses the API specifications for the **HireD Platform Staff Portal** and Operational Command Tower (`/api/v1/staff/*`).
 
-## Domain Architecture & Sub-Modules
+## Feature guides
 
-| Subdomain Guide | Tag | Endpoints | Focus Areas |
-| :--- | :--- | :--- | :--- |
-| [**Roles, Permissions & RBAC Reference**](./roles-and-rbac.md) | `Platform Staff - RBAC` | — | Phase 2 staff roles (`SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `HR`, `ACCOUNTS`, `LEAD_HEAD`), region scoping, `canViewPrices`, and route RBAC matrix. |
-| [**Authentication & Session API**](./auth.md) | `Platform Staff - Authentication` | 11 | Staff authentication (`/api/v1/staff/auth/*`), JWT payload (`role`, `regionIds`, `canViewPrices`), `staff_refresh` cookie rotation, and password reset. |
-| [**Governance & Staff Management API**](./governance.md) | `Platform Staff - Governance` | 4 | Super Admin staff account CRUD (`/api/v1/staff/members/*`), role assignment, region mapping, `canViewPrices`, and anti-lockout deactivation. |
-| [**Regions Management API**](./regions.md) | `Platform Staff - Regions` | 5 | Staff read access (`GET`) and Super Admin write management (`POST`/`PUT`/`PATCH`) of operational regions (`/api/v1/staff/regions/*`). |
-| [**B2B Corporate Partner Accounts API**](./companies.md) | `Platform Staff - Companies` | 7 | Enterprise client accounts, contract billing splits, and company status management (`/api/v1/staff/companies/*`). |
-| [**Orders & Triage Desk API**](./orders-triage.md) | `Platform Staff - Orders & Triage` | 14 | Order triage inbox, accept/reject, driver dispatch, fare adjustments, OTP overrides, and analytics (`/api/v1/staff/orders/*`, `/api/v1/staff/dashboard/*`). |
-| [**Dispatch & Incident Recovery API**](./dispatch-recovery.md) | `Platform Staff - Dispatch & Recovery` | 10 | Live trip telemetry, concerns, vehicle replacement, driver reassignment, and trip recovery (`/api/v1/staff/trips/*`). |
-| [**Commercial Drivers & KYC Verification API**](./drivers-kyc.md) | `Platform Staff - Drivers & KYC` | 16 | Driver onboarding, KYC/bank review, directory, availability, suspension/activation, and payout settlement (`/api/v1/staff/drivers/*`, `/api/v1/staff/driver-onboarding/*`). |
-| [**Trip Expense Audit & Reimbursement API**](./expense-audit.md) | `Platform Staff - Expense Audit` | 4 | In-transit fuel, toll, parking, and repair expense review (`/api/v1/staff/expenses/*`). |
-| [**Two-Person Verified Invoicing & Statements API**](./billing-statements.md) | `Platform Staff - Billing & Statements` | 8 | Monthly corporate statement draft generation, maker-checker verification, publishing, exports, and settlement (`/api/v1/staff/statements/*`). |
-| [**Operational Reports, SLA & Analytics API**](./reports-sla.md) | `Platform Staff - Reports & SLA` | 15 | Billing issues, driver delays, client performance, driver payouts, trip/order summaries, and workload reports (`/api/v1/staff/reports/*`). |
-| [**Operator Profile & Security API**](./profile.md) | `Platform Staff - Profile` | 4 | Staff profile inspection and Super Admin zone/contact configuration (`/api/v1/staff/profile/*`). |
-| [**System Health & Support Contacts API**](./system-health.md) | `System Health` | 3 | Infrastructure health probe (`/health`) and support contact management (`/api/v1/staff/support-contact`). |
+See [OpenAPI](../openapi.json) for the complete route inventory.
+
+| Subdomain Guide | OpenAPI Tag | Focus Areas |
+| :--- | :--- | :--- |
+| [**Roles, Permissions & RBAC Reference**](./roles-and-rbac.md) | `Platform Staff - RBAC` | Phase 2 staff roles (`SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `HR`, `ACCOUNTS`, `LEAD_HEAD`), region scoping, `canViewPrices`, and route RBAC matrix. |
+| [**Authentication & Session API**](./auth.md) | `Platform Staff - Authentication` | Staff authentication (`/api/v1/staff/auth/*`), JWT payload (`role`, `regionIds`, `canViewPrices`), `staff_refresh` cookie rotation, and password reset. |
+| [**Governance & Staff Management API**](./governance.md) | `Platform Staff - Governance` | Super Admin staff account CRUD (`/api/v1/staff/members/*`), role assignment, region mapping, `canViewPrices`, and anti-lockout deactivation. |
+| [**Regions Management API**](./regions.md) | `Platform Staff - Regions` | Staff read access (`GET`) and Super Admin write management (`POST`/`PUT`/`PATCH`) of operational regions (`/api/v1/staff/regions/*`). |
+| [**Maker-Checker Approvals API**](./approvals.md) | `Platform Staff - Approvals` | Dual-control approval queue (`/api/v1/staff/approvals/*`) with anti-self-approval enforcement. |
+| [**Price Charts, Credit & Commercials API**](./price-charts.md) | `Platform Staff - Price Charts` | Distance-banded client price charts, driver payout charts, company credit limits, outsourced share, and staff evidence. |
+| [**B2B Corporate Partner Accounts API**](./companies.md) | `Platform Staff - Companies` | Enterprise client accounts, revolving credit history/adjustments, billing splits, and status management (`/api/v1/staff/companies/*`). |
+| [**Orders, Triage & Dashboard API**](./orders-triage.md) | `Platform Staff - Orders & Triage` | Order triage inbox, accept/reject, driver dispatch, credit decisions, fare adjustments, OTP overrides, and dashboard analytics (`/api/v1/staff/orders/*`, `/api/v1/staff/dashboard/*`). |
+| [**Dispatch, Trips, Logs & Odometer API**](./dispatch-recovery.md) | `Platform Staff - Dispatch & Recovery` | Live trip telemetry, vehicle replacement, direct/offline/backdated trips, trip logs, odometer discrepancies, and trip recovery (`/api/v1/staff/trips/*`, `/api/v1/staff/trip-logs*`, `/api/v1/staff/odometer/*`). |
+| [**Commercial Drivers, KYC, Payouts & Leave API**](./drivers-kyc.md) | `Platform Staff - Drivers & KYC` | Driver onboarding, KYC/bank review, directory, availability, suspension/activation, monthly payouts, and leave requests (`/api/v1/staff/drivers/*`, `/api/v1/staff/leave-requests/*`). |
+| [**Trip Expense Audit & Reimbursement API**](./expense-audit.md) | `Platform Staff - Expense Audit` | In-transit fuel, toll, parking, and repair expense review (`/api/v1/staff/expenses/*`). |
+| [**Two-Person Verified Invoicing & Ledger API**](./billing-statements.md) | `Platform Staff - Billing & Statements` | Monthly corporate statement draft generation, maker-checker verification, publishing, exports, adjustments, settlement, and staff ledger (`/api/v1/staff/statements/*`, `/api/v1/staff/transactions`). |
+| [**Operational Reports, SLA & Analytics API**](./reports-sla.md) | `Platform Staff - Reports & SLA` | Billing issues, driver delays, client performance, driver payouts, trip/order summaries, and workload reports (`/api/v1/staff/reports/*`). |
+| [**B2C Trips & Packages API**](./b2c-trips.md) | `Platform Staff - B2C` | Direct-to-consumer packages, B2C trip bookings, customer OTP links, and B2C invoices (`/api/v1/staff/b2c/*`). |
+| [**Work Type Templates API**](./work-type-templates.md) | `Platform Staff - Work Type Templates` | Reusable "Other Works" templates and checklists (`/api/v1/staff/work-type-templates/*`). |
+| [**Staff Notifications API**](./notifications.md) | `Platform Staff - Notifications` | Staff notification inbox and read-state management (`/api/v1/staff/notifications/*`). |
+| [**Operator Profile & Security API**](./profile.md) | `Platform Staff - Profile` | Staff profile inspection and Super Admin zone/contact configuration (`/api/v1/staff/profile/*`). |
+| [**System Health & Support Contacts API**](./system-health.md) | `System Health` | Infrastructure health probe (`/health`) and support contact management (`/api/v1/staff/support-contact`). |
 
 ## Global Architectural Invariants
 

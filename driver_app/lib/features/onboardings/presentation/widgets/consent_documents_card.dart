@@ -6,7 +6,7 @@ import 'package:driver_app/features/onboardings/domain/entities/document_upload_
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/shared/widgets/check_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lists every document with local / upload status for the consent screen.
 ///
@@ -39,7 +39,7 @@ class ConsentDocumentsCard extends StatelessWidget {
             ),
             for (final type in DocumentType.values) ...[
               if (type.index > 0)
-                const Divider(height: 1, color: AppColors.borderDefault),
+                const Divider(height: 1, color: AppColors.divider),
               _DocumentRow(type: type, controller: controller),
             ],
           ],
@@ -124,7 +124,7 @@ class _DocumentRowState extends State<_DocumentRow> {
             ),
           ),
           Text(
-            _statusLabel(_phase, _hasLocalImage),
+            _statusLabel(_phase, _hasLocalImage, widget.type),
             style: AppTextStyles.caption(
               color: _phase == DocumentUploadPhase.failed
                   ? AppColors.errorText
@@ -137,7 +137,11 @@ class _DocumentRowState extends State<_DocumentRow> {
     );
   }
 
-  static String _statusLabel(DocumentUploadPhase phase, bool hasLocalImage) {
+  static String _statusLabel(
+    DocumentUploadPhase phase,
+    bool hasLocalImage,
+    DocumentType type,
+  ) {
     switch (phase) {
       case DocumentUploadPhase.uploading:
         return OnboardingStrings.documentUploading;
@@ -146,9 +150,10 @@ class _DocumentRowState extends State<_DocumentRow> {
       case DocumentUploadPhase.failed:
         return OnboardingStrings.documentUploadFailed;
       case DocumentUploadPhase.idle:
+        // Pre-upload screen: show what to keep ready for this document.
         return hasLocalImage
             ? OnboardingStrings.documentReady
-            : OnboardingStrings.documentMissing;
+            : OnboardingStrings.documentSidesHint(type);
     }
   }
 }

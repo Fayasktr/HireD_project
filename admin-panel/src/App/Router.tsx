@@ -8,10 +8,12 @@ import {
   TRIPS,
   LIVE_MONITOR,
   COMPANIES,
+  COMPANY_DETAIL,
   B2B_ACCOUNTS,
   DRIVERS,
   DRIVER_ONBOARDING,
   INVOICES,
+  APPROVALS,
   REPORTS,
   SET_PASSWORD,
   FORGOT_PASSWORD,
@@ -48,11 +50,17 @@ const OrdersPage = lazy(() =>
 const TripsPage = lazy(() =>
   import('@/Features/Trips/Pages/TripsPage').then((m) => ({ default: m.TripsPage }))
 )
+const TripDetailPage = lazy(() =>
+  import('@/Features/Trips/Pages/TripDetailPage').then((m) => ({ default: m.TripDetailPage }))
+)
 const LiveMonitorPage = lazy(() =>
   import('@/Features/Telemetry/Pages/LiveMonitorPage').then((m) => ({ default: m.LiveMonitorPage }))
 )
 const DriverDirectoryPage = lazy(() =>
   import('@/Features/Drivers/Pages/DriverDirectoryPage').then((m) => ({ default: m.DriverDirectoryPage }))
+)
+const DriverDetailPage = lazy(() =>
+  import('@/Features/Drivers/Pages/DriverDetailPage').then((m) => ({ default: m.DriverDetailPage }))
 )
 const DriverOnboardingPage = lazy(() =>
   import('@/Features/Drivers/Pages/DriverOnboardingPage').then((m) => ({ default: m.DriverOnboardingPage }))
@@ -61,6 +69,9 @@ const DriverOnboardingPage = lazy(() =>
 // Management & Analytics Pages (Lazy-Loaded)
 const B2BAccountsPage = lazy(() =>
   import('@/Features/B2B/Pages/B2BAccountsPage').then((m) => ({ default: m.B2BAccountsPage }))
+)
+const CompanyDetailPage = lazy(() =>
+  import('@/Features/B2B/Pages/CompanyDetailPage').then((m) => ({ default: m.CompanyDetailPage }))
 )
 const InvoicesPage = lazy(() =>
   import('@/Features/Invoices/Pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
@@ -75,6 +86,9 @@ const DriverMonthlyPayoutPage = lazy(() =>
 )
 const ReportsPage = lazy(() =>
   import('@/Features/Reports/Pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+)
+const ApprovalsPage = lazy(() =>
+  import('@/Features/Approvals/Pages/ApprovalsPage').then((m) => ({ default: m.ApprovalsPage }))
 )
 
 // Administration & Security Pages (Lazy-Loaded)
@@ -166,6 +180,19 @@ export const routes: RouteObject[] = [
             ],
           },
           {
+            element: <RequirePermission permissions={['trips:view', 'trip_logs:view', 'invoices:view']} />,
+            children: [
+              {
+                path: `${TRIPS}/:id`,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <TripDetailPage />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
             element: <RequirePermission permission="live_monitor:view" />,
             children: [
               {
@@ -181,7 +208,7 @@ export const routes: RouteObject[] = [
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
               {
-                path: '/live-monitor',
+                path: '/concerns',
                 element: <Navigate to={LIVE_MONITOR} replace />,
               },
             ],
@@ -194,6 +221,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <DriverDirectoryPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: `${DRIVERS}/:driverId`,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <DriverDetailPage />
                   </Suspense>
                 ),
               },
@@ -220,6 +255,14 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <B2BAccountsPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: COMPANY_DETAIL,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <CompanyDetailPage />
                   </Suspense>
                 ),
               },
@@ -262,6 +305,19 @@ export const routes: RouteObject[] = [
                 element: (
                   <Suspense fallback={<PageLoader />}>
                     <InvoicesPage />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
+            element: <RequirePermission permission="approvals:view" />,
+            children: [
+              {
+                path: APPROVALS,
+                element: (
+                  <Suspense fallback={<PageLoader />}>
+                    <ApprovalsPage />
                   </Suspense>
                 ),
               },

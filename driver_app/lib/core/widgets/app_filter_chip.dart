@@ -2,7 +2,7 @@ import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/motion/app_motion.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Selectable pill used by every filter row.
 ///
@@ -25,7 +25,7 @@ class AppFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppDimensions.radiusXl);
+    final radius = BorderRadius.circular(AppDimensions.radiusPill);
     final showCount = count != null && count! > 0;
 
     return Semantics(
@@ -40,13 +40,11 @@ class AppFilterChip extends StatelessWidget {
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.chipSelectedBackground
-                : AppColors.surfaceCard,
+                ? AppColors.surfaceSelected
+                : AppColors.surfaceAlt,
             borderRadius: radius,
             border: Border.all(
-              color: selected
-                  ? AppColors.chipSelectedBackground
-                  : AppColors.borderDefault,
+              color: selected ? AppColors.primary : AppColors.borderDefault,
             ),
           ),
           child: Material(
@@ -70,8 +68,8 @@ class AppFilterChip extends StatelessWidget {
                       duration: AppMotion.base,
                       style: AppTextStyles.chipLabel(
                         color: selected
-                            ? AppColors.chipSelectedText
-                            : AppColors.textPrimary,
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
                       ),
                       child: Text(label),
                     ),
@@ -117,7 +115,7 @@ class _CountBubble extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: selected
-            ? AppColors.onPrimary.withValues(alpha: 0.22)
+            ? AppColors.primary
             : AppColors.brandLight,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
       ),

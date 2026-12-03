@@ -8,30 +8,36 @@
 
 import { Router, RequestHandler } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
 import {
   IAdminStatementsRepository,
   IAdminStatementsService,
   IAdminStatementsController,
-} from './types/admin-statements.types.js';
-import { PrismaAdminStatementsRepository } from './repositories/admin-statements.repository.js';
-import { AdminStatementsService } from './services/admin-statements.service.js';
-import { AdminStatementsController } from './controllers/admin-statements.controller.js';
-import { createAdminStatementsRouter } from './routes/admin-statements.routes.js';
-import { StatementBillingCalculator } from './services/statement-billing-calculator.js';
-import { HtmlStatementInvoicePresenter } from './services/statement-invoice-presenter.js';
-import { IEmailService, emailUtil } from '../../shared/utils/email.util.js';
+} from './types/admin-statements.types';
+import { PrismaAdminStatementsRepository } from './repositories/admin-statements.repository';
+import { AdminStatementsService } from './services/admin-statements.service';
+import { AdminStatementsController } from './controllers/admin-statements.controller';
+import { createAdminStatementsRouter } from './routes/admin-statements.routes';
+import { StatementBillingCalculator } from './services/statement-billing-calculator';
+import { HtmlStatementInvoicePresenter } from './services/statement-invoice-presenter';
+import { StatementExportPresenter } from './services/statement-export-presenter';
+import { IEmailService, emailUtil } from '../../shared/utils/email.util';
+import {
+  INotificationPublisher,
+  notificationService as defaultNotificationService,
+  noopNotificationService,
+} from '../notifications/index';
 
-export * from './types/admin-statements.types.js';
-export * from './validations/admin-statements.validation.js';
-export * from './middlewares/admin-statements.middleware.js';
-export * from './repositories/admin-statements.repository.js';
-export * from './services/admin-statements.service.js';
-export * from './services/statement-billing-calculator.js';
-export * from './services/statement-invoice-presenter.js';
-export * from './services/statement-export-presenter.js';
-export * from './controllers/admin-statements.controller.js';
-export * from './routes/admin-statements.routes.js';
+export * from './types/admin-statements.types';
+export * from './validations/admin-statements.validation';
+export * from './middlewares/admin-statements.middleware';
+export * from './repositories/admin-statements.repository';
+export * from './services/admin-statements.service';
+export * from './services/statement-billing-calculator';
+export * from './services/statement-invoice-presenter';
+export * from './services/statement-export-presenter';
+export * from './controllers/admin-statements.controller';
+export * from './routes/admin-statements.routes';
 
 export interface AdminStatementsModule {
   repository: IAdminStatementsRepository;
@@ -46,12 +52,15 @@ export interface AdminStatementsModule {
 export function createAdminStatementsModule(
   dbClientOrRepository: PrismaClient | IAdminStatementsRepository = defaultPrisma,
   emailService: IEmailService = emailUtil,
-  authMiddleware?: RequestHandler
+  authMiddleware?: RequestHandler,
+  notificationService?: INotificationPublisher
 ): AdminStatementsModule {
-  const repository =
-    typeof (dbClientOrRepository as IAdminStatementsRepository).findByCompanyAndMonth === 'function'
-      ? (dbClientOrRepository as IAdminStatementsRepository)
-      : new PrismaAdminStatementsRepository(dbClientOrRepository as PrismaClient);
+  const customRepository = 'findByCompanyAndMonth' in dbClientOrRepository;
+  const repository = customRepository
+    ? dbClientOrRepository
+    : new PrismaAdminStatementsRepository(dbClientOrRepository);
+  const resolvedNotifier = notificationService
+    ?? (customRepository ? noopNotificationService : defaultNotificationService);
 
   const billingCalculator = new StatementBillingCalculator();
   const invoicePresenter = new HtmlStatementInvoicePresenter();
@@ -59,7 +68,9 @@ export function createAdminStatementsModule(
     repository,
     emailService,
     billingCalculator,
-    invoicePresenter
+    invoicePresenter,
+    new StatementExportPresenter(),
+    resolvedNotifier
   );
   const controller = new AdminStatementsController(service);
   const router = createAdminStatementsRouter(controller, authMiddleware);

@@ -79,6 +79,11 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
       return
     }
 
+    if (role === 'LEAD_HEAD' && !selectedRegionIds.length) {
+      setGeneralError('Assign at least one region to Lead/Head.')
+      return
+    }
+
     const finalPhone = trimmedPhone
       ? (trimmedPhone.startsWith('+') ? trimmedPhone : `${countryCode}${trimmedPhone}`)
       : null
@@ -150,8 +155,8 @@ function EditAdminForm({ admin, onClose }: EditAdminFormProps) {
         label="Phone Number"
         value={phone}
         countryCode={countryCode}
-        countryCodeWidth="w-24"
         onCountryCodeChange={setCountryCode}
+        disableCountryValidation
         placeholder="e.g. 98765 43210"
         onChange={(e) => {
           setPhone(e.target.value)

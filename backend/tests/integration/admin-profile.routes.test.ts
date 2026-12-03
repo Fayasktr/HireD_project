@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 
 import jwt from 'jsonwebtoken';
-import { env } from '../../src/config/env.config.js';
-import { createAdminProfileRouter } from '../../src/modules/admin-profile/index.js';
+import { env } from '../../src/config/env.config';
+import { createAdminProfileRouter } from '../../src/modules/admin-profile/index';
 
 const admin = { contactEmail: null, contactPhone: null, whatsappOperationsNumber: null, emergencyNumber: null, zones: [], user: { fullName: 'Admin', email: 'admin@example.com' } };
 const findUnique = vi.fn();
@@ -70,6 +70,15 @@ describe('admin profile focused updates', () => {
     const response = await request(app).patch('/profile/contact').send({ supportEmail: null, whatsappOperationsNumber: '+919876543210', emergencyNumber: '+919876543211' });
     expect(response.status).toBe(200);
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'admin-1' }, data: { contactEmail: null, contactPhone: undefined, whatsappOperationsNumber: '+919876543210', emergencyNumber: '+919876543211' } }));
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+  it('maps an update of a missing admin to the existing 404', async () => {
+    update.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('Record not found', {
+      clientVersion: 'test', code: 'P2025',
+    }));
+    const response = await request(app).patch('/profile/contact').send({ supportEmail: null });
+    expect(response.status).toBe(404);
+    expect(response.body.error).toContain('Admin');
   });
   it('rejects empty or invalid contact updates', async () => {
     expect((await request(app).patch('/profile/contact').send({})).status).toBe(400);

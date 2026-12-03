@@ -1,9 +1,9 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
-import { DriverOnlineStatusController } from './controllers/driver-online-status.controller.js';
-import { PrismaDriverOnlineStatusRepository } from './repositories/driver-online-status.repository.js';
-import { createDriverOnlineStatusRouter } from './routes/driver-online-status.routes.js';
-import { DriverOnlineStatusService } from './services/driver-online-status.service.js';
+import { prisma as defaultPrisma } from '../../shared/database/prisma';
+import { DriverOnlineStatusController } from './controllers/driver-online-status.controller';
+import { PrismaDriverOnlineStatusRepository } from './repositories/driver-online-status.repository';
+import { createDriverOnlineStatusRouter } from './routes/driver-online-status.routes';
+import { DriverOnlineStatusService } from './services/driver-online-status.service';
 
 export function createDriverOnlineStatusModule(db: PrismaClient = defaultPrisma) {
   const repository = new PrismaDriverOnlineStatusRepository(db);

@@ -1,5 +1,6 @@
-export type ZoneStatus = 'ACTIVE' | 'INACTIVE'
-export type LocationStatus = ZoneStatus
+import type { LocationStatus, ZoneStatus } from '../Constants/ProfileConstants'
+
+export type { LocationStatus, ZoneStatus }
 
 export interface AdminZone {
   id: string
@@ -12,6 +13,7 @@ export interface AdminZone {
 export interface AdminContact {
   supportEmail: string | null
   supportPhone: string | null
+  secondaryPhone: string | null
   whatsappOperationsNumber: string | null
   emergencyNumber: string | null
 }
@@ -37,6 +39,7 @@ export interface UpdateZoneStatusPayload {
 export interface UpdateContactPayload {
   supportEmail?: string | null
   supportPhone?: string | null
+  secondaryPhone?: string | null
   whatsappOperationsNumber?: string | null
   emergencyNumber?: string | null
 }

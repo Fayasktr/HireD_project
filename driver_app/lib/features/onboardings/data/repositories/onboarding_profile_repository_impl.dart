@@ -8,6 +8,7 @@ import 'package:driver_app/features/onboardings/data/datasources/onboarding_remo
 import 'package:driver_app/features/onboardings/data/models/driver_bank_account_model.dart';
 import 'package:driver_app/features/onboardings/data/utils/document_content_type.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_bank_details.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/onboardings/domain/entities/operating_location.dart';
 import 'package:driver_app/features/onboardings/domain/entities/picked_document_image.dart';
@@ -128,6 +129,50 @@ class OnboardingProfileRepositoryImpl implements OnboardingProfileRepository {
       return name;
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> saveResidentialAddress(
+    DriverResidentialAddress address,
+  ) async {
+    try {
+      final token = await _requireOnboardingToken();
+      await _remote.saveResidentialAddress(token: token, address: address);
+      await _local.setAddressSubmitted(value: true);
+      return const Right(unit);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, DriverResidentialAddress>>
+      getResidentialAddress() async {
+    try {
+      final token = await _requireOnboardingToken();
+      final model = await _remote.getResidentialAddress(token: token);
+      return Right(model.entity);
+    } on UnauthorizedException catch (e) {
+      return Left(UnauthorizedFailure(e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(e.message));
+    } on ConflictException catch (e) {
+      return Left(ConflictFailure(e.message));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure());
     }
   }
 

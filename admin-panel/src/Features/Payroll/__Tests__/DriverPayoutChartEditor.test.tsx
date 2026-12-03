@@ -84,6 +84,45 @@ describe('DriverPayoutChartEditor', () => {
     expect(screen.getByText(/15 km and above/i)).toBeInTheDocument()
   })
 
+  it('sets up the first chart using rates entered by the admin', async () => {
+    const user = userEvent.setup()
+    const saveChart = vi.fn()
+    let chart: typeof mockChart | null = null
+    server.use(
+      http.get(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, () =>
+        HttpResponse.json({ success: true, data: chart })
+      ),
+      http.put(PAYROLL_ENDPOINTS.DRIVER_PRICE_CHART, async ({ request }) => {
+        saveChart(await request.json())
+        chart = mockChart
+        return HttpResponse.json({ success: true, data: { chart } })
+      })
+    )
+    renderComponent()
+
+    expect(await screen.findByText(/No active driver payout chart/i)).toBeInTheDocument()
+    const save = screen.getByRole('button', { name: /Save Driver Payout Chart/i })
+    await user.click(save)
+    expect(screen.getByText(/Enter a standard rate greater than zero/i)).toBeInTheDocument()
+    expect(saveChart).not.toHaveBeenCalled()
+
+    const standardRates = screen.getAllByLabelText(/Standard Rate/)
+    const nightRates = screen.getAllByLabelText(/After 8 PM Rate/)
+    const bands = mockChart.bands.map(({ minDistanceKm, maxDistanceKm, standardRate, afterEightRate }) => ({
+      minDistanceKm, maxDistanceKm, standardRate, afterEightRate,
+    }))
+    for (const [index, band] of bands.entries()) {
+      expect(standardRates[index]).toHaveValue(null)
+      expect(nightRates[index]).toHaveValue(null)
+      await user.type(standardRates[index], String(band.standardRate))
+      await user.type(nightRates[index], String(band.afterEightRate))
+    }
+    await user.click(save)
+
+    await waitFor(() => expect(saveChart).toHaveBeenCalledWith({ name: mockChart.name, bands }))
+    await waitFor(() => expect(screen.queryByText(/No active driver payout chart/i)).not.toBeInTheDocument())
+  })
+
   it('displays Direct Execution Privileges notice for SUPER_ADMIN / ADMIN', async () => {
     renderComponent()
 

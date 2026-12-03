@@ -10,8 +10,8 @@ import {
   ClientPerformanceReportDto,
   ClientPerformanceItemDto,
   ClientPerformanceSummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, paginate, parseDateRange, calculatePercentage, resolveEffectiveRegions } from '../../../../shared/reporting/index';
 
 export class ClientPerformanceReportService implements IClientPerformanceReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -19,7 +19,9 @@ export class ClientPerformanceReportService implements IClientPerformanceReportS
 
   public async getClientPerformanceReport(dto: ClientPerformanceQueryDto): Promise<ClientPerformanceReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
+    const effectiveRegions = resolveEffectiveRegions(dto.regionId, dto.regionIds);
     const companies = await this.repository.findCompaniesForReports({
+      ...(effectiveRegions && { regionIds: effectiveRegions }),
       companyId: dto.companyId,
       startDate,
       endDate,
@@ -53,7 +55,7 @@ export class ClientPerformanceReportService implements IClientPerformanceReportS
 
         if (isCompleted) {
           completedOrders++;
-          totalSpend += order.trip?.tripAmount ?? 0;
+          if (dto.includePrices !== false) totalSpend += order.trip?.tripAmount ?? 0;
         } else if (isCancelled) {
           cancelledOrders++;
         }

@@ -1,4 +1,4 @@
-import { OrderStatus } from './admin-orders.analytics.types.js';
+import { OrderStatus } from './admin-orders.analytics.types';
 
 export interface RegenerateOrderOtpDto {
   reason: string;

@@ -56,7 +56,7 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
 
     // Verify main header
     expect(
-      await screen.findByRole('heading', { name: /Orders Inbox/i })
+      await screen.findByRole('heading', { name: /Company Orders/i })
     ).toBeInTheDocument()
 
     // Verify Order Trends Graph and KPI metrics
@@ -79,9 +79,9 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const filterBtn = await screen.findByRole('button', { name: /filters/i })
     await user.click(filterBtn)
 
-    // Select "Confirmed (Accepted)" status
+    // Select "Confirmed" status
     const confirmedStatusBtn = await screen.findByRole('button', {
-      name: /confirmed \(accepted\)/i,
+      name: /^confirmed/i,
     })
     await user.click(confirmedStatusBtn)
 
@@ -111,6 +111,19 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     expect(screen.getByText(/Vehicle Details/i)).toBeInTheDocument()
   })
 
+  it('keeps order cards and the detail drawer read-only for Lead/Head', async () => {
+    const user = userEvent.setup()
+    const admin = useAuthStore.getState().admin!
+    useAuthStore.setState({ admin: { ...admin, role: 'LEAD_HEAD' } })
+    renderApp('/orders')
+
+    const details = await screen.findByRole('button', { name: /view details for ORD-261020-0012/i })
+    expect(screen.queryByRole('button', { name: /Approve Request|Credit Override/i })).not.toBeInTheDocument()
+    await user.click(details)
+    expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Approve Request|Decline Order|Credit Override/i })).not.toBeInTheDocument()
+  })
+
   it('approves an incoming trip request with valid commercial amount (ADM-015)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
@@ -124,11 +137,13 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
       await screen.findByRole('heading', { name: /Approve Trip Request/i })
     ).toBeInTheDocument()
 
-    // Enter approved amount
+    // Enter approved amount (override from estimated fare requires audit reason)
     const dialog = screen.getByRole('dialog')
     const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
     await user.clear(amountInput)
     await user.type(amountInput, '1200')
+    const overrideInput = await within(dialog).findByLabelText(/Fare Override Reason/i)
+    await user.type(overrideInput, 'Agreed special rate with client')
 
     // Submit
     const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
@@ -172,9 +187,11 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     // Validation error should show
     expect(await within(dialog).findByText(/Amount must be greater than 0/i)).toBeInTheDocument()
 
-    // Provide valid amount > 0 (e.g. 250)
+    // Provide valid amount > 0 (e.g. 250) with override reason
     await user.clear(amountInput)
     await user.type(amountInput, '250')
+    const overrideInput = await within(dialog).findByLabelText(/Fare Override Reason/i)
+    await user.type(overrideInput, 'Short distance manual override')
     await user.click(submitBtn)
 
     // Modal closes
@@ -227,10 +244,10 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
 
   it('confirms that direct manual order creation is removed from Orders page and handled in Trips dispatch', async () => {
     renderApp('/orders')
-    await screen.findByRole('heading', { name: /Orders Inbox/i })
+    await screen.findByRole('heading', { name: /Company Orders/i })
     expect(screen.queryByRole('button', { name: /Create Phone Order/i })).not.toBeInTheDocument()
   })
-  it('protects B2B portal orders from manual tampering (immutable client orders without edit button)', async () => {
+  it('allows operations admins to edit unstarted B2B portal orders before trip start (PRD FR-1101)', async () => {
     const user = userEvent.setup()
     renderApp('/orders')
 
@@ -239,27 +256,14 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const portalArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0012/i })
     await user.click(portalArrowBtn)
 
-    // Drawer opens: Edit Order button MUST NOT be present
+    // Drawer opens: Edit Order button MUST be present for unstarted B2B_PORTAL orders
     expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+    const editOrderBtn = screen.getByRole('button', { name: /Edit Order/i })
+    expect(editOrderBtn).toBeInTheDocument()
 
-    // Close drawer
-    const closeBtn = screen.getByTitle('Close')
-    await user.click(closeBtn)
-
-    // Wait for drawer to close
-    await waitFor(() => {
-      expect(screen.queryByText(/Route Details/i)).not.toBeInTheDocument()
-    })
-
-    // 2. Check second portal order (ORD-261020-0014 is B2B_PORTAL)
-    await screen.findByText('ORD-261020-0014')
-    const secondArrowBtn = await screen.findByRole('button', { name: /view details for ORD-261020-0014/i })
-    await user.click(secondArrowBtn)
-
-    // Drawer opens: Edit Order button MUST NOT be present for partner orders
-    expect(await screen.findByText(/Route Details/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Edit Order/i })).not.toBeInTheDocument()
+    // Clicking Edit Order opens the Edit Order Details modal
+    await user.click(editOrderBtn)
+    expect(await screen.findByRole('heading', { name: /Edit Order Details/i })).toBeInTheDocument()
   })
 
   it('creates a corresponding trip when an order is accepted, while retaining the order on the orders page', async () => {
@@ -274,6 +278,8 @@ describe('Operations & Pricing Desk (Admin Orders) Suite (ADM-012 to ADM-019)', 
     const amountInput = within(dialog).getByLabelText(/Approved Fare Amount/i)
     await user.clear(amountInput)
     await user.type(amountInput, '1850')
+    const overrideInput = await within(dialog).findByLabelText(/Fare Override Reason/i)
+    await user.type(overrideInput, 'Detention charge included')
 
     const submitBtn = within(dialog).getByRole('button', { name: /Approve Request/i })
     await user.click(submitBtn)

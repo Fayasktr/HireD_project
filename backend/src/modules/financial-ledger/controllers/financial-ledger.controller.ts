@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { FinancialLedgerService } from '../services/financial-ledger.service.js';
-import { sendSuccess } from '../../../shared/utils/response.util.js';
-import { LedgerQuery } from '../validations/financial-ledger.validation.js';
+import { FinancialLedgerService } from '../services/financial-ledger.service';
+import { sendSuccess } from '../../../shared/utils/response.util';
+import { LedgerQuery } from '../validations/financial-ledger.validation';
 
 export class FinancialLedgerController {
   constructor(private readonly service: FinancialLedgerService) {}

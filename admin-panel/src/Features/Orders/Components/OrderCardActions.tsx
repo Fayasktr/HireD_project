@@ -1,3 +1,4 @@
+import { usePermission } from '@/Features/Auth/Hooks/UsePermission'
 import React from 'react'
 import { UserCheck, RefreshCw } from 'lucide-react'
 import type { Order } from '../Types'
@@ -17,10 +18,13 @@ export const OrderCardActions: React.FC<OrderCardActionsProps> = ({
   onDispatchOrder,
   onReassignDriver,
 }) => {
+  const { can, hasRole } = usePermission()
   const isReceived = order.status === 'RECEIVED'
   const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
   const isAccepted = order.status === 'ACCEPTED'
   const isAssigned = order.status === 'ASSIGNED'
+
+  if (!(isCreditHeld ? hasRole('ADMIN', 'SUPER_ADMIN') : can('orders:manage'))) return null
 
   if (isReceived || isCreditHeld) {
     return (

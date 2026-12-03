@@ -14,7 +14,7 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,6 +29,19 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Timer? _autoTransitionTimer;
   bool _transitionTriggered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Arriving here (e.g. right after onboarding) the bloc may still hold
+    // the login seed — refresh /me so photo and driver code are current.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context
+          .read<AuthUserBloc>()
+          .add(const AuthUserRefreshRequested());
+    });
+  }
 
   @override
   void dispose() {
@@ -93,8 +106,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 final hasAuthName = authName != null && authName.isNotEmpty;
                 final fallbackName =
                     asyncStatus.asData?.value.displayName ?? 'Driver';
+                final String? imageUrl = authState.driverOrNull?.profileImageUrl;
                 return HomeGreetingHeader(
-                  driverName: hasAuthName ? authName : fallbackName,
+                  driverName: hasAuthName ? authName : fallbackName, profileUrl: imageUrl
                 );
               },
             ),
@@ -166,8 +180,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   }
 
                   return RefreshIndicator(
-                    onRefresh: () =>
-                        ref.read(onboardingStatusProvider.notifier).refresh(),
+                    onRefresh: () async {
+                      // Pull-to-refresh must also reload /me, otherwise
+                      // the header photo / driver code stay stale.
+                      context
+                          .read<AuthUserBloc>()
+                          .add(const AuthUserRefreshRequested());
+                      await ref
+                          .read(onboardingStatusProvider.notifier)
+                          .refresh();
+                    },
                     child: body,
                   );
                 },

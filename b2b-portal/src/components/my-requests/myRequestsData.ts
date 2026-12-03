@@ -1,6 +1,11 @@
 import type { TransportationRequestItem, DriverInfo, TimelineEvent, RequestStatus } from './myRequestsTypes';
-import type { TripRequestData } from '../../services/tripRequestService';
-import { resolveCompanyName } from '../../utils/companyName';
+import type { TripRequestData } from '@/services/tripRequestService';
+import {
+  TRIP_CATEGORY_META,
+  parseTripCategoryFromApiData,
+} from '@/constants/tripCategories';
+import { ORDER_STATUS } from '@/constants/orderStatuses';
+import { resolveCompanyName } from '@/utils/companyName';
 
 export interface BuildTimelineParams {
   status: RequestStatus | string;
@@ -77,7 +82,7 @@ export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEve
     : 'Created';
 
   // 1. REJECTED: Show Submitted -> Rejected
-  if (normStatus === 'REJECTED') {
+  if (normStatus === ORDER_STATUS.REJECTED) {
     return [
       {
         title: 'Submitted',
@@ -95,7 +100,7 @@ export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEve
   }
 
   // 2. CANCELLED: Show Submitted -> (Accepted if previously accepted) -> Cancelled
-  if (normStatus === 'CANCELLED' || rawTripStatus === 'CANCELLED') {
+  if (normStatus === ORDER_STATUS.CANCELLED || rawTripStatus === ORDER_STATUS.CANCELLED) {
     const wasAssignedOrAccepted = Boolean(params.driverName || params.assignmentStatus);
     const timeline: TimelineEvent[] = [
       {
@@ -512,15 +517,17 @@ export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEve
   }
 
   // 4. Fallback status-based lifecycle when tripStatus is absent:
+  const isCreditHeld = normStatus === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL;
   const isReceived =
-    normStatus === 'RECEIVED' ||
+    normStatus === ORDER_STATUS.RECEIVED ||
     normStatus === 'PENDING' ||
     normStatus === 'PENDING_REVIEW' ||
-    normStatus === 'DRAFT';
-  const isAccepted = normStatus === 'ACCEPTED' || normStatus === 'IN_PROGRESS';
-  const isDriverAssigned = normStatus === 'DRIVER_ASSIGNED';
-  const isOngoing = normStatus === 'ONGOING';
-  const isCompleted = normStatus === 'COMPLETED';
+    normStatus === ORDER_STATUS.DRAFT ||
+    isCreditHeld;
+  const isAccepted = normStatus === ORDER_STATUS.ACCEPTED || normStatus === 'IN_PROGRESS';
+  const isDriverAssigned = normStatus === ORDER_STATUS.DRIVER_ASSIGNED;
+  const isOngoing = normStatus === ORDER_STATUS.ONGOING;
+  const isCompleted = normStatus === ORDER_STATUS.COMPLETED;
 
   return [
     {
@@ -530,12 +537,14 @@ export function buildLifecycleTimeline(params: BuildTimelineParams): TimelineEve
       description: `Order Code: ${code}`,
     },
     {
-      title: isReceived ? 'Under Review' : 'Accepted',
-      timestamp: isReceived ? 'Reviewing' : 'Accepted',
+      title: isCreditHeld ? 'Credit Hold Review' : isReceived ? 'Under Review' : 'Accepted',
+      timestamp: isCreditHeld ? 'Credit Hold' : isReceived ? 'Reviewing' : 'Accepted',
       status: isReceived ? 'in_progress' : 'completed',
-      description: isReceived
-        ? 'Operations desk reviewing request. Order will be accepted soon.'
-        : 'Request accepted by operations team',
+      description: isCreditHeld
+        ? 'Order exceeds available company credit limit and awaits Admin approval.'
+        : isReceived
+          ? 'Operations desk reviewing request. Order will be accepted soon.'
+          : 'Request accepted by operations team',
     },
     {
       title: isReceived || isAccepted ? 'Driver Assignment' : 'Driver Assigned',
@@ -872,17 +881,18 @@ export const INITIAL_REQUESTS_MOCK: TransportationRequestItem[] = [
  */
 export const STATUS_TAB_TO_API_STATUS: Record<string, string | undefined> = {
   ALL: undefined,
-  RECEIVED: 'RECEIVED',
-  ACCEPTED: 'ACCEPTED',
-  DRIVER_ASSIGNED: 'DRIVER_ASSIGNED',
-  ONGOING: 'ONGOING',
-  REJECTED: 'REJECTED',
-  CANCELLED: 'CANCELLED',
-  COMPLETED: 'COMPLETED',
+  [ORDER_STATUS.RECEIVED]: ORDER_STATUS.RECEIVED,
+  [ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL]: ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL,
+  [ORDER_STATUS.ACCEPTED]: ORDER_STATUS.ACCEPTED,
+  [ORDER_STATUS.DRIVER_ASSIGNED]: ORDER_STATUS.DRIVER_ASSIGNED,
+  [ORDER_STATUS.ONGOING]: ORDER_STATUS.ONGOING,
+  [ORDER_STATUS.REJECTED]: ORDER_STATUS.REJECTED,
+  [ORDER_STATUS.CANCELLED]: ORDER_STATUS.CANCELLED,
+  [ORDER_STATUS.COMPLETED]: ORDER_STATUS.COMPLETED,
   // Backward compatibility aliases:
-  PENDING_REVIEW: 'RECEIVED',
-  IN_PROGRESS: 'ACCEPTED',
-  DRAFT: undefined,
+  PENDING_REVIEW: ORDER_STATUS.RECEIVED,
+  IN_PROGRESS: ORDER_STATUS.ACCEPTED,
+  [ORDER_STATUS.DRAFT]: undefined,
 };
 
 /**
@@ -904,7 +914,7 @@ export const STATUS_DOT_CLASS: Record<string, string> = {
  * Maps raw backend TripRequestData to our UI TransportationRequestItem
  */
 export function mapApiToRequestItem(item: TripRequestData): TransportationRequestItem {
-  let mappedStatus: TransportationRequestItem['status'] = 'RECEIVED';
+  let mappedStatus: TransportationRequestItem['status'] = ORDER_STATUS.RECEIVED;
   let statusDisplay = 'Received';
   let statusColor: TransportationRequestItem['statusColor'] = 'amber';
 
@@ -912,12 +922,12 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
   const s = String(item.status || '').toUpperCase();
 
   // If tripStatus is CLOSED, make sure order status is also COMPLETED
-  if (rawTripStatus === 'CLOSED' || s === 'COMPLETED') {
-    mappedStatus = 'COMPLETED';
+  if (rawTripStatus === 'CLOSED' || s === ORDER_STATUS.COMPLETED) {
+    mappedStatus = ORDER_STATUS.COMPLETED;
     statusDisplay = 'Completed';
     statusColor = 'green';
-  } else if (rawTripStatus === 'ONGOING' || s === 'ONGOING') {
-    mappedStatus = 'ONGOING';
+  } else if (rawTripStatus === ORDER_STATUS.ONGOING || s === ORDER_STATUS.ONGOING) {
+    mappedStatus = ORDER_STATUS.ONGOING;
     statusDisplay = 'Ongoing';
     statusColor = 'teal';
   } else if (
@@ -927,29 +937,33 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
     rawTripStatus === 'ISSUE_IN_BETWEEN_TRIP' ||
     rawTripStatus === 'REASSIGNED' ||
     rawTripStatus === 'MISSED' ||
-    s === 'DRIVER_ASSIGNED'
+    s === ORDER_STATUS.DRIVER_ASSIGNED
   ) {
-    mappedStatus = 'DRIVER_ASSIGNED';
+    mappedStatus = ORDER_STATUS.DRIVER_ASSIGNED;
     statusDisplay = 'Driver Assigned';
     statusColor = 'purple';
-  } else if (s === 'ACCEPTED' || s === 'IN_PROGRESS') {
-    mappedStatus = 'ACCEPTED';
+  } else if (s === ORDER_STATUS.ACCEPTED || s === 'IN_PROGRESS') {
+    mappedStatus = ORDER_STATUS.ACCEPTED;
     statusDisplay = 'Accepted';
     statusColor = 'blue';
-  } else if (s === 'RECEIVED' || s === 'PENDING' || s === 'PENDING_REVIEW') {
-    mappedStatus = 'RECEIVED';
+  } else if (s === ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL) {
+    mappedStatus = ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL;
+    statusDisplay = 'Credit Hold';
+    statusColor = 'amber';
+  } else if (s === ORDER_STATUS.RECEIVED || s === 'PENDING' || s === 'PENDING_REVIEW') {
+    mappedStatus = ORDER_STATUS.RECEIVED;
     statusDisplay = 'Received';
     statusColor = 'amber';
-  } else if (s === 'REJECTED') {
-    mappedStatus = 'REJECTED';
+  } else if (s === ORDER_STATUS.REJECTED) {
+    mappedStatus = ORDER_STATUS.REJECTED;
     statusDisplay = 'Rejected';
     statusColor = 'rose';
-  } else if (s === 'CANCELLED' || rawTripStatus === 'CANCELLED') {
-    mappedStatus = 'CANCELLED';
+  } else if (s === ORDER_STATUS.CANCELLED || rawTripStatus === ORDER_STATUS.CANCELLED) {
+    mappedStatus = ORDER_STATUS.CANCELLED;
     statusDisplay = 'Cancelled';
     statusColor = 'slate';
-  } else if (s === 'DRAFT') {
-    mappedStatus = 'DRAFT';
+  } else if (s === ORDER_STATUS.DRAFT) {
+    mappedStatus = ORDER_STATUS.DRAFT;
     statusDisplay = 'Draft';
     statusColor = 'slate';
   }
@@ -1017,12 +1031,13 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         ? `ETA: ${formattedEta}`
         : undefined;
 
-  // Check driver assignment from item.driver or item.assignment.driver
+  // Check driver assignment from item.driver, item.assignment.driver, or item.driverName
   const driverData = item.driver || item.assignment?.driver;
+  const resolvedDriverName = driverData?.fullName || (driverData as any)?.name || item.driverName || undefined;
   const assignedDriver: DriverInfo | undefined =
-    driverData && (driverData.fullName || (driverData as any).name || driverData.phone)
+    driverData && (resolvedDriverName || driverData.phone)
       ? {
-        name: driverData.fullName || (driverData as any).name || 'Assigned Driver',
+        name: resolvedDriverName || 'Assigned Driver',
         phone: driverData.phone || '',
         vehicleText: (item.vehicleNumber || driverData.vehicleNumber)
           ? `${item.vehicleNumber || driverData.vehicleNumber} • ${driverData.vehicleType || vehicleName}`
@@ -1030,14 +1045,27 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
         avatarUrl: driverData.avatarUrl,
         languages: 'English / Hindi',
       }
-      : undefined;
+      : resolvedDriverName
+        ? {
+          name: resolvedDriverName,
+          phone: '',
+          vehicleText: item.vehicleNumber ? `${item.vehicleNumber} • ${vehicleName}` : vehicleName,
+          languages: 'English / Hindi',
+        }
+        : undefined;
 
-  // Resolve financial amounts and incidental expenses
-  const tripAmount = typeof item.tripAmount === 'number'
-    ? item.tripAmount
-    : typeof (item as any).tripAmount === 'string'
-      ? parseFloat((item as any).tripAmount) || 0
-      : undefined;
+  // Resolve financial amounts and incidental expenses (supports tripAmount, backend tripAmout, and estimatedAmount)
+  const parseOptionalAmount = (raw: unknown): number | undefined => {
+    const parsed =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim() !== ''
+          ? Number(raw)
+          : undefined;
+    return parsed !== undefined && !Number.isNaN(parsed) ? parsed : undefined;
+  };
+  const tripAmount = parseOptionalAmount(item.tripAmount ?? item.tripAmout);
+  const estimatedAmount = parseOptionalAmount(item.estimatedAmount);
 
   const rawExpenses = Array.isArray(item.expenses) ? item.expenses : [];
   const totalExpenses = rawExpenses.reduce((sum: number, exp: any) => {
@@ -1047,18 +1075,24 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
 
   const totalAmount = tripAmount !== undefined ? tripAmount + totalExpenses : undefined;
 
+  const { config: categoryMeta, cleanNotes } = parseTripCategoryFromApiData(item);
+  const categoryInfo = TRIP_CATEGORY_META[categoryMeta.category];
+
   return {
     id: item.id,
     refCode: item.code.startsWith('#') ? item.code : `#${item.code}`,
-    tripType: item.tripType || 'POINT_TO_POINT',
-    tripTypeDisplay: item.tripType ? item.tripType.replace(/_/g, '-') : 'POINT-TO-POINT',
+    tripType: categoryMeta.category,
+    tripTypeDisplay: categoryInfo.label,
     scheduledDateLabel: formattedScheduled,
     scheduledTripDate: formattedScheduledFull,
     timingLabel: 'SCHEDULED PICKUP',
     timingBadge: {
-      type: mappedStatus === 'ACCEPTED' || mappedStatus === 'DRIVER_ASSIGNED' || mappedStatus === 'ONGOING'
-        ? 'pickup_soon'
-        : 'upcoming',
+      type:
+        mappedStatus === ORDER_STATUS.ACCEPTED ||
+        mappedStatus === ORDER_STATUS.DRIVER_ASSIGNED ||
+        mappedStatus === ORDER_STATUS.ONGOING
+          ? 'pickup_soon'
+          : 'upcoming',
       text: statusDisplay,
     },
     origin: {
@@ -1097,7 +1131,8 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(new Date(item.createdAt)),
-    businessPurpose: item.notes || 'Corporate Transit Request',
+    businessPurpose: cleanNotes || 'Corporate Transit Request',
+    categoryMeta,
     journeyDetails: {
       pickupFullAddress: pickup,
       pickupTime: formattedScheduled,
@@ -1117,13 +1152,14 @@ export function mapApiToRequestItem(item: TripRequestData): TransportationReques
       code: item.code,
       createdAt: item.createdAt,
       scheduledAt: item.scheduledAt,
-      notes: item.notes,
-      driverName: driverData?.fullName || item.assignment?.driver?.fullName || undefined,
+      notes: cleanNotes || null,
+      driverName: resolvedDriverName,
       vehicleText: item.assignment?.driver?.vehicleNumber || item.vehicleNumber || item.vehicleMakeAndModel || undefined,
       assignmentStatus: item.assignment?.status,
     }),
     rawApiData: item,
     tripAmount,
+    estimatedAmount,
     totalExpenses,
     totalAmount,
     expenses: rawExpenses,

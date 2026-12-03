@@ -5,12 +5,16 @@ import 'package:driver_app/features/onboardings/domain/entities/document_upload_
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/consent_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_upload_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Entry point of document onboarding.
 ///
 /// Owns the [DocumentOnboardingController] for the whole flow: later steps are
 /// pushed on top of this route, so the controller outlives all of them.
+///
+/// Entry shows the document info + consent screen first. When every
+/// document is already uploaded (crash after upload, before submit), it
+/// lands on the last document screen whose Continue submits for review.
 class DocumentOnboardingFlow extends StatefulWidget {
   const DocumentOnboardingFlow({
     super.key,
@@ -21,7 +25,8 @@ class DocumentOnboardingFlow extends StatefulWidget {
   /// First document screen to show (defaults to first incomplete / DL).
   final DocumentType? initialType;
 
-  /// When true, open consent after hydrating upload flags (all docs done).
+  /// Legacy splash flag — kept for compatibility; entry behaviour is now
+  /// derived from the hydrated upload phases.
   final bool openConsent;
 
   @override
@@ -32,14 +37,13 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
   late final DocumentOnboardingController _controller;
   bool _ready = false;
   late DocumentType _startType;
-  late bool _showConsent;
+  bool _allUploaded = false;
 
   @override
   void initState() {
     super.initState();
     _controller = OnboardingInjector.createController();
     _startType = widget.initialType ?? DocumentType.drivingLicence;
-    _showConsent = widget.openConsent;
     _prepare();
   }
 
@@ -60,7 +64,7 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
     if (!mounted) return;
     setState(() {
       _startType = start;
-      _showConsent = widget.openConsent || allUploaded;
+      _allUploaded = allUploaded;
       _ready = true;
     });
   }
@@ -75,18 +79,22 @@ class _DocumentOnboardingFlowState extends State<DocumentOnboardingFlow> {
   Widget build(BuildContext context) {
     if (!_ready) {
       return const Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
+        backgroundColor: AppColors.background,
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    if (_showConsent) {
-      return ConsentScreen(controller: _controller);
+    if (_allUploaded) {
+      // Submit-retry state: Continue on this screen submits for review.
+      return DocumentUploadScreen(
+        type: DocumentType.values.last,
+        controller: _controller,
+      );
     }
 
-    return DocumentUploadScreen(
-      type: _startType,
+    return DocumentInfoConsentScreen(
       controller: _controller,
+      startType: _startType,
     );
   }
 }

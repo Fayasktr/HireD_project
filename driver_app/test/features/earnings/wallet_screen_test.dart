@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:driver_app/core/error/failures.dart';
+import 'package:driver_app/core/widgets/app_inline_banner.dart';
 import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/domain/usecases/load_driver_wallet_usecase.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/controllers/wallet_controller.dart';
 import 'package:driver_app/features/earnings/presentation/pages/wallet_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -78,8 +79,8 @@ void main() {
         expect(find.text('₹4,105'), findsOneWidget);
         expect(find.text('₹48,750'), findsOneWidget);
         expect(find.text('Trip #HD-1024'), findsOneWidget);
-        expect(find.byType(PopupMenuButton<WalletPeriod>), findsOneWidget);
-        expect(find.text(EarningsStrings.thisMonth), findsOneWidget);
+        expect(find.byType(PopupMenuButton<WalletPeriod>), findsNothing);
+        expect(find.text(EarningsStrings.viewMore), findsOneWidget);
         expect(find.text(EarningsStrings.thisMonthEarnings), findsOneWidget);
         expect(
           find.text(EarningsStrings.shareNoticeCommission),
@@ -92,7 +93,7 @@ void main() {
       'should show salary and trip breakdown when the driver is salaried',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
-        repository.monthTransactionsResult = Right([
+        repository.rangeTransactionsResult = Right([
           salaryAccrual,
           salariedTripCredit,
         ]);
@@ -111,7 +112,7 @@ void main() {
         expect(find.text(EarningsStrings.salaryStatusAccrued), findsOneWidget);
 
         await reveal(tester, find.text('November salary'));
-        expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.payrollBadge), findsNothing);
         expect(find.text(EarningsStrings.notInWalletBalance), findsOneWidget);
 
         await reveal(tester, find.text('Trip #HD-VC-3368'));
@@ -120,10 +121,10 @@ void main() {
     );
 
     testWidgets(
-      'should show payout debit and held trip badges in the ledger',
+      'should show payout debit and held trip badge in the ledger',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
-        repository.monthTransactionsResult = Right([
+        repository.rangeTransactionsResult = Right([
           payoutDebit,
           heldTripCredit,
           salariedTripCredit,
@@ -136,13 +137,13 @@ void main() {
 
         await reveal(tester, find.text('Driver payout settlement'));
         expect(find.text('-₹500'), findsOneWidget);
-        expect(find.text(EarningsStrings.payoutBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.payoutBadge), findsNothing);
 
         await reveal(tester, find.text('Trip #HD-VC-3370'));
         expect(find.text(EarningsStrings.onHoldBadge), findsOneWidget);
 
         await reveal(tester, find.text('November salary'));
-        expect(find.text(EarningsStrings.payrollBadge), findsOneWidget);
+        expect(find.text(EarningsStrings.payrollBadge), findsNothing);
       },
     );
 
@@ -150,7 +151,7 @@ void main() {
       'should show outsourced notice and agreed-share trip detail',
       (tester) async {
         repository.earningsResult = Right(outsourcedSummary);
-        repository.monthTransactionsResult = Right([outsourcedTripCredit]);
+        repository.rangeTransactionsResult = Right([outsourcedTripCredit]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -171,7 +172,7 @@ void main() {
       'should show salaried empty-body copy when there are no ledger rows',
       (tester) async {
         repository.earningsResult = Right(salariedSummary);
-        repository.monthTransactionsResult = const Right([]);
+        repository.rangeTransactionsResult = const Right([]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -184,13 +185,17 @@ void main() {
       },
     );
 
-    testWidgets('should offer all period options in the dropdown', (
+    testWidgets('should offer period filters on All transactions', (
       tester,
     ) async {
       await pump(tester);
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
 
+      await tester.tap(find.text(EarningsStrings.viewMore));
+      await tester.pumpAndSettle();
+
+      expect(find.text(EarningsStrings.allTransactionsTitle), findsOneWidget);
       await tester.tap(find.byType(PopupMenuButton<WalletPeriod>));
       await tester.pumpAndSettle();
 
@@ -208,6 +213,9 @@ void main() {
       await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
       await tester.pump();
 
+      await tester.tap(find.text(EarningsStrings.viewMore));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byType(PopupMenuButton<WalletPeriod>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(EarningsStrings.custom).hitTestable());
@@ -223,7 +231,7 @@ void main() {
     testWidgets(
       'should show the empty message and the lifetime total when there are no credits',
       (tester) async {
-        repository.monthTransactionsResult = const Right([]);
+        repository.rangeTransactionsResult = const Right([]);
 
         await pump(tester);
         await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
@@ -248,6 +256,31 @@ void main() {
       expect(find.text(EarningsStrings.retry), findsOneWidget);
     });
 
+    testWidgets(
+      'should keep the wallet card and show offline banner when refresh is offline',
+      (tester) async {
+        await pump(tester);
+        await controller.load(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+
+        repository.earningsResult = const Left(NetworkFailure('offline'));
+        await controller.refresh(nowUtc: nowUtc, utcOffset: istOffset);
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        expect(find.text('₹4,105'), findsOneWidget);
+        expect(find.text('₹48,750'), findsOneWidget);
+        expect(controller.showingCachedOffline, isTrue);
+        expect(controller.transactionsErrorMessage, isNull);
+        expect(find.byType(AppInlineBanner), findsOneWidget);
+        final banner =
+            tester.widget<AppInlineBanner>(find.byType(AppInlineBanner));
+        expect(banner.visible, isTrue);
+        expect(banner.message, EarningsStrings.offlineBannerMessage);
+        expect(find.text('No internet connection'), findsNothing);
+      },
+    );
+
     testWidgets('should load again when retry is tapped', (tester) async {
       repository.earningsResult = const Left(NetworkFailure('offline'));
       await pump(tester);
@@ -259,7 +292,7 @@ void main() {
       await tester.pump();
 
       expect(repository.earningsCalls, 2);
-      expect(repository.monthTransactionCalls, 1);
+      expect(repository.rangeCalls, 1);
       expect(find.text('Trip #HD-1024'), findsOneWidget);
     });
 
@@ -281,7 +314,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(repository.earningsCalls, greaterThanOrEqualTo(2));
-      expect(repository.monthTransactionCalls, greaterThanOrEqualTo(2));
+      expect(repository.rangeCalls, greaterThanOrEqualTo(2));
       expect(find.text('₹4,105'), findsOneWidget);
     });
 

@@ -1,13 +1,15 @@
-import 'package:driver_app/features/concern/presentation/widgets/pre_trip_concern_sheet.dart';
 import 'package:driver_app/features/expenses/presentation/pages/log_expenses_screen.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/services/close_trip_payout_display.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
+import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/controllers/trip_actions_controller.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_completion/trip_completed_screen.dart';
 import 'package:driver_app/features/trips/presentation/pages/trip_details/trip_details_screen.dart';
 import 'package:driver_app/features/trips/presentation/trip_close_flow.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_loader.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Navigation + action flows launched from a trip card in the list.
 ///
@@ -30,7 +32,7 @@ class TripCardFlows {
   /// Expenses were persisted; refresh anything derived from them.
   final VoidCallback onExpensesChanged;
 
-  /// Reload the list from the server (e.g. after a concern is raised).
+  /// Reload the list from the server.
   final Future<void> Function() onReload;
 
   Future<void> openDetails(BuildContext context, Trip trip) async {
@@ -49,13 +51,17 @@ class TripCardFlows {
   }
 
   Future<void> addExpense(BuildContext context, Trip trip) async {
-    final draft = actions.expenseDraftFor(trip.id);
+    final target = actions.actionTrip(trip);
+    final draft = actions.expenseDraftFor(actions.actionTripId(trip));
+    final progress = trip.closureProgress;
     final result = await Navigator.of(context).push<LogExpensesResult>(
       MaterialPageRoute(
         builder: (_) => LogExpensesScreen(
-          trip: trip,
+          trip: target,
           initialExpenses: draft.expenses,
-          initialHadNoExpenses: draft.hadNoExpenses,
+          initialHadNoExpenses: draft.hadNoExpenses ||
+              (draft.expenses.isEmpty &&
+                  (progress?.zeroExpensesConfirmed ?? false)),
         ),
       ),
     );
@@ -68,7 +74,7 @@ class TripCardFlows {
     );
 
     final outcome = await actions.persistExpenses(
-      trip: trip,
+      trip: target,
       expenses: result.expenses,
       hadNoExpenses: result.hadNoExpenses,
     );
@@ -85,43 +91,55 @@ class TripCardFlows {
     onExpensesChanged();
   }
 
-  Future<void> raiseConcern(BuildContext context, Trip trip) async {
-    final submitted = await PreTripConcernSheet.show(context, trip: trip);
-    if (submitted && context.mounted) {
-      await onReload();
-    }
-  }
-
   Future<void> closeTrip(BuildContext context, Trip trip) async {
     if (!actions.canCloseTrip(trip)) return;
 
-    final draft = actions.expenseDraftFor(trip.id);
+    final target = actions.actionTrip(trip);
+    final draft = actions.expenseDraftFor(actions.actionTripId(trip));
+    final closingLegIndex = target.legIndex;
     final close = await runCloseTripSelfieAndOtpFlow(
       context: context,
-      trip: trip,
+      trip: target,
       actions: actions,
     );
     if (!context.mounted) return;
     if (close == null) {
-      if (actions.hasCloseSelfie(trip) && !trip.hasCloseSelfie) {
+      if (actions.hasCloseSelfie(target) && !target.hasCloseSelfie) {
         onTripChanged(trip.copyWith(hasCloseSelfie: true));
-      } else {
-        onExpensesChanged();
       }
+      // Refresh server progress (evidence saved / checklist) after mid-flow exit.
+      await onReload();
       return;
     }
 
-    final closed = resolveClosedTrip(trip, close);
+    final updated = close.trip;
+    onTripChanged(updated);
+
+    // Leg 1 close: stay on the list so driver can start Vehicle 2.
+    if (trip.isVehicleChangeExchange || updated.isVehicleChangeExchange) {
+      final stillOpen = updated.legs.any((l) => !l.isClosed);
+      if (stillOpen) {
+        AppSnackBar.success(
+          context,
+          TripsStrings.closeVehicleLeg(closingLegIndex ?? 1),
+        );
+        return;
+      }
+    }
+
+    final closed = resolveClosedTrip(updated, close);
+    final payout = CloseTripPayoutDisplay.fromClose(close);
     await Navigator.of(context).push<Object?>(
       MaterialPageRoute<Object?>(
         builder: (_) => TripCompletedScreen(
           trip: closed,
-          walletCreditAmount: close.walletCreditAmount,
-          newWalletBalance: close.newWalletBalance,
+          walletCreditAmount: payout.creditedAmount,
+          newWalletBalance: payout.newWalletBalance,
           durationLabel: close.durationLabel,
           expensesTotal: draft.totalAmount,
           expenses: draft.expenses,
           hadNoExpenses: draft.hadNoExpenses,
+          payoutHeld: payout.isHeld,
         ),
       ),
     );

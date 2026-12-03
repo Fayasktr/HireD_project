@@ -1,16 +1,28 @@
 import React, { useState, useRef } from 'react';
 import { Clock, Calendar, MapPin } from 'lucide-react';
-import type { TransitMode, LocationCoordinate } from './bookingTypes';
-import type { CompanyVehicle } from '../dashboard/fleetTypes';
-import type { TripRequestData } from '../../services/tripRequestService';
+import {
+  DEFAULT_B2B_TRIP_CATEGORY,
+  TRIP_CATEGORY_META,
+  type B2BTripCategory,
+} from '@/constants/tripCategories';
+import type { LocationCoordinate } from './bookingTypes';
+import type { CompanyVehicle } from '@/components/dashboard/fleetTypes';
+import type { TripRequestData } from '@/services/tripRequestService';
+import type { CompanyRegionSummary } from '@/store/useAuthStore';
 import { LocationPickerModal } from './LocationPickerModal';
 import { DraftsDropdown } from './DraftsDropdown';
 import { VehicleScheduleSection } from './VehicleScheduleSection';
 import { VehicleDropdownPicker } from './VehicleDropdownPicker';
+import { InlineVehicleFields } from './InlineVehicleFields';
+import {
+  createEmptyInlineVehicleState,
+  type InlineVehicleFieldErrors,
+  type InlineVehicleFormState,
+} from '@/utils/inlineVehicleUtils';
+import { formatEtaDuration } from '../active-trips/activeTripsData';
 
 export interface BookingTransitModeSectionProps {
-  transitMode?: TransitMode;
-  onSelectTransitMode?: (mode: TransitMode) => void;
+  category?: B2BTripCategory;
   pickupLocation: string;
   onPickupLocationChange: (val: string) => void;
   pickupCoords?: LocationCoordinate;
@@ -19,21 +31,36 @@ export interface BookingTransitModeSectionProps {
   onDestinationLocationChange: (val: string) => void;
   destinationCoords?: LocationCoordinate;
   onDestinationCoordsChange?: (coords: LocationCoordinate) => void;
+  companyRegions?: CompanyRegionSummary[];
+  pickupRegionId?: string;
+  onPickupRegionChange?: (regionId: string) => void;
   pickupDate: string;
   onPickupDateChange: (val: string) => void;
   pickupTime: string;
   onPickupTimeChange: (val: string) => void;
+  endTime?: string;
+  onEndTimeChange?: (val: string) => void;
+  estimatedDistanceKm?: number;
+  estimatedEtaMinutes?: number;
+  isEstimatingRoute?: boolean;
   vehicles?: CompanyVehicle[];
   selectedVehicleId?: string;
   onSelectVehicle?: (vehicleId: string) => void;
+  vehicleMode?: 'select' | 'new';
+  onVehicleModeChange?: (mode: 'select' | 'new') => void;
+  inlineVehicle?: InlineVehicleFormState;
+  onInlineVehicleChange?: (next: InlineVehicleFormState) => void;
+  inlineVehicleErrors?: InlineVehicleFieldErrors;
   isLoadingVehicles?: boolean;
-  /** Optional callback to add vehicle or redirect to vehicle management */
+  /** Optional callback retained for backward compatibility */
   onAddVehicle?: () => void;
   errors?: {
     pickupLocation?: string;
     destinationLocation?: string;
+    pickupRegionId?: string;
     pickupDate?: string;
     pickupTime?: string;
+    endTime?: string;
     selectedVehicle?: string;
   };
   drafts?: TripRequestData[];
@@ -55,6 +82,7 @@ const getTodayDateStr = (): string => {
 };
 
 export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps> = ({
+  category = DEFAULT_B2B_TRIP_CATEGORY,
   pickupLocation,
   onPickupLocationChange,
   pickupCoords,
@@ -63,15 +91,27 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   onDestinationLocationChange,
   destinationCoords,
   onDestinationCoordsChange,
+  companyRegions = [],
+  pickupRegionId = '',
+  onPickupRegionChange,
   pickupDate,
   onPickupDateChange,
   pickupTime,
   onPickupTimeChange,
+  endTime,
+  onEndTimeChange,
+  estimatedDistanceKm,
+  estimatedEtaMinutes,
+  isEstimatingRoute = false,
   vehicles = [],
   selectedVehicleId,
   onSelectVehicle,
+  vehicleMode = 'select',
+  onVehicleModeChange,
+  inlineVehicle,
+  onInlineVehicleChange,
+  inlineVehicleErrors,
   isLoadingVehicles = false,
-  onAddVehicle,
   errors,
   drafts,
   isLoadingDrafts = false,
@@ -107,6 +147,16 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
   };
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
+  const categoryMeta = TRIP_CATEGORY_META[category];
+
+  const formatRegionLabel = (region: CompanyRegionSummary): string => {
+    const cleanName = region.name.trim();
+    const cleanCode = region.code.trim();
+    if (!cleanCode || cleanCode.toLowerCase() === cleanName.toLowerCase()) {
+      return cleanName;
+    }
+    return `${cleanName} (${cleanCode})`;
+  };
 
   return (
     <section
@@ -144,7 +194,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           <div className="form-field-group">
             <div className="form-field-header">
               <label htmlFor="pickup-location-input" className="form-field-label">
-                <span>PICKUP LOCATION</span>
+                <span>{categoryMeta.pickupLabel}</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
             </div>
@@ -158,9 +208,10 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <input
                 id="pickup-location-input"
                 type="text"
+                readOnly
                 value={pickupLocation}
                 onChange={(e) => onPickupLocationChange(e.target.value)}
-                placeholder="Click to search or pin on map..."
+                placeholder={categoryMeta.pickupPlaceholder}
                 className="cursor-pointer font-medium"
               />
             </div>
@@ -174,7 +225,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           <div className="form-field-group">
             <div className="form-field-header">
               <label htmlFor="destination-location-input" className="form-field-label">
-                <span>DROP LOCATION</span>
+                <span>{categoryMeta.dropLabel}</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
             </div>
@@ -188,9 +239,10 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
               <input
                 id="destination-location-input"
                 type="text"
+                readOnly
                 value={destinationLocation}
                 onChange={(e) => onDestinationLocationChange(e.target.value)}
-                placeholder="Click to search or pin on map..."
+                placeholder={categoryMeta.dropPlaceholder}
                 className="cursor-pointer font-medium"
               />
             </div>
@@ -202,12 +254,49 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         </div>
 
-        {/* 2-column schedule inputs: 3. Pickup Date and 4. Pickup Time */}
+        {/* Single Operating Region & Estimated Route Travel Time (2-column row) */}
+        {(companyRegions.length === 1 ||
+          (typeof estimatedEtaMinutes === 'number' && estimatedEtaMinutes > 0)) && (
+          <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {companyRegions.length === 1 && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 min-w-0">
+                <MapPin size={14} className="text-[#6F2794] shrink-0" />
+                <span className="truncate">
+                  Operating Region:{' '}
+                  <strong className="text-slate-900">{formatRegionLabel(companyRegions[0])}</strong>
+                </span>
+              </div>
+            )}
+
+            {typeof estimatedEtaMinutes === 'number' && estimatedEtaMinutes > 0 && (
+              <div
+                data-testid="booking-route-eta-banner"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-50/70 border border-purple-200/80 text-xs text-slate-700 min-w-0"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock size={14} className="text-[#6F2794] shrink-0" />
+                  <span className="truncate">
+                    Est. Travel Time:{' '}
+                    <strong className="text-[#6F2794]">~{formatEtaDuration(estimatedEtaMinutes)}</strong>
+                    {typeof estimatedDistanceKm === 'number' && estimatedDistanceKm > 0
+                      ? ` (${estimatedDistanceKm} km)`
+                      : ''}
+                  </span>
+                </div>
+                {isEstimatingRoute && (
+                  <span className="text-[11px] text-slate-500 shrink-0">Updating...</span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2-column schedule inputs: Start Date and Start Time */}
         <div className="booking-field-row-divider booking-fields-grid-2">
           <div className="form-field-group">
             <div className="form-field-header">
               <label htmlFor="pickup-date-input" className="form-field-label">
-                <span>REPORTING DATE</span>
+                <span>START DATE</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
             </div>
@@ -245,7 +334,7 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           <div className="form-field-group">
             <div className="form-field-header">
               <label htmlFor="pickup-time-input" className="form-field-label">
-                <span>REPORTING TIME</span>
+                <span>START TIME</span>
                 <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
               </label>
             </div>
@@ -280,19 +369,180 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
           </div>
         </div>
 
-        {/* 5th Input Field: Select the vehicle */}
-        <div className="booking-field-row-divider">
-          <VehicleDropdownPicker
-            vehicles={vehicles}
-            selectedVehicleId={selectedVehicleId}
-            onSelectVehicle={onSelectVehicle}
-            onAddVehicle={onAddVehicle}
-            isLoading={isLoadingVehicles}
-            error={errors?.selectedVehicle}
-          />
+        {/* End Time & Derived Driver Reporting Time (1 hr before start) */}
+        <div className="booking-fields-grid-2 mt-3">
+          {onEndTimeChange && (
+            <div className="form-field-group">
+              <div className="form-field-header flex items-center justify-between gap-2">
+                <label htmlFor="trip-end-time-input" className="form-field-label">
+                  <span>END TIME</span>
+                </label>
+                {(() => {
+                  if (!pickupTime || typeof estimatedEtaMinutes !== 'number' || estimatedEtaMinutes <= 0) {
+                    return null;
+                  }
+                  const match = /^(\d{2}):(\d{2})/.exec(pickupTime);
+                  if (!match) return null;
+                  const totalMins = (Number(match[1]) * 60 + Number(match[2]) + Math.round(estimatedEtaMinutes)) % 1440;
+                  const suggested = `${String(Math.floor(totalMins / 60)).padStart(2, '0')}:${String(totalMins % 60).padStart(2, '0')}`;
+                  if (endTime === suggested) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onEndTimeChange(suggested)}
+                      className="text-[11px] font-semibold text-[#6F2794] hover:underline cursor-pointer"
+                    >
+                      Use est. ({suggested})
+                    </button>
+                  );
+                })()}
+              </div>
+              <div className={`form-input-container hover:border-[#6F2794]/40 transition ${errors?.endTime ? 'has-error' : ''}`}>
+                <Clock size={15} className={errors?.endTime ? 'text-rose-500 shrink-0' : 'text-slate-400 shrink-0'} />
+                <input
+                  id="trip-end-time-input"
+                  type="time"
+                  value={endTime ?? ''}
+                  onChange={(e) => onEndTimeChange(e.target.value)}
+                  className="font-medium cursor-pointer"
+                />
+              </div>
+              {errors?.endTime && (
+                <p className="field-error-message">
+                  <span>{errors.endTime}</span>
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="form-field-group">
+            <div className="form-field-header">
+              <span className="form-field-label">DRIVER REPORTING TIME</span>
+            </div>
+            <div className="form-input-container bg-slate-50/80 border-slate-200 text-slate-700">
+              <Clock size={15} className="text-[#6F2794] shrink-0" />
+              <span className="text-xs font-semibold">
+                {(() => {
+                  const match = /^(\d{2}):(\d{2})/.exec(pickupTime || '');
+                  if (!match) return 'Driver can report up to 1 hr before trip start';
+                  const totalMins = (Number(match[1]) * 60 + Number(match[2]) - 60 + 1440) % 1440;
+                  const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+                  const mm = String(totalMins % 60).padStart(2, '0');
+                  return `From ${hh}:${mm} (up to 1 hr before trip start)`;
+                })()}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Operating Region (2+ regions) & Select / Enter Vehicle */}
+        <div className="booking-field-row-divider space-y-4">
+          {companyRegions.length > 1 && (
+            <div className="form-field-group">
+              <div className="form-field-header">
+                <label htmlFor="pickup-region-select" className="form-field-label">
+                  <span>OPERATING REGION</span>
+                  <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+                </label>
+              </div>
+              <div className={`form-input-container ${errors?.pickupRegionId ? 'has-error' : ''}`}>
+                <MapPin
+                  size={15}
+                  className={errors?.pickupRegionId ? 'text-rose-500 shrink-0' : 'text-[#6F2794] shrink-0'}
+                />
+                <select
+                  id="pickup-region-select"
+                  value={pickupRegionId}
+                  onChange={(e) => onPickupRegionChange?.(e.target.value)}
+                  className="w-full bg-transparent font-medium text-slate-800 focus:outline-none cursor-pointer"
+                >
+                  <option value="">Select operating region...</option>
+                  {companyRegions.map((region) => (
+                    <option key={region.id} value={region.id}>
+                      {formatRegionLabel(region)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {errors?.pickupRegionId && (
+                <p className="field-error-message">
+                  <span>{errors.pickupRegionId}</span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {vehicles.length > 0 && onVehicleModeChange && (
+            <div className="space-y-1.5">
+              <div className="form-field-header">
+                <span className="form-field-label">
+                  <span>VEHICLE SELECTION MODE</span>
+                </span>
+              </div>
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 w-fit" role="tablist" aria-label="Primary vehicle entry mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={vehicleMode === 'select'}
+                  onClick={() => onVehicleModeChange('select')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    vehicleMode === 'select'
+                      ? 'bg-white text-[#6F2794] shadow-xs border border-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Select Saved Vehicle
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={vehicleMode === 'new'}
+                  onClick={() => onVehicleModeChange('new')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    vehicleMode === 'new'
+                      ? 'bg-white text-[#6F2794] shadow-xs border border-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Enter New Vehicle
+                </button>
+              </div>
+            </div>
+          )}
+
+          {vehicles.length === 0 || vehicleMode === 'new' ? (
+            <div className="space-y-2">
+              <div className="form-field-header">
+                <span className="form-field-label">
+                  <span>VEHICLE DETAILS</span>
+                  <span className="text-rose-500 ml-1 font-bold" title="Required">*</span>
+                </span>
+              </div>
+              <InlineVehicleFields
+                idPrefix="primary-vehicle"
+                value={inlineVehicle ?? createEmptyInlineVehicleState()}
+                onChange={(next) => onInlineVehicleChange?.(next)}
+                existingVehicles={vehicles}
+                errors={inlineVehicleErrors}
+              />
+              {errors?.selectedVehicle && (
+                <p className="field-error-message">
+                  <span>{errors.selectedVehicle}</span>
+                </p>
+              )}
+            </div>
+          ) : (
+            <VehicleDropdownPicker
+              vehicles={vehicles}
+              selectedVehicleId={selectedVehicleId}
+              onSelectVehicle={onSelectVehicle}
+              isLoading={isLoadingVehicles}
+              error={errors?.selectedVehicle}
+            />
+          )}
 
           {/* Extended Section: Vehicle Day Schedule & Booking Conflict Inspector */}
-          {selectedVehicleId && pickupDate && (
+          {vehicleMode === 'select' && selectedVehicleId && pickupDate && (
             <VehicleScheduleSection
               key={`${selectedVehicleId}_${pickupDate}`}
               vehicleId={selectedVehicleId}
@@ -315,10 +565,10 @@ export const BookingTransitModeSection: React.FC<BookingTransitModeSectionProps>
         onConfirm={(loc) => {
           if (activePicker === 'pickup') {
             onPickupLocationChange(loc.address);
-            onPickupCoordsChange?.({ address: loc.address, lat: loc.lat, lng: loc.lng });
+            onPickupCoordsChange?.({ address: loc.address, shortName: loc.shortName, lat: loc.lat, lng: loc.lng });
           } else {
             onDestinationLocationChange(loc.address);
-            onDestinationCoordsChange?.({ address: loc.address, lat: loc.lat, lng: loc.lng });
+            onDestinationCoordsChange?.({ address: loc.address, shortName: loc.shortName, lat: loc.lat, lng: loc.lng });
           }
         }}
       />

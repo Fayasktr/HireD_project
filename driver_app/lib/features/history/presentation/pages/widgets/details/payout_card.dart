@@ -1,9 +1,11 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/content/history_strings.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_status_badge.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PayoutCard extends StatelessWidget {
   const PayoutCard({
@@ -16,19 +18,15 @@ class PayoutCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (data.kind == PayoutCardKind.none) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        decoration: BoxDecoration(
-          color: data.fill,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        ),
+      return AppSurfaceCard(
+        color: data.fill,
+        elevated: false,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(
               Icons.info_outline,
-              size: 16,
+              size: AppDimensions.iconXs,
               color: AppColors.textSecondary,
             ),
             const SizedBox(width: AppDimensions.space8),
@@ -37,10 +35,7 @@ class PayoutCard extends StatelessWidget {
                 data.noneReason == null
                     ? (data.body ?? HistoryStrings.payoutNoneBody)
                     : '${data.body ?? HistoryStrings.payoutNoneBody} ${data.noneReason}',
-                style: AppTextStyles.bodySmall(
-                  color: AppColors.textSecondary,
-                  height: 18 / 13,
-                ),
+                style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
               ),
             ),
           ],
@@ -48,16 +43,10 @@ class PayoutCard extends StatelessWidget {
       );
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.space16),
-      decoration: BoxDecoration(
-        color: data.fill,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: data.showBorder
-            ? Border.all(color: AppColors.borderDefault)
-            : null,
-      ),
+    return AppSurfaceCard(
+      color: data.fill,
+      borderColor: data.showBorder ? AppColors.borderDefault : data.fill,
+      elevated: data.showBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -72,22 +61,9 @@ class PayoutCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                height: 24,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.space10,
-                ),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: data.badgeFill,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  data.badgeLabel,
-                  style: AppTextStyles.statusBadge(
-                    color: data.badgeTextColor,
-                  ).copyWith(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
+              AppStatusBadge(
+                label: data.badgeLabel,
+                tone: _badgeTone(data),
               ),
             ],
           ),
@@ -106,10 +82,11 @@ class PayoutCard extends StatelessWidget {
                 ),
                 Text(
                   data.payoutAmountLabel ?? '',
-                  style: AppTextStyles.titleMedium(
-                    color: AppColors.successDark,
+                  style: AppTextStyles.dataMono(
+                    color: AppColors.successText,
                     fontWeight: FontWeight.w700,
-                  ).copyWith(fontSize: 20),
+                    fontSize: 20,
+                  ),
                 ),
               ],
             ),
@@ -128,10 +105,7 @@ class PayoutCard extends StatelessWidget {
             const SizedBox(height: AppDimensions.space12),
             Text(
               data.body ?? HistoryStrings.payoutDecidedBody,
-              style: AppTextStyles.bodySmall(
-                color: AppColors.textSecondary,
-                height: 18 / 13,
-              ),
+              style: AppTextStyles.bodyMedium(color: AppColors.textSecondary),
             ),
             if (data.payoutAmountLabel != null) ...[
               const SizedBox(height: AppDimensions.space12),
@@ -148,7 +122,7 @@ class PayoutCard extends StatelessWidget {
                   ),
                   Text(
                     data.payoutAmountLabel!,
-                    style: AppTextStyles.titleMedium(
+                    style: AppTextStyles.dataMono(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
@@ -160,5 +134,18 @@ class PayoutCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  AppStatusTone _badgeTone(PayoutCardViewData data) {
+    if (data.kind == PayoutCardKind.credited) return AppStatusTone.success;
+    if (data.badgeTextColor == AppColors.warningText ||
+        data.badgeTextColor == AppColors.warningDark) {
+      return AppStatusTone.warning;
+    }
+    if (data.badgeTextColor == AppColors.errorText ||
+        data.badgeTextColor == AppColors.errorDark) {
+      return AppStatusTone.error;
+    }
+    return AppStatusTone.neutral;
   }
 }

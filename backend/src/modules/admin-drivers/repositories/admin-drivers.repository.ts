@@ -16,6 +16,7 @@ import {
   UpdateDriverStatusPersistenceResult,
   ImpactedUpcomingTripDto,
   DriverOngoingTripDetailDto,
+  DriverTripCounts,
   SuspendDriverPersistenceInput,
   SuspendDriverPersistenceResult,
   DriverDirectoryQueryDto,
@@ -25,17 +26,18 @@ import {
   BatchReviewPersistenceResult,
   PendingCreditedTripDto,
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   AdminDriverAvailabilityDto,
   DriverContractRecord,
   UpdateDriverContractPersistenceInput,
-} from '../types/admin-drivers.types.js';
-import { AdminDriversKycRepository } from './admin-drivers.kyc.repository.js';
-import { AdminDriversStatusRepository } from './admin-drivers.status.repository.js';
-import { AdminDriversDirectoryRepository } from './admin-drivers.directory.repository.js';
-import { AdminDriversOnboardingRepository } from './admin-drivers.onboarding.repository.js';
-import { AdminDriversPayoutRepository } from './admin-drivers.payout.repository.js';
-import { AdminDriversContractRepository } from './admin-drivers.contract.repository.js';
+} from '../types/admin-drivers.types';
+import { AdminDriversKycRepository } from './admin-drivers.kyc.repository';
+import { AdminDriversStatusRepository } from './admin-drivers.status.repository';
+import { AdminDriversDirectoryRepository } from './admin-drivers.directory.repository';
+import { AdminDriversOnboardingRepository } from './admin-drivers.onboarding.repository';
+import { AdminDriversPayoutRepository } from './admin-drivers.payout.repository';
+import { AdminDriversContractRepository } from './admin-drivers.contract.repository';
 
 export class PrismaAdminDriversRepository implements IAdminDriversRepository {
   private readonly kycRepo: AdminDriversKycRepository;
@@ -154,8 +156,8 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
     return this.statusRepo.findOngoingTripByDriverId(driverId);
   }
 
-  public countCompletedTripsByDriverId(driverId: string): Promise<number> {
-    return this.statusRepo.countCompletedTripsByDriverId(driverId);
+  public getDriverTripCounts(driverId: string): Promise<DriverTripCounts> {
+    return this.statusRepo.getDriverTripCounts(driverId);
   }
 
   public suspendDriverWithTripImpact(
@@ -222,7 +224,7 @@ export class PrismaAdminDriversRepository implements IAdminDriversRepository {
 
   public createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput
-  ): Promise<DriverPayoutBatchWithRelations> {
+  ): Promise<CreatePayoutBatchResult> {
     return this.payoutRepo.createPayoutBatch(input, (key) =>
       this.findPayoutBatchByIdempotencyKey(key)
     );

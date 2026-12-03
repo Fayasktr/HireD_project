@@ -6,7 +6,8 @@ import 'package:driver_app/features/home/domain/entities/document_checklist_item
 import 'package:driver_app/features/home/domain/entities/onboarding_status.dart';
 import 'package:driver_app/features/home/presentation/content/home_strings.dart';
 import 'package:driver_app/features/home/presentation/widgets/verification_timeline_card.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Verification status content shown on Home instead of trip cards.
@@ -60,28 +61,19 @@ class PendingVerificationBody extends StatelessWidget {
           _RejectedDocumentsCard(items: rejected),
         ],
         const SizedBox(height: AppDimensions.space24),
-        SizedBox(
-          height: AppDimensions.inputHeight,
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: isRefreshing ? null : onCheckStatus,
-            icon: isRefreshing
-                ? const SizedBox(
-                    width: AppDimensions.iconSm,
-                    height: AppDimensions.iconSm,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.refresh_rounded, size: AppDimensions.iconSm),
-            label: Text(HomeStrings.checkStatus),
-          ),
+        AppButton(
+          label: HomeStrings.checkStatus,
+          onPressed: onCheckStatus,
+          isLoading: isRefreshing,
+          enabled: !isRefreshing,
         ),
         const SizedBox(height: AppDimensions.space8),
-        TextButton(
+        AppButton(
+          label: documentsCta,
           onPressed: onViewDocuments,
-          child: Text(documentsCta),
+          variant: status.isRejected
+              ? AppButtonVariant.primary
+              : AppButtonVariant.secondary,
         ),
         const SizedBox(height: AppDimensions.space16),
         Text(

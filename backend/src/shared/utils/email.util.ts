@@ -7,8 +7,8 @@
  * ==============================================================================
  */
 
-import { env } from '../../config/env.config.js';
-import { logger } from './logger.util.js';
+import { env } from '../../config/env.config';
+import { logger } from './logger.util';
 
 export interface SendEmailOptions {
   toEmail: string;
@@ -18,6 +18,7 @@ export interface SendEmailOptions {
   textContent?: string;
   senderEmail?: string;
   senderName?: string;
+  sensitive?: boolean;
 }
 
 export interface SendCompanyWelcomeEmailInput {
@@ -25,8 +26,6 @@ export interface SendCompanyWelcomeEmailInput {
   toName: string;
   companyName: string;
   password: string;
-  driverSplitPercent?: number | string;
-  companySplitPercent?: number | string;
 }
 
 export interface SendCompanyPasswordResetEmailInput {
@@ -49,6 +48,7 @@ export interface SendEmailResult {
   success: boolean;
   messageId?: string;
   error?: string;
+  statusCode?: number;
 }
 
 export interface IEmailService {
@@ -79,15 +79,8 @@ export class EmailUtil implements IEmailService {
    * Generates modern responsive HTML email for new corporate company partners
    */
   private generateWelcomeHtml(input: SendCompanyWelcomeEmailInput): string {
-    const { companyName, toName, toEmail, password, driverSplitPercent, companySplitPercent } = input;
+    const { companyName, toName, toEmail, password } = input;
     const companyPortalLoginUrl = `${this.companyPortalBaseUrl.replace(/\/$/, '')}/login`;
-    const splitInfo =
-      driverSplitPercent !== undefined && companySplitPercent !== undefined
-        ? `<div style="background-color: #f3f4f6; padding: 12px 16px; border-radius: 6px; margin: 16px 0;">
-            <p style="margin: 0; color: #4b5563; font-size: 14px;"><strong>Agreed Revenue Split:</strong></p>
-            <p style="margin: 4px 0 0; color: #111827; font-size: 15px;">Driver: <strong>${driverSplitPercent}%</strong> | Company: <strong>${companySplitPercent}%</strong></p>
-          </div>`
-        : '';
 
     return `
 <!DOCTYPE html>
@@ -106,7 +99,7 @@ export class EmailUtil implements IEmailService {
           <tr>
             <td style="background-color: #1e3a8a; padding: 28px 32px; text-align: left;">
               <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px;">HireD Logistics Platform</h1>
-              <p style="margin: 6px 0 0; color: #bfdbfe; font-size: 14px;">Enterprise B2B Partner Portal</p>
+              <p style="margin: 6px 0 0; color: #bfdbfe; font-size: 14px;">HireD Partner Portal</p>
             </td>
           </tr>
 
@@ -118,8 +111,6 @@ export class EmailUtil implements IEmailService {
                 Your corporate fleet account for <strong>${companyName}</strong> has been created on the HireD platform.
               </p>
 
-              ${splitInfo}
-
               <!-- Credentials Card -->
               <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 24px 0;">
                 <h3 style="margin: 0 0 12px 0; color: #1e293b; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Account Credentials</h3>
@@ -130,7 +121,10 @@ export class EmailUtil implements IEmailService {
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #64748b;">Temporary Password:</td>
-                    <td style="padding: 6px 0; color: #0f172a; font-family: monospace; font-size: 15px; font-weight: 700; background-color: #f1f5f9; padding-left: 8px; border-radius: 4px;">${password}</td>
+                    <td style="padding: 6px 0;">
+                      <code style="display: inline-block; color: #0f172a; font-family: monospace; font-size: 15px; font-weight: 700; background-color: #f1f5f9; padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 4px; -webkit-user-select: all; user-select: all; cursor: pointer;">${password}</code>
+                      <span style="display: inline-block; margin-left: 8px; color: #64748b; font-size: 12px; vertical-align: middle;">Click to select</span>
+                    </td>
                   </tr>
                 </table>
               </div>
@@ -138,7 +132,7 @@ export class EmailUtil implements IEmailService {
               <!-- Security Notice -->
               <div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 0 6px 6px 0; margin-bottom: 24px;">
                 <p style="margin: 0; color: #92400e; font-size: 13px; line-height: 1.5;">
-                  <strong>Important Security Notice:</strong> Please sign in to your B2B Partner Portal and change your temporary password immediately upon your first login.
+                  <strong>Important Security Notice:</strong> Please sign in to the HireD Partner Portal and change your temporary password immediately upon your first login.
                 </p>
               </div>
 
@@ -147,7 +141,7 @@ export class EmailUtil implements IEmailService {
                 <tr>
                   <td align="center" style="border-radius: 6px; background-color: #2563eb;">
                     <a href="${companyPortalLoginUrl}" target="_blank" style="font-size: 15px; font-family: sans-serif; font-weight: 600; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; display: inline-block;">
-                      Access B2B Partner Portal &rarr;
+                      HireD Partner Login &rarr;
                     </a>
                   </td>
                 </tr>
@@ -191,6 +185,7 @@ export class EmailUtil implements IEmailService {
       textContent,
       senderEmail = this.defaultSenderEmail,
       senderName = this.defaultSenderName,
+      sensitive = false,
     } = options;
 
     try {
@@ -218,23 +213,25 @@ export class EmailUtil implements IEmailService {
           'content-type': 'application/json',
         },
         body: JSON.stringify(payload),
+        ...(sensitive && { signal: AbortSignal.timeout(15_000) }),
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
+        const errorText = sensitive ? '' : await response.text();
         logger.warn(
-          { statusCode: response.status, error: errorText, recipient: toEmail },
+          sensitive ? { statusCode: response.status } : { statusCode: response.status, error: errorText, recipient: toEmail },
           'Brevo email dispatch returned non-2xx response'
         );
         return {
           success: false,
-          error: `Brevo API returned status ${response.status}: ${errorText}`,
+          error: sensitive ? `Brevo API returned status ${response.status}` : `Brevo API returned status ${response.status}: ${errorText}`,
+          statusCode: response.status,
         };
       }
 
       const result = (await response.json()) as { messageId?: string };
       logger.info(
-        { messageId: result.messageId, recipient: toEmail, subject },
+        sensitive ? { messageId: result.messageId } : { messageId: result.messageId, recipient: toEmail, subject },
         'Brevo email dispatched successfully'
       );
 
@@ -245,12 +242,12 @@ export class EmailUtil implements IEmailService {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       logger.error(
-        { error: errorMessage, recipient: toEmail },
+        sensitive ? {} : { error: errorMessage, recipient: toEmail },
         'Unexpected error during Brevo email dispatch'
       );
       return {
         success: false,
-        error: errorMessage,
+        error: sensitive ? 'Email delivery request could not be confirmed' : errorMessage,
       };
     }
   }
@@ -260,7 +257,7 @@ export class EmailUtil implements IEmailService {
    */
   public async sendCompanyWelcomeEmail(input: SendCompanyWelcomeEmailInput): Promise<SendEmailResult> {
     const htmlContent = this.generateWelcomeHtml(input);
-    const subject = 'Welcome to HireD - Your B2B Company Account Credentials';
+    const subject = 'Welcome to HireD - Your Partner Account Credentials';
 
     const result = await this.sendEmail({
       toEmail: input.toEmail,
@@ -293,16 +290,16 @@ export class EmailUtil implements IEmailService {
 <body style="margin: 0; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #1e293b;">
   <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
     <div style="background-color: #0f172a; padding: 24px; text-align: center;">
-      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">HireD B2B Portal</h1>
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">HireD Partner Portal</h1>
       <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 14px;">Enterprise Freight & Logistics Management</p>
     </div>
     <div style="padding: 32px 24px;">
-      <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Corporate Password Reset Request</h2>
+      <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Partner Password Reset Request</h2>
       <p style="font-size: 15px; line-height: 1.6; color: #334155;">
         Hello <strong>${input.toName}</strong> (${input.companyName}),
       </p>
       <p style="font-size: 15px; line-height: 1.6; color: #334155;">
-        We received a request to reset the password for your HireD B2B Company account. Click the button below to establish a new corporate password:
+        We received a request to reset the password for your HireD Partner account. Click the button below to establish a new password:
       </p>
       <div style="text-align: center; margin: 32px 0;">
         <a href="${input.resetUrl}" target="_blank" style="background-color: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);">Reset Corporate Password</a>
@@ -332,7 +329,7 @@ export class EmailUtil implements IEmailService {
     input: SendCompanyPasswordResetEmailInput
   ): Promise<SendEmailResult> {
     const htmlContent = this.generatePasswordResetHtml(input);
-    const subject = 'Reset Your HireD Corporate Password';
+    const subject = 'Reset Your HireD Partner Password';
 
     const result = await this.sendEmail({
       toEmail: input.toEmail,
@@ -367,7 +364,7 @@ export class EmailUtil implements IEmailService {
   <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
     <div style="background-color: #0f172a; padding: 24px; text-align: left;">
       <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.5px;">HireD Logistics Platform</h1>
-      <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 13px;">Enterprise B2B Partner Portal &bull; Order Desk</p>
+      <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 13px;">HireD Partner Portal &bull; Order Desk</p>
     </div>
     <div style="padding: 32px 24px;">
       <h2 style="color: #b91c1c; margin-top: 0; font-size: 20px;">Order Declined Notification</h2>
@@ -389,12 +386,12 @@ export class EmailUtil implements IEmailService {
       </div>
 
       <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-        If you would like to revise the pickup schedule, route, or vehicle specifications, please submit a new order request via the B2B Partner Portal or contact our central dispatch desk.
+        If you would like to revise the pickup schedule, route, or vehicle specifications, please submit a new order request via the HireD Partner Portal or contact our central dispatch desk.
       </p>
 
       <div style="text-align: center; margin: 28px 0;">
         <a href="https://portal.hiredlogistics.com/orders" target="_blank" style="background-color: #0f172a; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
-          Open B2B Partner Portal &rarr;
+          Open HireD Partner Portal &rarr;
         </a>
       </div>
 

@@ -1,4 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
+import { API_ERROR_CODES, HTTP_STATUS } from '@/Lib/Constants'
 import { AUTH_ENDPOINTS } from '@/Features/Auth/Api/Endpoints'
 import {
   useAuthStore,
@@ -56,7 +57,7 @@ async function doSilentRefresh(): Promise<string> {
       const meData = meRes.data?.data || meRes.data
       adminData = meData?.admin || meData?.user || meData
     } catch (meErr) {
-      if (axios.isAxiosError(meErr) && meErr.response?.status === 401) {
+      if (axios.isAxiosError(meErr) && meErr.response?.status === HTTP_STATUS.UNAUTHORIZED) {
         // Subsequent /me returned 401: clear the unusable session and require sign-in
         throw meErr
       }
@@ -129,8 +130,8 @@ export async function executeSilentRefresh(): Promise<string> {
         ? err.response?.data?.error?.code || err.response?.data?.code
         : undefined
       const isDefinitiveAuthFailure =
-        status === 401 ||
-        status === 403 ||
+        status === HTTP_STATUS.UNAUTHORIZED ||
+        status === HTTP_STATUS.FORBIDDEN ||
         Boolean(errorCode && NON_REFRESHABLE_CODES.has(String(errorCode)))
 
       if (isDefinitiveAuthFailure) {
@@ -196,7 +197,6 @@ function isAuthEndpoint(url: string): boolean {
     url.includes(AUTH_ENDPOINTS.REFRESH) ||
     url.includes(AUTH_ENDPOINTS.LOGOUT) ||
     url.includes(AUTH_ENDPOINTS.SET_PASSWORD) ||
-    url.includes(AUTH_ENDPOINTS.CHANGE_PASSWORD) ||
     url.includes('/admin/auth/login') ||
     url.includes('/admin/auth/refresh') ||
     url.includes('/admin/auth/logout') ||
@@ -231,10 +231,10 @@ httpClient.interceptors.response.use(
     const errorCode = error.response?.data?.error?.code || error.response?.data?.code
     const isNonRefreshable = Boolean(errorCode && NON_REFRESHABLE_CODES.has(String(errorCode)))
     const status = error.response?.status
-    const isSuspended = errorCode === 'ACCOUNT_SUSPENDED'
+    const isSuspended = errorCode === API_ERROR_CODES.ACCOUNT_SUSPENDED
 
     if (
-      (status === 403 || status === 401) &&
+      (status === HTTP_STATUS.FORBIDDEN || status === HTTP_STATUS.UNAUTHORIZED) &&
       isSuspended &&
       !isAuth &&
       !isExplicitlyLoggedOut()
@@ -252,7 +252,7 @@ httpClient.interceptors.response.use(
     }
 
     if (
-      error.response?.status === 401 &&
+      error.response?.status === HTTP_STATUS.UNAUTHORIZED &&
       !isAuth &&
       !isMe &&
       isNonRefreshable &&
@@ -263,7 +263,7 @@ httpClient.interceptors.response.use(
     }
 
     if (
-      error.response?.status === 401 &&
+      error.response?.status === HTTP_STATUS.UNAUTHORIZED &&
       !isAuth &&
       !isMe &&
       !isNonRefreshable &&

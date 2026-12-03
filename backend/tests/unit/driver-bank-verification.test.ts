@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError } from '../../src/shared/errors/app.error.js';
-import { IDriverDetailsRepository } from '../../src/modules/driver-details/repositories/driver-details.repository.js';
-import { DriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service.js';
-import { DriverDocumentStorage } from '../../src/modules/driver-onboarding/services/s3-document-storage.service.js';
-import { DriverProfileImageStorage } from '../../src/modules/driver-details/services/s3-profile-image-storage.service.js';
-import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service.js';
-import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository.js';
+import { BadRequestError, ConflictError } from '../../src/shared/errors/app.error';
+import { IDriverDetailsRepository } from '../../src/modules/driver-details/repositories/driver-details.repository';
+import { DriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service';
+import { DriverDocumentStorage } from '../../src/modules/driver-onboarding/services/s3-document-storage.service';
+import { DriverProfileImageStorage } from '../../src/modules/driver-details/services/s3-profile-image-storage.service';
+import { AdminDriversService } from '../../src/modules/admin-drivers/services/admin-drivers.service';
+import { InMemoryAdminDriversRepository } from '../helpers/in-memory-admin-drivers.repository';
 import {
   AdminDriverEntity,
   AdminDriverDocumentEntity,
@@ -14,7 +14,7 @@ import {
   DriverDocumentSide,
   DriverStatus,
   REQUIRED_KYC_SLOTS,
-} from '../../src/modules/admin-drivers/types/admin-drivers.types.js';
+} from '../../src/modules/admin-drivers/types/admin-drivers.types';
 
 function makeDriverRecord(overrides: Record<string, unknown> = {}) {
   return {
@@ -100,6 +100,27 @@ function makeProfileImageStorage(): DriverProfileImageStorage {
 }
 
 describe('Driver bank verification (driver-details)', () => {
+  it('accepts a first passbook and bank details after onboarding without a bank account', async () => {
+    const repository = makeRepository({
+      bankAccountHolderName: null,
+      bankAccountNumber: null,
+      bankIfscCode: null,
+      bankVerificationStatus: null,
+    });
+    const storage = makeStorage();
+    const service = new DriverDetailsService(repository, storage, makeProfileImageStorage());
+    const { objectKey } = await service.requestPassbookUploadUrl('driver-1', 'image/jpeg');
+    const passbook = { objectKey, originalFileName: 'passbook.jpg', contentType: 'image/jpeg' } as const;
+    const account = { accountHolderName: 'Driver Name', accountNumber: '123456789012', ifscCode: 'TEST0123456' };
+
+    await service.completePassbookUpload('driver-1', passbook);
+    expect(storage.getObjectMetadata).toHaveBeenCalledWith(objectKey);
+    expect(repository.completePassbookUpload).toHaveBeenCalledWith('driver-1', passbook, 2048, undefined);
+
+    await service.updateBankDetails('driver-1', account);
+    expect(repository.updateBankDetails).toHaveBeenCalledWith('driver-1', account);
+  });
+
   it('GET bank includes verificationStatus and empty rejection metadata when pending', async () => {
     const result = await new DriverDetailsService(
       makeRepository(),

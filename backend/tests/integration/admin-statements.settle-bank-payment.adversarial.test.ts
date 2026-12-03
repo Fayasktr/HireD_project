@@ -15,15 +15,15 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '../../src/app.js';
-import { createAdminStatementsModule } from '../../src/modules/admin-statements/index.js';
-import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminStatementsModule } from '../../src/modules/admin-statements/index';
+import { InMemoryAdminStatementsRepository } from '../helpers/in-memory-admin-statements.repository';
 import {
   EligibleTripEntity,
   CompanyBillingInfoEntity,
-} from '../../src/modules/admin-statements/types/admin-statements.types.js';
-import { IEmailService } from '../../src/shared/utils/email.util.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-statements/types/admin-statements.types';
+import { IEmailService } from '../../src/shared/utils/email.util';
+import { env } from '../../src/config/env.config';
 
 describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (ADM-033 / US-073)', () => {
   let repository: InMemoryAdminStatementsRepository;
@@ -49,6 +49,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
         email: `${sub}@hired.com`,
         role,
         isSuperAdmin,
+        regionIds: ['kochi'],
       },
       customSecret || jwtSecret,
       { expiresIn: expiresIn as any }
@@ -112,7 +113,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
 
   beforeEach(() => {
     repository = new InMemoryAdminStatementsRepository();
-    repository.seedCompany(sampleCompany);
+    repository.seedCompany(sampleCompany, ['kochi']);
 
     mockEmailService = {
       sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-brevo-999' }),
@@ -846,7 +847,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       expect(replayDiffUtr.body.error.message).toContain('Statement has already been marked as paid');
     });
 
-    it('enforces exact penny conservation: rejects underpayment by 1 paisa (₹1499.99 vs ₹1500.00)', async () => {
+    it('enforces exact penny conservation: keeps a balance of 1 paisa (₹1499.99 vs ₹1500.00)', async () => {
       const { statementId } = await createAndPublishStatement('2024-03', '1500.00');
       const adminToken = generateAdminToken(admin1Id);
 
@@ -860,11 +861,8 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
           amountPaid: 1499.99,
         });
 
-      expect(res.status).toBe(400);
-      expect(res.body.success).toBe(false);
-      expect(res.body.error.message).toContain(
-        'Amount paid (₹1499.99) must exactly equal the total statement amount (₹1500.00)'
-      );
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ status: 'PUBLISHED', amountPaid: 1499.99 });
     });
 
     it('enforces exact penny conservation: rejects overpayment by 1 paisa (₹1500.01 vs ₹1500.00)', async () => {
@@ -884,7 +882,7 @@ describe('Adversarial & Security Penetration Suite: Settle Bank Payment Desk (AD
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
       expect(res.body.error.message).toContain(
-        'Amount paid (₹1500.01) must exactly equal the total statement amount (₹1500.00)'
+        'Payment must be positive and at most the outstanding balance (₹1500.00)'
       );
     });
 

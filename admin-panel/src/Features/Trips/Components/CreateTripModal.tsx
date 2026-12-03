@@ -4,20 +4,23 @@ import { Button } from '@/Components/Ui/Button'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
 import { PhoneInput } from '@/Components/Ui/PhoneInput'
+import { getCountryPhoneRule, validatePhoneForCountry } from '@/Components/Ui/PhoneInput.constants'
 import { Alert } from '@/Components/Ui/Alert'
 import { MapLocationPicker } from './MapLocationPicker'
 import { useCreateTrip } from '../Hooks/UseTripQueries'
+import { useSuggestedDrivers } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { getDriverAvailabilityBadgeMeta } from '@/Features/Orders/Utils/CandidateDriverUtils'
 import { useDrivers } from '@/Features/Drivers/Hooks/UseDriverQueries'
 import { filterEligibleDrivers, normalizeVehicleCategory } from '../Utils/DriverEligibility'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { MapPin, User, Car } from 'lucide-react'
-import type { VehicleRequirementType } from '../Types'
+import type { VehicleRequirementType, TripCategory } from '../Types'
 
 interface CreateTripModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess?: () => void
+  onSuccess?: (outsourcedTripId?: string) => void
 }
 
 const VEHICLE_TYPE_OPTIONS: { value: VehicleRequirementType; label: string }[] = [
@@ -63,9 +66,10 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const [scheduledDatetime, setScheduledDatetime] = useState('')
 
   const [tripAmount, setTripAmount] = useState<number | ''>('')
-  const [driverSplitPercent, setDriverSplitPercent] = useState<number | ''>('')
+  const [opsOverrideConfirm, setOpsOverrideConfirm] = useState(false)
   const [selectedDriverId, setSelectedDriverId] = useState<string>('')
-  const [outsourcedAmount, setOutsourcedAmount] = useState<number | ''>('')
+  const [category, setCategory] = useState<TripCategory>('DELIVERY')
+  const [otpRequired, setOtpRequired] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
@@ -83,6 +87,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const { data: driversData } = useDrivers({ status: 'ACTIVE' }, { enabled: isOpen })
   const activeDrivers = useMemo(() => driversData?.items || [], [driversData?.items])
 
+  const parsedPickupTime = new Date(scheduledDatetime)
+  const { data: candidates = [] } = useSuggestedDrivers({
+    scheduledAt: Number.isFinite(parsedPickupTime.getTime()) ? parsedPickupTime.toISOString() : undefined,
+    pickupLatitude: pickupLocation.address ? pickupLocation.latitude : undefined,
+    pickupLongitude: pickupLocation.address ? pickupLocation.longitude : undefined,
+  }, isOpen)
+  const selectedCandidate = candidates.find((candidate) => candidate.id === selectedDriverId)
+
   // Derive broad category from selected vehicleType or vehicleName fallback for driver matching
   const derivedVehicleType = useMemo<VehicleRequirementType>(() => {
     if (vehicleType) return vehicleType as VehicleRequirementType
@@ -98,21 +110,19 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     return filterEligibleDrivers(activeDrivers, {
       scheduledDatetime,
       vehicleType: derivedVehicleType,
-    })
-  }, [activeDrivers, scheduledDatetime, derivedVehicleType])
+    }, candidates)
+  }, [activeDrivers, scheduledDatetime, derivedVehicleType, candidates])
 
   if (!isOpen) return null
-
-  // Computed Financials
-  const numericAmount = typeof tripAmount === 'number' ? tripAmount : 0
-  const numericSplit = typeof driverSplitPercent === 'number' ? driverSplitPercent : 0
-  const driverShare = Number(((numericAmount * numericSplit) / 100).toFixed(2))
-  const companyShare = Number((numericAmount - driverShare).toFixed(2))
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
 
+    if (selectedCandidate?.requiresOverride && !opsOverrideConfirm) {
+      setErrorMessage('Please confirm the dispatch override for this driver.')
+      return
+    }
     const errors: Record<string, string> = {}
     const trimmedClient = clientName.trim()
     if (!trimmedClient) {
@@ -121,13 +131,13 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.clientName = 'Client name must be at least 2 characters.'
     }
 
-    const cleanedPhone = contactPersonPhone.replace(/\D/g, '').slice(0, 10)
-    if (!cleanedPhone) {
-      errors.contactPhone = 'Contact phone number is required.'
-    } else if (cleanedPhone.length !== 10) {
-      errors.contactPhone = 'Phone number must be exactly 10 digits.'
-    } else if (!/^[6-9]\d{9}$/.test(cleanedPhone)) {
-      errors.contactPhone = 'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
+    const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+    const cleanedPhone = contactPersonPhone.replace(/\D/g, '').slice(0, maxDigits)
+    const phoneValidationError = !cleanedPhone
+      ? 'Contact phone number is required.'
+      : validatePhoneForCountry(cleanedPhone, countryCode, { required: true })
+    if (phoneValidationError) {
+      errors.contactPhone = phoneValidationError
     }
 
     if (!pickupLocation.address.trim()) {
@@ -159,14 +169,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       errors.tripAmount = 'Trip fare amount must be greater than zero.'
     }
 
-    if (
-      driverSplitPercent === '' ||
-      Number(driverSplitPercent) < 0 ||
-      Number(driverSplitPercent) > 100
-    ) {
-      errors.driverSplitPercent = 'Driver split must be between 0% and 100%.'
-    }
-
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       toast.warning('Please review and correct the highlighted fields before submitting.')
@@ -178,7 +180,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     const finalPhone = cleanedPhone.startsWith('+') ? cleanedPhone : `${countryCode}${cleanedPhone}`
 
     try {
-      await createTripMutation.mutateAsync({
+      const trip = await createTripMutation.mutateAsync({
         clientName: trimmedClient,
         contactPersonName: contactPersonName.trim() || trimmedClient,
         contactPersonPhone: finalPhone,
@@ -194,13 +196,15 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         vehicleNumber: vehicleNumber.trim() ? vehicleNumber.trim().toUpperCase() : undefined,
         transmission,
         tripAmount: Number(tripAmount),
-        driverSplitPercent: Number(driverSplitPercent),
         driverId: selectedDriverId || undefined,
-        outsourcedAmount: outsourcedAmount !== '' ? Number(outsourcedAmount) : undefined,
+        ...(selectedCandidate?.requiresOverride && opsOverrideConfirm ? { opsOverrideConfirm: true } : {}),
+        category,
+        otpRequired,
       })
 
       toast.success('Trip created and dispatched successfully')
-      onSuccess?.()
+      const isOutsourced = eligibleDrivers.some(driver => driver.id === selectedDriverId && driver.driverType === 'OUTSOURCED')
+      onSuccess?.(isOutsourced ? trip.id : undefined)
       onClose()
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Failed to create and dispatch trip.')
@@ -254,13 +258,14 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 label="Contact Phone Number"
                 required
                 countryCode={countryCode}
-                countryCodeWidth="w-20"
-                onCountryCodeChange={setCountryCode}
-                maxLength={10}
-                placeholder="10-digit mobile (e.g. 9847112233)"
+                onCountryCodeChange={(nextCode) => {
+                  setCountryCode(nextCode)
+                  clearFieldError('contactPhone')
+                }}
                 value={contactPersonPhone}
                 onChange={(e) => {
-                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10)
+                  const maxDigits = getCountryPhoneRule(countryCode)?.maxDigits ?? 15
+                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, maxDigits)
                   setContactPersonPhone(cleaned)
                   clearFieldError('contactPhone')
                 }}
@@ -317,6 +322,49 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             <h3 className="text-xs font-bold uppercase tracking-wider text-text">
               3. Vehicle Details, Schedule & Commercials
             </h3>
+          </div>
+
+          {/* B2B Trip Category (FR-801 to FR-804) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div>
+              <Select
+                id="trip-category"
+                label="B2B Trip Category"
+                value={category}
+                onChange={(val) => {
+                  const cat = val as TripCategory
+                  setCategory(cat)
+                  if (cat !== 'OTHER_WORKS') setOtpRequired(true)
+                }}
+                options={[
+                  { value: 'DELIVERY', label: 'Delivery (Yard to Destination)' },
+                  { value: 'RETURN', label: 'Return (Collection to Yard)' },
+                  { value: 'VEHICLE_CHANGE', label: 'Vehicle Change (Exchange Handover)' },
+                  { value: 'OTHER_WORKS', label: 'Other Works (Custom Maintenance/Service)' },
+                ]}
+              />
+            </div>
+
+            {category === 'OTHER_WORKS' ? (
+              <div className="flex items-center gap-2 pt-5">
+                <input
+                  id="otp-required-toggle"
+                  type="checkbox"
+                  checked={otpRequired}
+                  onChange={(e) => setOtpRequired(e.target.checked)}
+                  className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
+                />
+                <label htmlFor="otp-required-toggle" className="text-xs text-text cursor-pointer select-none">
+                  <strong>OTP Closure Required:</strong> Require consignee drop OTP (FR-804)
+                </label>
+              </div>
+            ) : (
+              <div className="text-[11px] text-text-muted pt-5">
+                {category === 'RETURN' && 'ETA applies to collection point. Yard arrival records drop.'}
+                {category === 'VEHICLE_CHANGE' && 'Handover checklist and key exchange required.'}
+                {category === 'DELIVERY' && 'Standard yard-to-destination freight trip.'}
+              </div>
+            )}
           </div>
 
           {/* Vehicle Details: Type Dropdown, Name, Number, Transmission */}
@@ -405,7 +453,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
             <div>
               <label htmlFor="scheduled-time" className="text-xs font-semibold text-text block mb-1">
-                Scheduled Pickup Time <span className="text-rose-500">*</span>
+                Trip Start Time <span className="text-rose-500">*</span>
               </label>
               <Input
                 id="scheduled-time"
@@ -418,6 +466,17 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 }}
                 error={fieldErrors.scheduledDatetime}
               />
+              {scheduledDatetime && !Number.isNaN(new Date(scheduledDatetime).getTime()) && (
+                <p className="text-[11px] text-primary font-medium mt-1">
+                  Driver can report from{' '}
+                  {new Date(new Date(scheduledDatetime).getTime() - 60 * 60 * 1000).toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                  })}{' '}
+                  (up to 1 hr before trip start)
+                </p>
+              )}
             </div>
 
             <div>
@@ -442,91 +501,41 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
             </div>
           </div>
 
-          {/* Revenue Split & Driver Allocation */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-gray-200">
-            <div>
-              <label htmlFor="driver-split" className="text-xs font-semibold text-text block mb-1">
-                Driver Payout Split % <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="driver-split"
-                type="number"
-                min="0"
-                max="100"
-                required
-                placeholder="e.g. 70"
-                value={driverSplitPercent}
-                onChange={(e) => {
-                  const val = e.target.value === '' ? '' : Number(e.target.value)
-                  setDriverSplitPercent(val)
-                  clearFieldError('driverSplitPercent')
-                }}
-                error={fieldErrors.driverSplitPercent}
-              />
-              <span className="text-[10px] text-text-muted mt-1 block">
-                Platform retains: {typeof driverSplitPercent === 'number' ? 100 - driverSplitPercent : 0}%
-              </span>
-            </div>
-
-            <div className="p-3 bg-purple-50 rounded-xl border border-purple-200 flex flex-col justify-center text-xs">
-              <span className="text-[10px] font-bold text-text-muted uppercase">Revenue Share Breakdown</span>
-              <p className="font-bold text-text mt-1">
-                Driver: <span className="text-emerald-700">₹{driverShare.toLocaleString('en-IN')}</span> • Platform: <span className="text-primary">₹{companyShare.toLocaleString('en-IN')}</span>
-              </p>
-            </div>
-
+          {/* Driver Allocation */}
+          <div className="pt-2 border-t border-gray-200">
             <div>
               <Select
                 id="driver-assign"
                 label="Driver Assignment (Optional)"
                 value={selectedDriverId}
-                onChange={(val) => setSelectedDriverId(val)}
+                onChange={(val) => { setSelectedDriverId(val); setOpsOverrideConfirm(false) }}
                 placeholder="Leave Unassigned (Dispatch Later)"
                 options={[
                   { value: '', label: 'Leave Unassigned (Dispatch Later)' },
-                  ...eligibleDrivers.map((d) => ({
-                    value: d.id,
-                    label: `${d.driverCode} - ${d.fullName} (${d.vehicleType || 'Vehicle'} • ${d.vehicleNumber || 'No plate'}) • ${d.isOnline ? 'Online' : 'Offline'}`,
-                    badge: d.isOnline ? 'Online' : 'Offline',
-                  })),
+                  ...eligibleDrivers.map((driver) => {
+                    const candidate = candidates.find((entry) => entry.id === driver.id)
+                    return {
+                      value: driver.id,
+                      label: `${driver.driverCode} - ${driver.fullName} (${driver.vehicleType || 'Vehicle'} • ${driver.vehicleNumber || 'No plate'})`,
+                      description: candidate ? getDriverAvailabilityBadgeMeta(candidate).description : undefined,
+                      badge: candidate?.availabilityLabel,
+                    }
+                  }),
                 ]}
                 leftIcon={<User className="w-3.5 h-3.5 text-primary" />}
               />
+              {selectedCandidate?.requiresOverride && (
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={opsOverrideConfirm} onChange={(event) => setOpsOverrideConfirm(event.target.checked)} />
+                  Confirm override for this driver
+                </label>
+              )}
               {eligibleDrivers.length === 0 && (
                 <span className="text-[10px] text-amber-700 mt-1 block">
                   No drivers currently available for {derivedVehicleType} at this scheduled slot.
                 </span>
               )}
 
-              {/* Outsourced Share configuration if outsourced driver selected */}
-              {(() => {
-                const selDriver = eligibleDrivers.find((d) => d.id === selectedDriverId)
-                if (selDriver?.driverType !== 'OUTSOURCED') return null
-
-                return (
-                  <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
-                    <label className="text-[11px] font-semibold text-amber-900 block">
-                      Outsourced Agreed Share (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      step={10}
-                      value={outsourcedAmount}
-                      onChange={(e) =>
-                        setOutsourcedAmount(e.target.value === '' ? '' : Number(e.target.value))
-                      }
-                      placeholder="e.g. 800"
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg text-gray-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                    />
-                    {Number(outsourcedAmount) > 1000 && (
-                      <span className="text-[10px] text-amber-800 font-medium block">
-                        Amounts above ₹1,000 will be held for Lead/Head review.
-                      </span>
-                    )}
-                  </div>
-                )
-              })()}
             </div>
           </div>
         </div>

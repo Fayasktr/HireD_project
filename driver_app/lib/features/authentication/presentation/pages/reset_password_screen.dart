@@ -1,4 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/core/utils/validator.dart';
@@ -11,7 +12,7 @@ import 'package:driver_app/shared/widgets/app_snack_bar.dart';
 import 'package:driver_app/shared/widgets/app_text_field.dart';
 import 'package:driver_app/shared/widgets/labeled_field.dart';
 import 'package:driver_app/shared/widgets/primary_bottom_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Sets a new password using the in-memory [resetToken] from OTP verification.
@@ -111,9 +112,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return Scaffold(
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.maybePop(context),
@@ -141,12 +141,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   children: [
                     Text(
                       'Set new password',
-                      style: textTheme.headlineMedium,
+                      style: AppTextStyles.titleLarge(),
                     ),
                     const SizedBox(height: AppDimensions.space8),
                     Text(
                       'Choose a new password for your HireD account.',
-                      style: textTheme.bodyMedium,
+                      style: AppTextStyles.bodyMedium(),
                     ),
                     const SizedBox(height: AppDimensions.space24),
                     LabeledField(

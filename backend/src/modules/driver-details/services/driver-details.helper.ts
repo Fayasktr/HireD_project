@@ -1,16 +1,16 @@
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+import { BadRequestError, ConflictError } from '@shared/errors/app.error';
 import {
   ACCOUNT_BANK_REJECTED_FIELDS,
   DriverBankFieldRejectionReasons,
   DriverBankRejectedField,
   DriverBankVerificationStatus,
-} from '@shared/driver-bank/index.js';
+} from '@shared/driver-bank/index';
 import {
   CompletePassbookUploadDto,
   DriverDocumentSide,
   DriverDocumentType,
-} from '@shared/driver-documents/index.js';
-import type { DriverDocumentStorage } from '@shared/storage/private-object-storage.js';
+} from '@shared/driver-documents/index';
+import type { DriverDocumentStorage } from '@shared/storage/private-object-storage';
 import {
   CompleteDocumentUploadDto,
   CompleteProfilePictureUploadDto,
@@ -19,8 +19,8 @@ import {
   DriverDocumentDetails,
   UpdateDriverBankDetailsDto,
   UpdateDriverBankDetailsPersistence,
-} from '../types/driver-details.types.js';
-import { DriverProfileImageStorage } from './s3-profile-image-storage.service.js';
+} from '../types/driver-details.types';
+import { DriverProfileImageStorage } from './s3-profile-image-storage.service';
 
 export const ALLOWED_PROFILE_IMAGE_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export const MAX_PROFILE_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -194,9 +194,6 @@ export async function verifyPassbookUploadMetadata(
   dto: CompletePassbookUploadDto,
   storage: DriverDocumentStorage,
 ): Promise<number> {
-  if (!driver.bankAccountHolderName || !driver.bankAccountNumber || !driver.bankIfscCode) {
-    throw new NotFoundError('Bank details', driverId);
-  }
   if (driver.bankVerificationStatus === 'REJECTED' && !driver.bankRejectedFields.includes('PASSBOOK')) {
     throw new ConflictError('Passbook can only be replaced when it was rejected');
   }

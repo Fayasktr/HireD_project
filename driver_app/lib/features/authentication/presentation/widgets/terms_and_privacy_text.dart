@@ -1,7 +1,8 @@
+import 'package:driver_app/config/theme/app_colors.dart';
+import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import '../../../../config/theme/app_colors.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Terms of Service / Privacy Policy acknowledgment line.
 class TermsAndPrivacyText extends StatefulWidget {
@@ -40,17 +41,16 @@ class _TermsAndPrivacyTextState extends State<TermsAndPrivacyText> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final linkStyle = textTheme.bodySmall?.copyWith(
+    final linkStyle = AppTextStyles.bodyMedium(
+      color: AppColors.textLink,
       fontWeight: FontWeight.w600,
-      color: AppColors.primary,
     );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space8),
       child: Text.rich(
         TextSpan(
-          style: textTheme.bodySmall,
+          style: AppTextStyles.caption(color: AppColors.textSecondary),
           children: [
             const TextSpan(text: 'By continuing you agree to the '),
             TextSpan(

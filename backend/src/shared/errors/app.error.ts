@@ -4,6 +4,11 @@
 // Implements Section 8.1 of architecture.md
 // ==============================================================================
 
+import { ERROR_CODES } from '@shared/constants/error-codes';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+
+export { ERROR_CODES, HTTP_STATUS };
+
 export abstract class AppError extends Error {
   public abstract readonly statusCode: number;
   public abstract readonly errorCode: string;
@@ -20,6 +25,7 @@ export abstract class AppError extends Error {
 }
 
 export const ERROR_MESSAGES = {
+  // Preserved spelling for backward compatibility with existing integration test & client contracts
   UNAUTHORIZED: 'Invalid credntials.',
   FORBIDDEN: 'You do not have permission to do that.',
   NOT_FOUND: "We couldn't find what you were looking for.",
@@ -47,39 +53,39 @@ export const ERROR_MESSAGES = {
  */
 export function getUserFriendlyErrorMessage(error: AppError): string {
   switch (error.errorCode) {
-    case 'UNAUTHORIZED':
-    case 'INVALID_CREDENTIALS':
+    case ERROR_CODES.UNAUTHORIZED:
+    case ERROR_CODES.INVALID_CREDENTIALS:
       return ERROR_MESSAGES.UNAUTHORIZED;
-    case 'FORBIDDEN':
+    case ERROR_CODES.FORBIDDEN:
       return ERROR_MESSAGES.FORBIDDEN;
-    case 'NOT_FOUND':
+    case ERROR_CODES.NOT_FOUND:
       return error.message && !error.message.endsWith('was not found') && error.message !== 'Not Found'
         ? error.message
         : ERROR_MESSAGES.NOT_FOUND;
-    case 'VEHICLE_NOT_FOUND':
+    case ERROR_CODES.VEHICLE_NOT_FOUND:
       return error.message || ERROR_MESSAGES.VEHICLE_NOT_FOUND;
-    case 'VEHICLE_UNAVAILABLE':
+    case ERROR_CODES.VEHICLE_UNAVAILABLE:
       return error.message || ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY;
-    case 'VALIDATION_ERROR':
+    case ERROR_CODES.VALIDATION_ERROR:
       return error.message && error.message !== 'Validation error' && error.message !== 'VALIDATION_ERROR'
         ? error.message
         : ERROR_MESSAGES.VALIDATION_ERROR;
-    case 'BAD_REQUEST':
+    case ERROR_CODES.BAD_REQUEST:
       return error.message && error.message !== 'Bad Request' && error.message !== 'BAD_REQUEST'
         ? error.message
         : ERROR_MESSAGES.GENERIC_BAD_REQUEST;
-    case 'DUPLICATE_ENTITY':
-    case 'CONFLICT':
+    case ERROR_CODES.DUPLICATE_ENTITY:
+    case ERROR_CODES.CONFLICT:
       return error.message && error.message !== 'Conflict' && error.message !== 'CONFLICT'
         ? error.message
         : ERROR_MESSAGES.CONFLICT;
-    case 'VEHICLE_ALREADY_REQUESTED':
+    case ERROR_CODES.VEHICLE_ALREADY_REQUESTED:
       return ERROR_MESSAGES.VEHICLE_ALREADY_REQUESTED;
-    case 'PASSWORD_REUSED':
+    case ERROR_CODES.PASSWORD_REUSED:
       return ERROR_MESSAGES.PASSWORD_REUSED;
-    case 'ACCOUNT_SUSPENDED':
+    case ERROR_CODES.ACCOUNT_SUSPENDED:
       return ERROR_MESSAGES.ACCOUNT_SUSPENDED;
-    case 'ACCOUNT_TEMPORARILY_LOCKED':
+    case ERROR_CODES.ACCOUNT_TEMPORARILY_LOCKED:
       return ERROR_MESSAGES.ACCOUNT_TEMPORARILY_LOCKED;
     default:
       return error.message || 'We could not complete your request. Please try again.';
@@ -87,7 +93,7 @@ export function getUserFriendlyErrorMessage(error: AppError): string {
 }
 
 export class NotFoundError extends AppError {
-  public readonly statusCode = 404;
+  public readonly statusCode = HTTP_STATUS.NOT_FOUND;
   public readonly errorCode = 'NOT_FOUND';
 
   constructor(entityName: string, identifier?: string | number) {
@@ -96,7 +102,7 @@ export class NotFoundError extends AppError {
 }
 
 export class DuplicateError extends AppError {
-  public readonly statusCode = 409;
+  public readonly statusCode = HTTP_STATUS.CONFLICT;
   public readonly errorCode = 'DUPLICATE_ENTITY';
 
   constructor(entityName: string, field: string, value: string, message?: string) {
@@ -105,7 +111,7 @@ export class DuplicateError extends AppError {
 }
 
 export class VehicleAlreadyRequestedError extends AppError {
-  public readonly statusCode = 409;
+  public readonly statusCode = HTTP_STATUS.CONFLICT;
   public readonly errorCode = 'VEHICLE_ALREADY_REQUESTED';
 
   constructor() {
@@ -114,7 +120,7 @@ export class VehicleAlreadyRequestedError extends AppError {
 }
 
 export class VehicleUnavailableTodayError extends AppError {
-  public readonly statusCode = 400;
+  public readonly statusCode = HTTP_STATUS.BAD_REQUEST;
   public readonly errorCode = 'VEHICLE_UNAVAILABLE';
 
   constructor(message: string = ERROR_MESSAGES.VEHICLE_UNAVAILABLE_TODAY) {
@@ -123,7 +129,7 @@ export class VehicleUnavailableTodayError extends AppError {
 }
 
 export class VehicleNotFoundError extends AppError {
-  public readonly statusCode = 404;
+  public readonly statusCode = HTTP_STATUS.NOT_FOUND;
   public readonly errorCode = 'VEHICLE_NOT_FOUND';
 
   constructor(message: string = ERROR_MESSAGES.VEHICLE_NOT_FOUND) {
@@ -132,7 +138,7 @@ export class VehicleNotFoundError extends AppError {
 }
 
 export class OrderCodeConflictError extends AppError {
-  public readonly statusCode = 409;
+  public readonly statusCode = HTTP_STATUS.CONFLICT;
   public readonly errorCode = 'ORDER_CODE_CONFLICT';
 
   constructor() {
@@ -141,7 +147,7 @@ export class OrderCodeConflictError extends AppError {
 }
 
 export class BadRequestError extends AppError {
-  public readonly statusCode = 400;
+  public readonly statusCode = HTTP_STATUS.BAD_REQUEST;
   public readonly errorCode = 'BAD_REQUEST';
 
   constructor(message: string, details?: unknown) {
@@ -150,7 +156,7 @@ export class BadRequestError extends AppError {
 }
 
 export class PasswordReusedError extends AppError {
-  public readonly statusCode = 400;
+  public readonly statusCode = HTTP_STATUS.BAD_REQUEST;
   public readonly errorCode = 'PASSWORD_REUSED';
 
   constructor() {
@@ -159,7 +165,7 @@ export class PasswordReusedError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  public readonly statusCode = 401;
+  public readonly statusCode = HTTP_STATUS.UNAUTHORIZED;
   public readonly errorCode = 'UNAUTHORIZED';
 
   constructor(message = 'Authentication credentials are required or invalid') {
@@ -168,7 +174,7 @@ export class UnauthorizedError extends AppError {
 }
 
 export class InvalidCredentialsError extends AppError {
-  public readonly statusCode = 401;
+  public readonly statusCode = HTTP_STATUS.UNAUTHORIZED;
   public readonly errorCode = 'INVALID_CREDENTIALS';
 
   constructor(message = 'Invalid email or password.') {
@@ -177,7 +183,7 @@ export class InvalidCredentialsError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  public readonly statusCode = 403;
+  public readonly statusCode = HTTP_STATUS.FORBIDDEN;
   public readonly errorCode = 'FORBIDDEN';
 
   constructor(message = 'You do not have sufficient privileges to access this resource') {
@@ -186,7 +192,7 @@ export class ForbiddenError extends AppError {
 }
 
 export class AccountSuspendedError extends AppError {
-  public readonly statusCode = 403;
+  public readonly statusCode = HTTP_STATUS.FORBIDDEN;
   public readonly errorCode = 'ACCOUNT_SUSPENDED';
 
   constructor(message = 'Account suspended. Please contact operations.') {
@@ -195,7 +201,7 @@ export class AccountSuspendedError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  public readonly statusCode = 409;
+  public readonly statusCode = HTTP_STATUS.CONFLICT;
   public readonly errorCode = 'CONFLICT';
 
   constructor(message: string, details?: unknown) {
@@ -203,8 +209,17 @@ export class ConflictError extends AppError {
   }
 }
 
+export class EmailAlreadyExistsError extends AppError {
+  public readonly statusCode = HTTP_STATUS.CONFLICT;
+  public readonly errorCode = 'EMAIL_ALREADY_EXISTS';
+
+  constructor(message = 'A company with this email address already exists.') {
+    super(message);
+  }
+}
+
 export class ValidationError extends AppError {
-  public readonly statusCode = 422;
+  public readonly statusCode = HTTP_STATUS.UNPROCESSABLE_ENTITY;
   public readonly errorCode = 'VALIDATION_ERROR';
 
   constructor(message: string, details?: unknown) {
@@ -213,7 +228,7 @@ export class ValidationError extends AppError {
 }
 
 export class AccountLockedError extends AppError {
-  public readonly statusCode = 429;
+  public readonly statusCode = HTTP_STATUS.TOO_MANY_REQUESTS;
   public readonly errorCode = 'ACCOUNT_TEMPORARILY_LOCKED';
   public readonly retryAfterSeconds: number;
 

@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:driver_app/core/constants/api_constants.dart';
 import 'package:driver_app/core/error/exceptions.dart';
+import 'package:driver_app/features/onboardings/data/models/driver_residential_address_model.dart';
 import 'package:driver_app/features/onboardings/data/models/upload_url_result_model.dart';
+import 'package:driver_app/features/onboardings/domain/entities/driver_residential_address.dart';
 import 'package:driver_app/features/profile/data/models/driver_bank_details_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_document_model.dart';
 import 'package:driver_app/features/profile/data/models/driver_personal_info_model.dart';
@@ -43,6 +45,17 @@ abstract class DriverProfileRemoteDataSource {
     List<String> regionIds = const [],
   });
 
+  /// `GET /driver/me/address` — ACTIVE drivers only.
+  Future<DriverResidentialAddressModel> getAddress({
+    required String accessToken,
+  });
+
+  /// `PUT /driver/me/address` — ACTIVE drivers only.
+  Future<DriverResidentialAddressModel> updateAddress({
+    required String accessToken,
+    required DriverResidentialAddress address,
+  });
+
   Future<DriverBankDetailsModel> getBankDetails({
     required String accessToken,
   });
@@ -52,6 +65,20 @@ abstract class DriverProfileRemoteDataSource {
     String? accountHolderName,
     String? accountNumber,
     String? ifscCode,
+  });
+
+  /// `POST /driver/me/bank/passbook/upload-url`
+  Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
+    required String accessToken,
+    required String contentType,
+  });
+
+  /// `POST /driver/me/bank/passbook/complete`
+  Future<void> completeBankPassbookUpload({
+    required String accessToken,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
   });
 
   Future<List<DriverDocumentModel>> getDocuments({
@@ -146,6 +173,33 @@ class DriverProfileRemoteDataSourceImpl
       fallbackMessage: 'Failed to load personal information',
     );
     return DriverPersonalInfoModel.fromJson(decoded);
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> getAddress({
+    required String accessToken,
+  }) async {
+    final decoded = await _sendJson(
+      path: ApiConstants.driverAddress,
+      accessToken: accessToken,
+      fallbackMessage: 'Failed to load residential address',
+    );
+    return DriverResidentialAddressModel.fromJson(decoded);
+  }
+
+  @override
+  Future<DriverResidentialAddressModel> updateAddress({
+    required String accessToken,
+    required DriverResidentialAddress address,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'PUT',
+      path: ApiConstants.driverAddress,
+      accessToken: accessToken,
+      body: address.toUpsertJson(),
+      fallbackMessage: 'Failed to update residential address',
+    );
+    return DriverResidentialAddressModel.fromJson(decoded);
   }
 
   @override
@@ -268,6 +322,45 @@ class DriverProfileRemoteDataSourceImpl
           'Could not update your bank details. Please check and try again.',
     );
     return DriverBankDetailsModel.fromJson(decoded);
+  }
+
+  @override
+  Future<UploadUrlResultModel> requestBankPassbookUploadUrl({
+    required String accessToken,
+    required String contentType,
+  }) async {
+    final decoded = await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverBankPassbookUploadUrl,
+      accessToken: accessToken,
+      body: {'contentType': contentType},
+      fallbackMessage: 'Failed to create passbook upload URL',
+    );
+    final model = UploadUrlResultModel.fromJson(decoded);
+    if (model.objectKey.isEmpty || model.uploadUrl.isEmpty) {
+      throw const ServerException('Invalid upload URL response');
+    }
+    return model;
+  }
+
+  @override
+  Future<void> completeBankPassbookUpload({
+    required String accessToken,
+    required String objectKey,
+    required String originalFileName,
+    required String contentType,
+  }) async {
+    await _sendJson(
+      method: 'POST',
+      path: ApiConstants.driverBankPassbookComplete,
+      accessToken: accessToken,
+      body: {
+        'objectKey': objectKey,
+        'originalFileName': originalFileName,
+        'contentType': contentType,
+      },
+      fallbackMessage: 'Failed to confirm passbook upload',
+    );
   }
 
   @override

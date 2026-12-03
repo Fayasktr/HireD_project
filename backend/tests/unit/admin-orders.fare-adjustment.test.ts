@@ -9,14 +9,14 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { AdminOrdersService } from '../../src/modules/admin-orders/services/admin-orders.service';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderSource,
   OrderStatus,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { NotFoundError, BadRequestError } from '../../src/shared/errors/app.error';
 
 describe('AdminOrdersService - Fare Adjustment Unit Tests (ADM-017 / US-039)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -42,7 +42,6 @@ describe('AdminOrdersService - Fare Adjustment Unit Tests (ADM-017 / US-039)', (
       status,
       source: OrderSource.PHONE_WHATSAPP,
       companyId: validCompanyId,
-      tripType: 'POINT_TO_POINT',
       pickupAddress: 'Willingdon Island Wharf 2, Kochi',
       pickupLatitude: 9.96,
       pickupLongitude: 76.26,

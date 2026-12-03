@@ -1,20 +1,14 @@
-import 'package:driver_app/features/trips/domain/entities/concern_reason.dart';
-import 'package:driver_app/features/trips/domain/entities/emergency_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_b2c_type.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart';
+import 'package:driver_app/features/trips/domain/services/trip_otp_resolution.dart';
 
 /// Copy for the Trips (home) tab and trip flow screens.
 class TripsStrings {
   TripsStrings._();
 
   static const String tabLabel = 'Trips';
-  static const String online = 'Online';
-  static const String offline = 'Offline';
-
-  static const String offlineOverlayTitle = 'Your status is Offline';
-  static const String offlineOverlayBody =
-      'This is your duty status, not your internet connection. '
-      'Go online to view and interact with your trips.';
-  static const String offlineOverlayHint =
-      'Tap the Online switch at the top right to mark yourself Online.';
 
   static const String filterAll = 'All';
   static const String filterToday = 'Today';
@@ -69,23 +63,7 @@ class TripsStrings {
   static const String addExpense = 'Add expense';
   static const String closeTrip = 'Close trip';
   static const String verifyOtp = 'Verify OTP';
-  static const String raiseConcern = 'Raise a concern';
-  static const String reportEmergency = 'Report an emergency';
-  static const String concernUnderReview = 'Concern under review';
-  static const String concernApproved = 'Concern approved';
-  static const String concernRejected = 'Concern rejected';
-  static const String concernTypePreTrip = 'Pre-trip';
-  static const String concernTypeEmergency = 'Emergency';
-  static const String concernDetailsTitle = 'Concern details';
-  static const String concernTypeLabelTitle = 'Type';
-  static const String concernReasonLabelTitle = 'Reason';
-  static const String concernDescriptionLabelTitle = 'Description';
-  static const String concernRemarkLabelTitle = 'Review note';
-  static const String concernLocationLabelTitle = 'Location';
-  static const String concernApprovedAssignedHint =
-      'This concern was approved. You cannot start this trip.';
-  static const String concernApprovedOngoingHint =
-      'This concern was approved. Trip expenses are paused.';
+  static const String completeClosure = 'Complete closure';
   static const String tripStarted = 'Trip started';
   static const String mapsLaunchFailed = 'Could not open Google Maps.';
   static const String dialFailed = 'Could not open the phone dialer.';
@@ -118,16 +96,146 @@ class TripsStrings {
   static const String distanceLabel = 'Distance';
   static const String etaLabel = 'ETA';
   static const String tripInfoTitle = 'Trip info';
+  static const String tripTypeLabel = 'Trip type';
   static const String companyLabel = 'Company';
   static const String vehicleNeededLabel = 'Vehicle needed';
   static const String scheduledLabelTitle = 'Scheduled';
+
+  static String entityTypeLabel(TripEntityType type) => switch (type) {
+    TripEntityType.b2b => 'B2B',
+    TripEntityType.b2c => 'B2C',
+  };
+
+  static String categoryLabel(TripCategory category) => switch (category) {
+    TripCategory.delivery => 'Delivery',
+    TripCategory.returnTrip => 'Return',
+    TripCategory.vehicleChange => 'Vehicle change',
+    TripCategory.otherWorks => 'Other works',
+  };
+
+  static String b2cTypeLabel(TripB2cType type) => switch (type) {
+    TripB2cType.oneWay => 'One way',
+    TripB2cType.roundTrip => 'Round trip',
+  };
+
+  static String tripTypeSummary(Trip trip) {
+    final work = trip.workType?.trim();
+    final parts = <String>[
+      entityTypeLabel(trip.entityType),
+      categoryLabel(trip.category),
+      if (trip.b2cType != null) b2cTypeLabel(trip.b2cType!),
+      if (trip.category == TripCategory.otherWorks &&
+          work != null &&
+          work.isNotEmpty)
+        work,
+    ];
+    return parts.join(' · ');
+  }
+
+  static const String workTypeLabel = 'Work type';
+  static const String otpRequiredBadge = 'OTP required';
+  static const String otpNotRequiredBadge = 'No close OTP';
   static const String notesOverline = 'NOTES';
   static const String callContact = 'Call contact';
+  static const String helpSupport = 'Help and support';
   static const String back = 'Back';
   static const String tripInProgress = 'Trip in progress';
+  static const String vehicleChangeInProgress = 'Vehicle exchange in progress';
   static const String stepStarted = 'Started';
+  static const String stepHandover = 'Handover';
   static const String stepExpenses = 'Expenses';
   static const String stepCompleted = 'Completed';
+  static const String stepLeg1Started = 'V1 start';
+  static const String stepLeg1Expenses = 'V1 spend';
+  static const String stepLeg1Closed = 'V1 done';
+  static const String stepLeg2Started = 'V2 start';
+  static const String stepLeg2Expenses = 'V2 spend';
+  static const String stepExchangeCompleted = 'Done';
+  static String vehicleChangeLegLabel(int legIndex) => 'Vehicle $legIndex leg';
+  static String legDistanceEta(double distanceKm, int etaMinutes) {
+    final km = distanceKm % 1 == 0
+        ? distanceKm.toStringAsFixed(0)
+        : distanceKm.toStringAsFixed(1);
+    return '$km km · $etaMinutes min';
+  }
+  static String startVehicleLeg(int legIndex) => 'Start vehicle $legIndex';
+  static String closeVehicleLeg(int legIndex) => 'Close vehicle $legIndex';
+  static String expensesForVehicleLeg(int legIndex) =>
+      'Log expenses (vehicle $legIndex)';
+  static const String stepPhotos = 'Photos';
+  static const String stepOdometer = 'Odometer';
+  static const String continueLabel = 'Continue';
+  static const String startSelfieTitle = 'Start selfie';
+  static const String startSelfieSubtitle =
+      'Take a clear selfie first. We upload it before vehicle and odometer photos.';
+  static const String closeSelfieTitle = 'Closing selfie';
+  static const String closeSelfieSubtitle =
+      'Take a clear selfie first. We verify it before vehicle and odometer photos.';
+  static const String closeVehiclePhotosTitle = 'End vehicle photos';
+  static const String closeVehiclePhotosSubtitle =
+      'Capture four angles of the vehicle before the end odometer reading.';
+  static const String preTripPhotosTitle = 'Pre-trip evidence';
+  static const String preTripPhotosSubtitle =
+      'Take camera photos only — gallery picks are not accepted.';
+  static const String vehiclePhotosTitle = 'Vehicle photos';
+  static const String secondaryVehiclePhotosTitle = 'Secondary vehicle photos';
+  static const String customChecklistTitle = 'Checklist';
+  static const String customChecklistSubtitle =
+      'You can complete these now or during the trip. Required steps must be done before closing.';
+  static const String ongoingChecklistSubtitle =
+      'Complete each step when you have it. Progress is saved automatically.';
+  static const String checklistSaved = 'Checklist saved';
+  static const String checklistPhotoSaved = 'Photo saved';
+  static const String checklistReopen = 'Reopen';
+  static const String checklistCompleteStep = 'Mark complete';
+  static const String checklistComplete = 'Complete';
+  static const String checklistRedo = 'Redo';
+  static const String checklistShow = 'Show';
+  static const String checklistTakePhoto = 'Take photo';
+  static const String checklistUploadPhoto = 'Upload';
+  static const String checklistSubmit = 'Submit';
+  static const String checklistPending = 'Not completed';
+  static const String checklistPreviewSubtitle =
+      'You will complete these steps during the trip after starting.';
+  static const String checklistPhotoStepHint = 'Take a photo for this step.';
+  static String checklistValueSaved(Object value) => 'Saved: $value';
+  static String checklistProgress(int done, int total) =>
+      '$done of $total steps completed';
+  static String checklistRequiredMissing(List<String> labels) =>
+      'Complete the required checklist steps before closing: ${labels.join(', ')}';
+  static const String checklistNumberHint = 'Enter number';
+  static const String checklistTextHint = 'Enter details';
+  static const String keyHandoverConfirm = 'I confirm key handover is complete';
+  static const String startOdometerTitle = 'Start odometer';
+  static const String startOdometerSubtitle =
+      'Enter the current odometer reading and photograph the dial.';
+  static const String endOdometerTitle = 'End odometer';
+  static const String endOdometerSubtitle =
+      'Enter the end odometer reading and photograph the dial.';
+  static const String odometerReadingLabel = 'Odometer reading (km)';
+  static const String odometerPhotoLabel = 'Odometer photo';
+  static const String angleFront = 'Front';
+  static const String angleBack = 'Back';
+  static const String angleLeft = 'Left';
+  static const String angleRight = 'Right';
+  static const String tapToCapture = 'Tap to capture (camera)';
+  static const String photoCaptured = 'Photo captured';
+  static const String completePreTripEvidence =
+      'Complete all required photos and checklist items first.';
+  static const String discrepancyTitle = 'Distance needs an explanation';
+  static const String discrepancySubtitle =
+      'Your trip was closed, but distance needs ops review. '
+      'Please explain what happened (10–1000 characters).';
+  static const String driverExplanationLabel = 'Explanation';
+  static const String explanationRequired =
+      'Add an explanation between 10 and 1000 characters.';
+  static const String submitExplanation = 'Submit explanation';
+  static const String explanationSubmitted =
+      'Explanation submitted. Payout stays on hold for review.';
+  static const String closingTripTitle = 'Closing your trip…';
+  static const String savingEvidenceTitle = 'Saving closure evidence…';
+  static const String requestingOtpTitle = 'Requesting OTP…';
+  static const String submittingExplanationTitle = 'Submitting explanation…';
   static const String startedPrefix = 'Started';
   static const String closedPrefix = 'Closed';
   static const String noTime = '—';
@@ -158,6 +266,17 @@ class TripsStrings {
   static const String otpVerified = 'OTP verified successfully';
   static const String yourPayout = 'Your payout';
   static const String addedToWallet = 'Added to your wallet';
+  static const String payoutHeldTitle = 'Payout on hold';
+  static const String payoutHeldBadge = 'Pending review';
+  static const String payoutHeldSubtitle =
+      'One or more legs need admin review before wallet credit.';
+  static const String endOdometerUnchangedError =
+      'The starting and ending values are same.';
+  static const String endOdometerLowerThanStartError =
+      'Ending reading cannot be less than the starting reading.';
+  static const String secondaryVehicleLabel = 'Secondary vehicle';
+  static String startingReading(double value) =>
+      'Starting reading: ${value % 1 == 0 ? value.toInt() : value.toStringAsFixed(1)} km';
   static const String viewTripReport = 'View trip report';
   static const String backToTrips = 'Back to trips';
   static const String tripReportTitle = 'Trip Report';
@@ -165,27 +284,36 @@ class TripsStrings {
   static const String logExpensesFirst =
       'Log your expenses first to close the trip.';
   static const String expensesLoggedPrefix = 'Expenses logged:';
-  static const String cannotMakeTrip = 'Cannot make this trip?';
-  static const String emergencyPrefix = 'Emergency?';
-  static const String concernSubmitted = 'Concern submitted for review';
-  static const String emergencyReported = 'Emergency reported to admin';
+  static const String zeroExpensesConfirmedHint = 'No expenses confirmed';
+  static const String closureEvidenceSavedHint =
+      'Closure evidence saved. Verify OTP to close trip.';
+  static const String closureReadyToCloseHint =
+      'Closure evidence saved. Ready to complete trip.';
+  static const String otpEmailSent = 'OTP email requested';
+  static const String otpEmailFallbackHint =
+      'Could not send OTP email. Use the portal or contact OTP to close.';
+  static const String otpEmailUnavailableHint =
+      'OTP email is unavailable. Enter the OTP from the portal or contact.';
+  static const String closureEvidenceSavedTitle = 'Closure evidence saved';
+  static const String closureEvidenceSavedBody =
+      'Your closing photos and odometer are saved. You can leave and resume here — you will not need to upload them again.';
+  static const String verifyOtpToClose = 'Verify OTP to close';
+  static const String checklistChangedReloadHint =
+      'Checklist changed while closing. Review the latest steps and try again.';
 
-  static const List<(String, ConcernReason)> concernOptions = [
-    ('Schedule Conflict', ConcernReason.scheduleConflict),
-    ('Family Emergency', ConcernReason.familyEmergency),
-    ('Vehicle Issue', ConcernReason.vehicleIssue),
-    ('Unable To Reach Pickup Location', ConcernReason.unableToReachPickup),
-    ('Other', ConcernReason.other),
-  ];
+  static String savedExpensesHint(int count) =>
+      count == 1 ? '1 expense saved' : '$count expenses saved';
 
-  static const List<(String, EmergencyCategory)> emergencyOptions = [
-    ('Accident', EmergencyCategory.accident),
-    ('Flat Tire', EmergencyCategory.flatTire),
-    ('Vehicle Breakdown', EmergencyCategory.vehicleBreakdown),
-    ('Medical Emergency', EmergencyCategory.medicalEmergency),
-    ('Police Issue', EmergencyCategory.policeIssue),
-    ('Other', EmergencyCategory.other),
-  ];
+  static String tripEditedBanner(String tripCode, String? changedFields) {
+    final fields = changedFields?.trim();
+    if (fields != null && fields.isNotEmpty) {
+      return 'Trip $tripCode was updated ($fields). Pull to refresh for the latest details.';
+    }
+    return 'Trip $tripCode was updated. Pull to refresh for the latest details.';
+  }
+
+  static String tripReassignedBanner(String tripCode) =>
+      'Trip $tripCode was reassigned. It is no longer on your list.';
 
   static String greetingForHour(int hour) {
     if (hour < 12) return 'Good morning,';
@@ -194,6 +322,12 @@ class TripsStrings {
   }
 
   static String tripCodeLabel(String code) => 'Trip #$code';
+
+  static String otpSubtitleFor(Trip trip) {
+    final label = TripOtpResolution.labelFor(trip);
+    if (label == null) return 'Enter the OTP to finish this trip.';
+    return 'Enter the $label shared for this trip.';
+  }
 
   static String statusLabel(String status) {
     switch (status) {
@@ -209,43 +343,6 @@ class TripsStrings {
         return 'CLOSED';
       default:
         return status.toUpperCase();
-    }
-  }
-
-  static String concernTypeLabel(String apiType) {
-    switch (apiType.toUpperCase()) {
-      case 'EMERGENCY':
-        return concernTypeEmergency;
-      case 'PRE_TRIP':
-      default:
-        return concernTypePreTrip;
-    }
-  }
-
-  static String concernReasonLabel(String apiReason) {
-    switch (apiReason.toUpperCase()) {
-      case 'SCHEDULE_CONFLICT':
-        return 'Schedule Conflict';
-      case 'FAMILY_EMERGENCY':
-        return 'Family Emergency';
-      case 'VEHICLE_ISSUE':
-        return 'Vehicle Issue';
-      case 'UNABLE_TO_REACH_PICKUP':
-        return 'Unable To Reach Pickup';
-      case 'ACCIDENT':
-        return 'Accident';
-      case 'FLAT_TIRE':
-        return 'Flat Tire';
-      case 'VEHICLE_BREAKDOWN':
-        return 'Vehicle Breakdown';
-      case 'MEDICAL_EMERGENCY':
-        return 'Medical Emergency';
-      case 'POLICE_ISSUE':
-        return 'Police Issue';
-      case 'OTHER':
-        return 'Other';
-      default:
-        return apiReason.replaceAll('_', ' ');
     }
   }
 }

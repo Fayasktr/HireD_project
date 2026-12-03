@@ -1,18 +1,30 @@
 import { Request, Response } from 'express';
-import { IB2CTripsService } from '../services/b2c-trips.service.js';
+import { hasPriceVisibility } from '@shared/constants/staff-roles';
+import { ForbiddenError, UnauthorizedError } from '@shared/errors/app.error';
+import { resolveRegionScope } from '@shared/utils/region-scope.util';
+import { IB2CTripsService } from '../services/b2c-trips.service';
 import {
   createB2CPackageSchema,
   createB2CTripSchema,
   submitCustomerFeedbackSchema,
   updateB2CPackageSchema,
-} from '../validations/b2c-trips.validation.js';
+} from '../validations/b2c-trips.validation';
 
 export class B2CTripsController {
   constructor(private readonly service: IB2CTripsService) {}
 
   async createPackage(req: Request, res: Response): Promise<Response> {
     const dto = createB2CPackageSchema.parse(req.body);
-    const result = await this.service.createPackage(dto);
+    const user = (req as any).user as { sub?: string; role?: string } | undefined;
+    const actor = user?.sub && user?.role ? { sub: user.sub, role: user.role } : undefined;
+    const result = await this.service.createPackage(dto, actor);
+    if ('pendingApproval' in result && result.pendingApproval) {
+      return res.status(202).json({
+        success: true,
+        message: result.message,
+        data: result,
+      });
+    }
     return res.status(201).json({
       success: true,
       message: 'B2C package created successfully',
@@ -23,7 +35,16 @@ export class B2CTripsController {
   async updatePackage(req: Request, res: Response): Promise<Response> {
     const { id } = req.params;
     const dto = updateB2CPackageSchema.parse(req.body);
-    const result = await this.service.updatePackage(id, dto);
+    const user = (req as any).user as { sub?: string; role?: string } | undefined;
+    const actor = user?.sub && user?.role ? { sub: user.sub, role: user.role } : undefined;
+    const result = await this.service.updatePackage(id, dto, actor);
+    if ('pendingApproval' in result && result.pendingApproval) {
+      return res.status(202).json({
+        success: true,
+        message: result.message,
+        data: result,
+      });
+    }
     return res.status(200).json({
       success: true,
       message: 'B2C package updated successfully',
@@ -32,6 +53,10 @@ export class B2CTripsController {
   }
 
   async listPackages(req: Request, res: Response): Promise<Response> {
+    const actor = res.locals.user ?? (req as any).user;
+    if (actor && !hasPriceVisibility(actor)) {
+      throw new ForbiddenError('You do not have access to B2C package prices.');
+    }
     const includeInactive = req.query.includeInactive === 'true';
     const result = await this.service.listPackages(includeInactive);
     return res.status(200).json({
@@ -53,7 +78,15 @@ export class B2CTripsController {
   async listB2CTrips(req: Request, res: Response): Promise<Response> {
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 20);
-    const result = await this.service.listB2CTrips(page, limit);
+    const user = (req as any).user as { role?: string; regionIds?: string[] } | undefined;
+    if (!user) throw new UnauthorizedError('Please sign in to continue.');
+    const result = await this.service.listB2CTrips(page, limit, resolveRegionScope(user).regionIds);
+    if (!hasPriceVisibility(user)) {
+      result.items = result.items.map(({ package: _package, trip, ...detail }) => {
+        const { commercial: _commercial, ...operationalTrip } = trip;
+        return { ...detail, trip: operationalTrip };
+      });
+    }
     return res.status(200).json({
       success: true,
       data: result,
@@ -71,7 +104,9 @@ export class B2CTripsController {
 
   async generateInvoice(req: Request, res: Response): Promise<Response> {
     const { tripId } = req.params;
-    const result = await this.service.generateB2CInvoice(tripId);
+    const user = (req as any).user ?? res.locals.user;
+    if (!user) throw new UnauthorizedError('Please sign in to continue.');
+    const result = await this.service.generateB2CInvoice(tripId, resolveRegionScope(user).regionIds);
     return res.status(200).json({
       success: true,
       message: 'B2C invoice generated successfully',

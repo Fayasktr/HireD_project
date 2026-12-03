@@ -15,10 +15,7 @@ import { Pagination } from '../components/ui';
 import { RequestDetailsDrawer } from '../components/my-requests/RequestDetailsDrawer';
 import { EditTripRequestModal } from '../components/my-requests/EditTripRequestModal';
 import type { TransportationRequestItem } from '../components/my-requests/myRequestsTypes';
-import {
-  mapApiToActiveTripItem,
-  mapActiveTripToRequestItem,
-} from '../components/active-trips/activeTripsData';
+import { mapApiToActiveTripItem } from '../components/active-trips/activeTripsData';
 import type { ActiveTripItem } from '../components/active-trips/activeTripsTypes';
 import { useAuthStore } from '../store/useAuthStore';
 import { useActiveTrips } from '../hooks/useTripRequests';
@@ -54,19 +51,7 @@ export const ActiveTripsPage: React.FC = () => {
       return [];
     }
 
-    const rawList = apiActiveTrips.map(mapApiToActiveTripItem);
-
-    // Filter out test/dummy item B2B-ORDER-ASSIGNED-001 if present
-    return rawList.filter((trip) => {
-      const normalizedCode = (trip.tripCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-      const normalizedId = (trip.id || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-      const isAssigned001 =
-        normalizedCode.includes('B2BORDERASSIGNED001') ||
-        normalizedId.includes('B2BORDERASSIGNED001') ||
-        normalizedCode.includes('ASSIGNED001') ||
-        normalizedId.includes('ASSIGNED001');
-      return !isAssigned001;
-    });
+    return apiActiveTrips.map(mapApiToActiveTripItem);
   }, [apiActiveTrips]);
 
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -103,6 +88,9 @@ export const ActiveTripsPage: React.FC = () => {
       case 'invoices':
         navigate(ROUTES.INVOICES);
         break;
+      case 'rate-card':
+        navigate(ROUTES.RATE_CARD);
+        break;
       default:
         navigate(ROUTES.DASHBOARD);
         break;
@@ -135,10 +123,6 @@ export const ActiveTripsPage: React.FC = () => {
   }, [filteredTrips, currentPage]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTrips.length / PAGE_SIZE));
-
-  const selectedTrip = selectedTripId
-    ? trips.find((t) => t.id === selectedTripId) || null
-    : null;
 
   const handleTripCardClick = (tripId: string) => {
     setSelectedTripId(tripId);
@@ -412,7 +396,6 @@ export const ActiveTripsPage: React.FC = () => {
       {/* Slide-over Request Details Drawer with Timeline (matching My Requests page) */}
       <RequestDetailsDrawer
         requestId={selectedTripId}
-        request={selectedTrip ? mapActiveTripToRequestItem(selectedTrip) : null}
         onClose={() => setSelectedTripId(null)}
         onEditRequest={(req) => {
           setSelectedTripId(null);

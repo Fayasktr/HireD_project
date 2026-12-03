@@ -1,11 +1,14 @@
 import { Router } from 'express';
-import { createDriverSessionMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware.js';
-import { asyncHandler } from '../../../shared/utils/async.handler.util.js';
-import { DriverDetailsController } from '../controllers/driver-details.controller.js';
-import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller.js';
+import { createDriverAccessTokenMiddleware, createDriverSessionMiddleware } from '../../driver-auth/middlewares/driver-auth.middleware';
+import { asyncHandler } from '../../../shared/utils/async.handler.util';
+import { DriverDetailsController } from '../controllers/driver-details.controller';
+import { reportDriverS3UploadFailure } from '../../../shared/storage/driver-s3-upload-failure.controller';
 
 export function createDriverDetailsRouter(controller: DriverDetailsController): Router {
   const router = Router();
+  const driverBearerAuth = createDriverAccessTokenMiddleware();
+  router.get('/me/address', driverBearerAuth, asyncHandler(controller.getAddress.bind(controller)));
+  router.put('/me/address', driverBearerAuth, asyncHandler(controller.updateAddress.bind(controller)));
   router.use(createDriverSessionMiddleware());
   router.post('/uploads/failures', asyncHandler(reportDriverS3UploadFailure));
   router.get('/me/personal-info', asyncHandler(controller.getPersonalInfo.bind(controller)));

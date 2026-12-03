@@ -7,9 +7,9 @@ export const COMPANY_ENDPOINTS = {
   COMPANY: (id: string) => `${API_PREFIX}/staff/companies/${id}`,
   DETAILS: (id: string) => `${API_PREFIX}/staff/companies/${id}/details`,
   STATUS: (id: string) => `${API_PREFIX}/staff/companies/${id}/status`,
-  SPLITS: (id: string) => `${API_PREFIX}/staff/companies/${id}/splits`,
-  COMMISSION_CONFIG: (id: string) => `${API_PREFIX}/staff/companies/${id}/commission-config`,
-  COMMISSION_UPDATE: (id: string) => `${API_PREFIX}/staff/companies/${id}/commission-config/update`,
+  COMPANY_CREDIT_SUMMARY: (id: string) => `${API_PREFIX}/staff/companies/${id}/credit`,
+  COMPANY_CREDIT_ADJUSTMENTS: (id: string) => `${API_PREFIX}/staff/companies/${id}/credit/adjustments`,
+  COMPANY_CREDIT_HISTORY: (id: string) => `${API_PREFIX}/staff/companies/${id}/credit/history`,
 } as const
 
 export const PRICE_CHART_ENDPOINTS = {

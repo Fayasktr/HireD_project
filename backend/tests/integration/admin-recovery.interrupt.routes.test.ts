@@ -11,11 +11,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository.js';
-import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/index.js';
-import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { InMemoryAdminRecoveryRepository } from '../helpers/in-memory-admin-recovery.repository';
+import { createAdminRecoveryModule } from '../../src/modules/admin-recovery/index';
+import { AdminTripRecoveryEntity } from '../../src/modules/admin-recovery/types/admin-recovery.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Recovery — POST /api/v1/staff/trips/:id/interrupt Routes (ADM-026)', () => {
   let repository: InMemoryAdminRecoveryRepository;

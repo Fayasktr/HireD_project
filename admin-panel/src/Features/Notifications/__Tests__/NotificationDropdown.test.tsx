@@ -8,7 +8,7 @@ import { resetTestDatabase } from '@/Test/Handlers'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { server } from '@/Test/Setup'
 import { http, HttpResponse } from 'msw'
-import { NOTIFICATION_ENDPOINTS } from '../Api/NotificationEndpoints'
+import { NOTIFICATION_ENDPOINTS } from '../Api/Endpoints'
 import { notificationApi } from '../Api/NotificationApi'
 
 const mockedNavigate = vi.fn()
@@ -84,9 +84,12 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     expect(within(dropdown).getByText('Notifications')).toBeInTheDocument()
     expect(within(dropdown).getByText('2 unread')).toBeInTheDocument()
 
-    // Verify notification titles from seed
+    // Verify unread notification titles from seed (Unread tab is active by default)
     expect(await within(dropdown).findByText('New Driver Leave Request')).toBeInTheDocument()
     expect(within(dropdown).getByText('B2C Trip Completed — Ready for Accounts')).toBeInTheDocument()
+
+    // Switch to All tab to see read notifications as well
+    await user.click(within(dropdown).getByRole('button', { name: /All \(3\)/i }))
     expect(within(dropdown).getByText('Driver Document Re-uploaded')).toBeInTheDocument()
   })
 
@@ -127,8 +130,7 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     const leaveNotif = within(dropdown).getByTestId('notification-item-notif-1')
     await user.click(leaveNotif)
 
-    // Navigates to /drivers
-    expect(mockedNavigate).toHaveBeenCalledWith('/drivers')
+    expect(mockedNavigate).toHaveBeenCalledWith('/drivers?tab=availability')
 
     // Badge updates to 1 unread
     await screen.findByText('1')
@@ -270,22 +272,27 @@ describe('Staff NotificationDropdown Integration Suite', () => {
     await user.click(bellBtn)
 
     const dropdown = await screen.findByTestId('notification-dropdown-menu')
+    expect(within(dropdown).getByText('No unread notifications')).toBeInTheDocument()
+
+    await user.click(within(dropdown).getByRole('button', { name: /All \(0\)/i }))
     expect(within(dropdown).getByText('No notifications')).toBeInTheDocument()
     expect(within(dropdown).getByText(/You're all caught up with platform updates!/i)).toBeInTheDocument()
   })
 
-  it('closes dropdown when Escape key is pressed', async () => {
+  it('closes the dropdown and returns focus to the bell when Escape is pressed from a notification', async () => {
     const user = userEvent.setup()
     renderDropdown()
 
     const bellBtn = screen.getByRole('button', { name: /notifications/i })
     await user.click(bellBtn)
 
-    expect(await screen.findByTestId('notification-dropdown-menu')).toBeInTheDocument()
+    const notification = await screen.findByTestId('notification-item-notif-1')
+    notification.focus()
+    expect(notification).toHaveFocus()
 
-    // Press Escape
     await user.keyboard('{Escape}')
 
     expect(screen.queryByTestId('notification-dropdown-menu')).not.toBeInTheDocument()
+    expect(bellBtn).toHaveFocus()
   })
 })

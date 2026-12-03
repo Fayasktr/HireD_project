@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import argon2 from 'argon2';
+import { argon2PasswordHasher, type IPasswordHasher } from '@shared/security/password-hasher';
 import {
   AdminDriverDocumentEntity,
   AdminDriverEntity,
@@ -15,19 +15,20 @@ import {
   REQUIRED_KYC_SLOTS,
   ReviewDriverDocumentDto,
   ReviewDriverDocumentResult,
-} from '../types/admin-drivers.types.js';
+} from '../types/admin-drivers.types';
 import {
   BadRequestError,
   ConflictError,
   DuplicateError,
   NotFoundError,
-} from '@shared/errors/app.error.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { INotificationService } from '@modules/notifications/index.js';
+} from '@shared/errors/app.error';
+import { logger } from '@shared/utils/logger.util';
+import { INotificationPublisher } from '@modules/notifications/index';
 
 export interface RegistrationKycHost {
   readonly repository: IAdminDriversRepository;
-  readonly notificationService: INotificationService;
+  readonly notificationService: INotificationPublisher;
+  readonly passwordHasher?: IPasswordHasher;
   generateTemporaryPassword(): string;
   generateDriverCode(): Promise<string>;
 }
@@ -91,9 +92,8 @@ export async function registerWalkInDriver(
 
   const driverCode = await host.generateDriverCode();
   const temporaryPassword = host.generateTemporaryPassword();
-  const passwordHash = await argon2.hash(temporaryPassword, {
-    type: argon2.argon2id,
-  });
+  const hasher = host.passwordHasher ?? argon2PasswordHasher;
+  const passwordHash = await hasher.hash(temporaryPassword);
 
   const driverEntity: AdminDriverEntity = await host.repository.createDriver({
     driverCode,

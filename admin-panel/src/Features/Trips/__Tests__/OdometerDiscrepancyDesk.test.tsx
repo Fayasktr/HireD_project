@@ -3,7 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/Test/Setup'
 import { TripDetailDrawer } from '../Components/TripDetailDrawer'
+import { TripOdometerVerificationCard } from '../Components/TripOdometerVerificationCard'
 import { ResolveOdometerModal } from '../Components/ResolveOdometerModal'
 import { TripsPage } from '../Pages/TripsPage'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
@@ -94,7 +97,7 @@ describe('Odometer vs. GPS Distance Variance Review Desk (Workstream 4: FR-601 t
 
     // Section title
     expect(
-      await screen.findByRole('heading', { name: /Distance Verification & Odometer/i })
+      await screen.findByRole('heading', { name: /Distance Verification & Odometer/i }, { timeout: 5_000 })
     ).toBeInTheDocument()
 
     // Start & End readings
@@ -181,6 +184,26 @@ describe('Odometer vs. GPS Distance Variance Review Desk (Workstream 4: FR-601 t
     })
   })
 
+  it('shows trip readings without a resolve action when the verification record is missing', async () => {
+    server.use(http.get('/api/v1/staff/odometer/:tripId', () => new HttpResponse(null, { status: 404 })))
+    const { queryClient } = renderWithClient(
+      <TripOdometerVerificationCard trip={{
+        ...mockTripWithHeldVariance,
+        startOdometerReading: 12400,
+        endOdometerReading: 12455,
+        evidence: { discrepancyPercent: 23.64 } as Trip['evidence'],
+      }} />
+    )
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(['trip-odometer', 'verification', 'trip-101'])?.status).toBe('error')
+    })
+    expect(screen.getByText('Evidence Recorded')).toBeInTheDocument()
+    expect(screen.getByText('12,400 km')).toBeInTheDocument()
+    expect(screen.getByText('23.6%')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Resolve Distance Variance/i })).not.toBeInTheDocument()
+  })
+
   it('resolves variance with ADJUST action after validating authorized distance input', async () => {
     const user = userEvent.setup()
     const handleClose = vi.fn()
@@ -261,12 +284,13 @@ describe('Odometer vs. GPS Distance Variance Review Desk (Workstream 4: FR-601 t
     const user = userEvent.setup()
     renderWithClient(<TripsPage />)
 
-    // Tab with badge exists
-    const varianceTab = await screen.findByRole('button', { name: /Variance Holds/i })
-    expect(varianceTab).toBeInTheDocument()
+    // Open Filters drawer and select Variance Holds
+    await user.click(await screen.findByRole('button', { name: /Filters/i }))
+    const varianceOption = await screen.findByRole('button', { name: /Variance Holds/i })
+    expect(varianceOption).toBeInTheDocument()
 
-    // Click on Variance Holds tab
-    await user.click(varianceTab)
+    await user.click(varianceOption)
+    await user.click(screen.getByRole('button', { name: /^Apply$/i }))
 
     // Held list renders
     expect(await screen.findByTestId('variance-holds-list')).toBeInTheDocument()

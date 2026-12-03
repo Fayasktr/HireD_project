@@ -3,7 +3,7 @@ import { Modal } from '@/Components/Ui/Modal'
 import { Button } from '@/Components/Ui/Button'
 import { Textarea } from '@/Components/Ui/Textarea'
 import { Alert } from '@/Components/Ui/Alert'
-import { useRejectOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
+import { useCreditDecision, useRejectOrder } from '@/Features/Orders/Hooks/UseOrderQueries'
 import { getApiErrorMessage } from '@/Lib/Http/Errors'
 import { toast } from '@/Store/UseToastStore'
 import { Mail } from 'lucide-react'
@@ -23,10 +23,13 @@ interface RejectOrderFormProps {
 }
 
 const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuccess }) => {
+  const isCreditHeld = order.status === 'HELD_FOR_CREDIT_APPROVAL'
   const [reason, setReason] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [reasonError, setReasonError] = useState<string | null>(null)
   const rejectMutation = useRejectOrder()
+  const creditDecisionMutation = useCreditDecision()
+  const isSubmitting = rejectMutation.isPending || creditDecisionMutation.isPending
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,10 +42,18 @@ const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuc
     setReasonError(null)
     setErrorMessage(null)
     try {
-      await rejectMutation.mutateAsync({
-        id: order.id,
-        payload: { reason: reason.trim() },
-      })
+      if (isCreditHeld) {
+        // reject credit-held orders via admin credit-decision endpoint
+        await creditDecisionMutation.mutateAsync({
+          id: order.id,
+          payload: { action: 'REJECT', reason: reason.trim() },
+        })
+      } else {
+        await rejectMutation.mutateAsync({
+          id: order.id,
+          payload: { reason: reason.trim() },
+        })
+      }
       toast.delete(`Order ${order.orderCode || order.id} declined`)
       onClose()
       onSuccess?.()
@@ -95,15 +106,15 @@ const RejectOrderForm: React.FC<RejectOrderFormProps> = ({ order, onClose, onSuc
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={rejectMutation.isPending}>
+        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
           Cancel
         </Button>
         <Button
           type="submit"
           className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
-          disabled={rejectMutation.isPending}
+          disabled={isSubmitting}
         >
-          {rejectMutation.isPending ? 'Declining...' : 'Decline Order'}
+          {isSubmitting ? 'Declining...' : 'Decline Order'}
         </Button>
       </div>
     </form>

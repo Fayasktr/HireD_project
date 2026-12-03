@@ -9,8 +9,8 @@ import {
   DriverDelaysReportDto,
   DriverDelayItemDto,
   DriverDelaysSummaryDto,
-} from '../../types/admin-reports.types.js';
-import { round2, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index.js';
+} from '../../types/admin-reports.types';
+import { round2, paginate, parseDateRange, calculatePercentage } from '../../../../shared/reporting/index';
 
 export class DriverDelaysReportService implements IDriverDelaysReportService {
   constructor(private readonly repository: IAdminReportsRepository) {}
@@ -19,6 +19,7 @@ export class DriverDelaysReportService implements IDriverDelaysReportService {
   public async getDriverDelaysReport(dto: DriverDelaysQueryDto): Promise<DriverDelaysReportDto> {
     const { startDate, endDate } = parseDateRange(dto);
     const trips = await this.repository.findTripsForReports({
+      ...(dto.regionIds && { regionIds: dto.regionIds }),
       startDate,
       endDate,
       driverId: dto.driverId,

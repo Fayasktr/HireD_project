@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { ActiveTripItem } from './activeTripsTypes';
 import { LiveMapSection } from './LiveMapSection';
+import { ACTIVE_TRIP_STAGE } from '../../constants/orderStatuses';
 
 export interface LiveMapDrawerProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export const LiveMapDrawer: React.FC<LiveMapDrawerProps> = ({
   const activeTrip = trip || cachedTrip;
   if (!activeTrip) return null;
 
-  const isTransit = activeTrip.status === 'IN_TRANSIT';
+  const isTransit = activeTrip.status === ACTIVE_TRIP_STAGE.IN_TRANSIT;
 
   return (
     <>

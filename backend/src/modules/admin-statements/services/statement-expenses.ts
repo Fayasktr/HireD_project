@@ -1,4 +1,4 @@
-import { StatementLineItemEntity } from '../types/admin-statements.types.js';
+import { StatementLineItemEntity } from '../types/admin-statements.types';
 
 /** Sum submitted claims from the immutable statement snapshot, in minor units. */
 export function submittedExpenseTotal(items: StatementLineItemEntity[]): number {

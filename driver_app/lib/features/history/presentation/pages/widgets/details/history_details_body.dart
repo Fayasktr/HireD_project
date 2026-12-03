@@ -9,7 +9,7 @@ import 'package:driver_app/features/history/presentation/pages/widgets/details/p
 import 'package:driver_app/features/history/presentation/pages/widgets/details/route_time_card.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/details/trip_header_card.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Scrollable body of Trip history details.
 ///
@@ -88,14 +88,15 @@ class _Cards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Skill order: payout → review/issue → trip details → expenses.
     final cards = <Widget>[
+      if (vm.showPayout) PayoutCard(data: vm.payout),
       if (vm.showIssueCard && vm.issue != null) IssueCard(data: vm.issue!),
       if (vm.showClosureNote && vm.closureNote != null)
         ClosureNoteCard(data: vm.closureNote!),
       RouteTimeCard(data: vm.route),
       if (vm.showExpenses && vm.expenses != null)
         ExpensesCard(data: vm.expenses!),
-      if (vm.showPayout) PayoutCard(data: vm.payout),
     ];
 
     return Column(

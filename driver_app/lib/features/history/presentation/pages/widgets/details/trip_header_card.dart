@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/history/presentation/pages/widgets/outcome_badge.dart';
 import 'package:driver_app/features/history/presentation/view_models/trip_details_view_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hero card at the top of Trip history details: code, schedule and outcome.
 class TripHeaderCard extends StatelessWidget {
@@ -45,9 +45,9 @@ class TripHeaderCard extends StatelessWidget {
                 children: [
                   Text(
                     data.tripCodeLabel,
-                    style: AppTextStyles.titleMedium(
+                    style: AppTextStyles.dataMono(
                       color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -56,10 +56,10 @@ class TripHeaderCard extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.calendar_today_outlined,
-                        size: 14,
+                        size: AppDimensions.iconXs,
                         color: AppColors.textSecondary,
                       ),
-                      const SizedBox(width: AppDimensions.space6),
+                      const SizedBox(width: AppDimensions.space8),
                       Expanded(
                         child: Text(
                           data.scheduleLabel,

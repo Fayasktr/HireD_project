@@ -1,26 +1,30 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/features/notifications/presentation/widgets/notifications_bell_button.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
-import 'package:driver_app/features/trips/presentation/widgets/online_status_switch.dart';
-import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Avatar + greeting + Online / Offline presence switch (Trips home header).
+/// Avatar + greeting + notification bell (Trips home header).
 class TripsHomeHeader extends StatelessWidget {
   const TripsHomeHeader({
     super.key,
     required this.driverName,
-    required this.isOnline,
-    required this.onOnlineChanged,
-    this.onlineToggleEnabled = true,
+    required this.unreadNotificationCount,
+    required this.onNotificationsPressed,
     this.driverProfileUrl,
   });
 
   final String driverName;
-  final bool isOnline;
-  final ValueChanged<bool> onOnlineChanged;
-  final bool onlineToggleEnabled;
+
+  /// Badge count for the notification bell (0 hides the badge).
+  final int unreadNotificationCount;
+
+  /// Called with the bell's context so the popover can anchor to it.
+  final ValueChanged<BuildContext> onNotificationsPressed;
+
+  /// Signed-in driver's profile image URL, or `null`.
   final String? driverProfileUrl;
 
   @override
@@ -104,10 +108,11 @@ class TripsHomeHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppDimensions.space8),
-          OnlineStatusSwitch(
-            isOnline: isOnline,
-            enabled: onlineToggleEnabled,
-            onChanged: onOnlineChanged,
+          Builder(
+            builder: (bellContext) => NotificationsBellButton(
+              unreadCount: unreadNotificationCount,
+              onPressed: () => onNotificationsPressed(bellContext),
+            ),
           ),
         ],
       ),
@@ -117,9 +122,7 @@ class TripsHomeHeader extends StatelessWidget {
   String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return 'DR';
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return (parts[0][0] + parts[1][0]).toUpperCase();
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
   }
 }

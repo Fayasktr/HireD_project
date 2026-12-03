@@ -1,7 +1,8 @@
+import { B2cTripType, TripCategory, TripEntityType } from '@prisma/client';
 import { z } from 'zod';
-import { phoneSchema } from '@shared/validation/phone.js';
-import { OrderSource, OrderStatus } from '../types/admin-orders.types.js';
-import { tripClassificationFields } from './admin-orders-operations.validation.js';
+import { phoneSchema } from '@shared/validation/phone';
+import { OrderSource, OrderStatus } from '../types/admin-orders.types';
+import { tripClassificationFields } from './admin-orders-operations.validation';
 
 export const createAdminOrderSchema = z
   .object({
@@ -13,6 +14,7 @@ export const createAdminOrderSchema = z
       .optional()
       .default(OrderSource.PHONE_WHATSAPP),
     ...tripClassificationFields,
+    pickupRegionId: z.string().uuid().optional(),
     pickupAddress: z
       .string({ required_error: 'pickupAddress is required' })
       .trim()
@@ -63,7 +65,6 @@ export const createAdminOrderSchema = z
       .max(2000, 'notes must not exceed 2000 characters')
       .optional()
       .nullable(),
-    tripType: z.string().trim().optional().default('POINT_TO_POINT'),
     amount: z
       .number()
       .min(100.0, 'amount must be at least 100.00')
@@ -74,6 +75,86 @@ export const createAdminOrderSchema = z
   .strict();
 
 export type CreateAdminOrderInput = z.infer<typeof createAdminOrderSchema>;
+
+export const updateAdminOrderSchema = z
+  .object({
+    pickupRegionId: z.string().uuid('pickupRegionId must be a valid UUID').optional(),
+    pickupAddress: z
+      .string()
+      .trim()
+      .min(5, 'pickupAddress must be at least 5 characters')
+      .max(500, 'pickupAddress must not exceed 500 characters')
+      .optional(),
+    pickupLatitude: z.number().min(-90).max(90).optional(),
+    pickupLongitude: z.number().min(-180).max(180).optional(),
+    dropAddress: z
+      .string()
+      .trim()
+      .min(5, 'dropAddress must be at least 5 characters')
+      .max(500, 'dropAddress must not exceed 500 characters')
+      .optional(),
+    dropLatitude: z.number().min(-90).max(90).optional(),
+    dropLongitude: z.number().min(-180).max(180).optional(),
+    scheduledAt: z.coerce
+      .date()
+      .refine((d) => !isNaN(d.getTime()), {
+        message: 'Invalid scheduledAt ISO datetime',
+      })
+      .optional(),
+    vehicleNeeded: z
+      .string()
+      .trim()
+      .min(2, 'vehicleNeeded must be at least 2 characters')
+      .max(100, 'vehicleNeeded must not exceed 100 characters')
+      .optional(),
+    automatic: z.boolean().optional(),
+    isElectric: z.boolean().optional(),
+    contactName: z
+      .string()
+      .trim()
+      .min(2, 'contactName must be at least 2 characters')
+      .max(150, 'contactName must not exceed 150 characters')
+      .optional(),
+    contactPhone: phoneSchema.optional(),
+    contactEmail: z
+      .string()
+      .trim()
+      .email('contactEmail must be a valid email address')
+      .max(255)
+      .optional()
+      .nullable(),
+    additionalPhones: z.array(phoneSchema).max(5).optional(),
+    workType: z.string().trim().max(100).optional().nullable(),
+    otpRequired: z.boolean().optional(),
+    yardRuleRequired: z.boolean().optional(),
+    customChecklistConfig: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(60),
+          label: z.string().trim().min(1).max(200),
+          type: z.enum(['checkbox', 'photo', 'number', 'text']).optional(),
+          required: z.boolean().optional(),
+        }),
+      )
+      .max(15)
+      .optional()
+      .nullable(),
+    amount: z
+      .number()
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional()
+      .nullable(),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, 'notes must not exceed 2000 characters')
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type UpdateAdminOrderInput = z.infer<typeof updateAdminOrderSchema>;
 
 const triageDateSchema = z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
@@ -121,9 +202,9 @@ export const listTriageOrdersQuerySchema = z
     fromDate: triageDateSchema.optional(),
     toDate: triageDateSchema.optional(),
     search: z.string().trim().max(100, 'search must not exceed 100 characters').optional(),
-    entityType: z.enum(['B2B', 'B2C']).optional(),
-    category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS', 'B2C']).optional(),
-    b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional(),
+    entityType: z.nativeEnum(TripEntityType).optional(),
+    category: z.nativeEnum(TripCategory).optional(),
+    b2cType: z.nativeEnum(B2cTripType).optional(),
     regionId: z.string().uuid('regionId must be a valid UUID').optional(),
     includeCompleted: triageBooleanSchema.optional(),
     isBackdated: triageBooleanSchema.optional(),
@@ -187,15 +268,43 @@ export type OrderIdParamInput = z.infer<typeof orderIdParamSchema>;
 export const acceptAdminOrderSchema = z
   .object({
     amount: z
-      .number({ required_error: 'amount is required', invalid_type_error: 'amount must be a number' })
+      .number({ invalid_type_error: 'amount must be a number' })
       .positive('amount must be positive')
       .min(100.0, 'amount must be at least 100.00')
-      .max(1000000.0, 'amount must not exceed 1,000,000.00'),
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional()
+      .nullable(),
     note: z.string().trim().max(500, 'note must not exceed 500 characters').optional().nullable(),
     driverId: z.string().uuid('driverId must be a valid UUID').optional().nullable(),
     opsOverrideConfirm: z.boolean().optional().default(false),
   })
   .strict();
+
+export const estimateOrderQuerySchema = z
+  .object({
+    driverId: z.string().uuid('driverId must be a valid UUID').optional(),
+    distanceKm: z.coerce.number().min(0.1).max(5000).optional(),
+    pickupLatitude: z.coerce.number().min(-90).max(90).optional(),
+    pickupLongitude: z.coerce.number().min(-180).max(180).optional(),
+    dropLatitude: z.coerce.number().min(-90).max(90).optional(),
+    dropLongitude: z.coerce.number().min(-180).max(180).optional(),
+  })
+  .strict();
+
+export const candidateDriversQuerySchema = z
+  .object({
+    scheduledAt: z.coerce
+      .date({ invalid_type_error: 'Invalid scheduledAt ISO datetime' })
+      .refine((d) => !isNaN(d.getTime()), { message: 'Invalid scheduledAt ISO datetime' })
+      .optional(),
+    pickupLatitude: z.coerce.number().min(-90).max(90).optional(),
+    pickupLongitude: z.coerce.number().min(-180).max(180).optional(),
+    excludeTripId: z.string().uuid('excludeTripId must be a valid UUID').optional(),
+    regionId: z.string().uuid('regionId must be a valid UUID').optional(),
+  })
+  .strict();
+
+export type EstimateOrderQueryInput = z.infer<typeof estimateOrderQuerySchema>;
 
 export type AcceptAdminOrderInput = z.infer<typeof acceptAdminOrderSchema>;
 
@@ -239,9 +348,17 @@ export const creditDecisionSchema = z
       .trim()
       .min(5, 'reason must be at least 5 characters')
       .max(1000, 'reason must not exceed 1000 characters'),
+    amount: z
+      .number({ invalid_type_error: 'amount must be a number' })
+      .positive('amount must be positive')
+      .min(100.0, 'amount must be at least 100.00')
+      .max(1000000.0, 'amount must not exceed 1,000,000.00')
+      .optional(),
+    driverId: z.string().uuid('driverId must be a valid UUID').optional().nullable(),
+    opsOverrideConfirm: z.boolean().optional().default(false),
   })
   .strict();
 
 export type CreditDecisionInput = z.infer<typeof creditDecisionSchema>;
 
-export * from './admin-orders-operations.validation.js';
+export * from './admin-orders-operations.validation';

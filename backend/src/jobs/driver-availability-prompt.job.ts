@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
-import { env } from '@config/env.config.js';
-import { logger } from '@shared/utils/logger.util.js';
-import { isAtOrPastLocalTime } from '@shared/utils/operating-hours.util.js';
-import { createLeaveRequestsModule, ILeaveRequestService } from '@modules/leave-requests/index.js';
+import { env } from '@config/env.config';
+import { logger } from '@shared/utils/logger.util';
+import { isAtOrPastLocalTime } from '@shared/utils/operating-hours.util';
+import { createLeaveRequestsModule, ILeaveRequestService } from '@modules/leave-requests/index';
 
 const POLL_INTERVAL_MS = 60 * 1000;
 

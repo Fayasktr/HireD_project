@@ -4,7 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/presentation/widgets/driver_account_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_avatar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Centered identity block for Personal Info — avatar, name, status, driver ID.
 class PersonalInfoIdentityHeader extends StatelessWidget {

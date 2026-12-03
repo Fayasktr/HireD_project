@@ -1,17 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
-import { BadRequestError } from '@shared/errors/app.error.js';
-import type { PrivateObjectStorage } from '@shared/storage/private-object-storage.js';
-import type { INotificationService } from '@modules/notifications/index.js';
+import { BadRequestError, ConflictError } from '@shared/errors/app.error';
+import type { PrivateObjectStorage } from '@shared/storage/private-object-storage';
+import type { INotificationService } from '@modules/notifications/index';
 import {
   IDriverTripsRepository,
   PrismaDriverTripsRepository,
   TripRecord,
-} from '@modules/driver-trips/repositories/driver-trips.repository.js';
-import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service.js';
-import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service.js';
-import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service.js';
-import { TripPayoutSnapshotService } from '@modules/driver-trips/services/trip-payout-snapshot.service.js';
+} from '@modules/driver-trips/repositories/driver-trips.repository';
+import { DriverTripsService } from '@modules/driver-trips/services/driver-trips.service';
+import { TripCategoryPolicyService } from '@modules/driver-trips/services/trip-category-policy.service';
+import { TripOdometerCrosscheckService } from '@modules/driver-trips/services/trip-odometer-crosscheck.service';
+import { TripPayoutSnapshotService } from '@modules/driver-trips/utils/trip-payout-snapshot.calculator';
+import {
+  parseCloseTripRequest,
+  parseStartTripRequest,
+} from '@modules/driver-trips/validations/driver-trips.validation';
+import type { VehicleChangeProgressState } from '@modules/driver-trips/types/driver-trips.types';
 
 const DRIVER_ID = '3a15a7da-3dc1-4772-b218-150e6376fc88';
 const TRIP_ID = '1d52b7b5-4595-47b2-a31d-4b53f2503e89';
@@ -43,6 +48,7 @@ const baseTrip: TripRecord = {
   b2cType: null,
   otpRequired: true,
   customChecklistConfig: null,
+  workType: null,
   scheduledAt: new Date('2026-10-12T05:00:00.000Z'),
   pickupLatitude: '9.977200',
   pickupLongitude: '76.275600',
@@ -66,6 +72,7 @@ const baseTrip: TripRecord = {
   b2cLinkOtp: null,
   closeSelfiePath: null,
   startOdometerReading: null,
+  startLocation: null,
   endOdometerReading: null,
   odometerDistanceKm: null,
   gpsDistanceKm: null,
@@ -87,19 +94,25 @@ function makeStorage(): PrivateObjectStorage {
 function makeRepo(overrides: Partial<IDriverTripsRepository> = {}): IDriverTripsRepository {
   return {
     findActiveByDriverId: vi.fn().mockResolvedValue([]),
+    hasOngoingTrip: vi.fn().mockResolvedValue(false),
     findByIdForDriver: vi.fn().mockResolvedValue(null),
-    findById: vi.fn().mockResolvedValue(null),
-    markConcernPending: vi.fn().mockResolvedValue(true),
+    findRegionContextForDriver: vi.fn().mockResolvedValue(null),
     setCloseSelfiePath: vi.fn().mockResolvedValue(true),
+    confirmZeroExpenses: vi.fn(),
+    saveClosureEvidence: vi.fn(),
+    saveChecklistItem: vi.fn(),
+    requestClosureOtp: vi.fn(),
     startAssignedTrip: vi.fn().mockResolvedValue(null),
+    startVehicleChangeLeg: vi.fn().mockResolvedValue(null),
+    closeVehicleChangeLeg: vi.fn().mockResolvedValue(null),
     closeOngoingTrip: vi.fn().mockResolvedValue(null),
-    hasPendingConcernOfType: vi.fn().mockResolvedValue(false),
     findDriverConcernById: vi.fn().mockResolvedValue(null),
-    createDriverConcern: vi.fn().mockResolvedValue(null),
     createTripExpense: vi.fn().mockResolvedValue(true),
     findHistoryByDriverId: vi.fn().mockResolvedValue([]),
     findHistoryDetailsById: vi.fn().mockResolvedValue(null),
     findAccountsAdminUserIds: vi.fn().mockResolvedValue([]),
+    findCompanyIdByOrderId: vi.fn().mockResolvedValue(null),
+    saveDiscrepancyExplanation: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -134,7 +147,7 @@ describe('TripCategoryPolicyService', () => {
     expect(keys).toHaveLength(9);
   });
 
-  it('enforces required admin checklist items for OTHER_WORKS and supports optional OTP', () => {
+  it('defers required admin checklist items for OTHER_WORKS and supports optional OTP', () => {
     const trip = {
       entityType: 'B2B' as const,
       category: 'OTHER_WORKS' as const,
@@ -146,11 +159,10 @@ describe('TripCategoryPolicyService', () => {
       dropOtp: '123456',
     };
 
-    expect(() => policy.validateStartEvidence(trip, {
+    expect(policy.validateStartEvidence(trip, {
       startOdometerReading: 5000,
       startOdometerPhotoPath: evidenceKey('0'),
-      customChecklistItems: [{ id: 'c1', label: 'Job card signed', completed: false }],
-    })).toThrow(BadRequestError);
+    })).toEqual([evidenceKey('0')]);
 
     const keys = policy.validateStartEvidence(trip, {
       startOdometerReading: 5000,
@@ -164,6 +176,66 @@ describe('TripCategoryPolicyService', () => {
       endOdometerPhotoPath: evidenceKey('9'),
     });
     expect(otpResult).toEqual({ otpRequired: false, otpChannel: 'NONE', expectedOtp: null });
+  });
+
+  it('accepts customChecklistItems with empty ids and matches required items by label', () => {
+    const trip = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: [
+        { id: '', label: 'Job card signed', required: true },
+        { id: '', label: 'Tools checked', required: true },
+      ],
+    };
+
+    const parsed = parseStartTripRequest(TRIP_ID, {
+      selfiePath: 'selfies/start.jpg',
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [
+        { id: '', label: 'Job card signed', completed: true },
+        { id: '', label: 'Tools checked', completed: false },
+      ],
+    });
+
+    expect(() => policy.validateRequiredChecklist(trip, parsed.dto.customChecklistItems ?? [])).toThrow(BadRequestError);
+
+    const validParsed = parseStartTripRequest(TRIP_ID, {
+      selfiePath: 'selfies/start.jpg',
+      startOdometerReading: 5000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      customChecklistItems: [
+        { id: '', label: 'Job card signed', completed: true },
+        { id: '', label: 'Tools checked', completed: true },
+      ],
+    });
+
+    expect(() => policy.validateRequiredChecklist(trip, validParsed.dto.customChecklistItems ?? [])).not.toThrow();
+  });
+
+  it('requires 4 close vehicle photos for DELIVERY/RETURN/VEHICLE_CHANGE/B2C but not OTHER_WORKS', () => {
+    const delivery = { entityType: 'B2B' as const, category: 'DELIVERY' as const, otpRequired: true, customChecklistConfig: null };
+    expect(() => policy.validateCloseEvidence(delivery, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toThrow(BadRequestError);
+    expect(policy.validateCloseEvidence(delivery, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
+    })).toEqual([evidenceKey('9'), ...Object.values(fourPhotos)]);
+
+    const otherWorks = {
+      entityType: 'B2B' as const,
+      category: 'OTHER_WORKS' as const,
+      otpRequired: false,
+      customChecklistConfig: null,
+    };
+    expect(policy.validateCloseEvidence(otherWorks, {
+      endOdometerReading: 1100,
+      endOdometerPhotoPath: evidenceKey('9'),
+    })).toEqual([evidenceKey('9')]);
   });
 
   it('validates yardReceiverOtp for RETURN and b2cLinkOtp for B2C trips', () => {
@@ -199,6 +271,212 @@ describe('TripCategoryPolicyService', () => {
       endOdometerReading: 1200,
       endOdometerPhotoPath: evidenceKey('9'),
     })).toEqual({ otpRequired: true, otpChannel: 'B2C_LINK_OTP', expectedOtp: '333333' });
+  });
+});
+
+describe('Vehicle Change per-leg flow', () => {
+  const policy = new TripCategoryPolicyService();
+  const selfiePath =
+    `trip-start-selfies/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`;
+  const closeSelfiePath =
+    `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`;
+
+  const progress = (
+    leg1: Partial<VehicleChangeProgressState['leg1']>,
+    leg2: Partial<VehicleChangeProgressState['leg2']> = {},
+  ): VehicleChangeProgressState => {
+    const empty = {
+      startedAt: null, completedAt: null, startOdometerReading: null,
+      endOdometerReading: null, odometerDistanceKm: null,
+      discrepancyPercent: null, payoutHold: false, expenseCount: 0,
+    };
+    return {
+      leg1: { ...empty, status: 'ASSIGNED', ...leg1 },
+      leg2: { ...empty, status: 'ASSIGNED', ...leg2 },
+    };
+  };
+
+  const vcRecord = (overrides: Partial<TripRecord> = {}): TripRecord => ({
+    ...baseTrip,
+    category: 'VEHICLE_CHANGE',
+    vehicle: {
+      id: 'veh-1', makeAndModel: 'Innova', registrationNumber: 'KL-43-FCG-5676',
+      transmission: 'MANUAL', fuelType: 'PETROL', vehicleType: 'CAR',
+    },
+    secondaryVehicle: {
+      id: 'veh-2', makeAndModel: 'Bhhujar', registrationNumber: 'KL-65-BHD-9090',
+      transmission: 'MANUAL', fuelType: 'PETROL', vehicleType: 'CAR',
+    },
+    ...overrides,
+  });
+
+  it('policy: a leg start needs only that vehicle\'s 4 photos', () => {
+    const trip = { entityType: 'B2B' as const, category: 'VEHICLE_CHANGE' as const, otpRequired: true, customChecklistConfig: null };
+    const keys = policy.validateStartEvidence(trip, {
+      startOdometerReading: 10000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+      legIndex: 1,
+    });
+    expect(keys).toHaveLength(5);
+    expect(() => policy.validateStartEvidence(trip, {
+      startOdometerReading: 10000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      legIndex: 2,
+    })).toThrow(BadRequestError);
+  });
+
+  it('validation: legIndex is accepted on start/close and rejects bad values', () => {
+    const started = parseStartTripRequest(TRIP_ID, {
+      selfiePath,
+      startOdometerReading: 10000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+      legIndex: 2,
+    });
+    expect(started.dto.legIndex).toBe(2);
+    expect(() => parseStartTripRequest(TRIP_ID, {
+      selfiePath,
+      startOdometerReading: 10000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      legIndex: 3,
+    })).toThrow(BadRequestError);
+
+    const staged = parseCloseTripRequest(TRIP_ID, { otp: '482193', legIndex: 1 });
+    expect(staged.dto).toEqual({ otp: '482193', legIndex: 1 });
+  });
+
+  it('starts leg 1 with a single vehicle photo set, then blocks leg 2', async () => {
+    const now = new Date('2026-10-12T04:30:00.000Z');
+    const assigned = vcRecord();
+    const leg1Ongoing = vcRecord({
+      status: 'ONGOING',
+      vehicleChangeProgress: progress({ status: 'ONGOING', startedAt: now.toISOString() }),
+      startOdometerReading: 10000,
+      startedAt: now,
+    });
+    const repo = makeRepo({
+      findByIdForDriver: vi.fn().mockResolvedValue(assigned),
+      startVehicleChangeLeg: vi.fn().mockResolvedValue(leg1Ongoing),
+    });
+    const service = new DriverTripsService(repo, makeStorage(), () => now);
+
+    const started = await service.startTrip(DRIVER_ID, TRIP_ID, {
+      selfiePath,
+      startOdometerReading: 10000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+      legIndex: 1,
+    });
+    expect(repo.startVehicleChangeLeg).toHaveBeenCalledWith(
+      expect.objectContaining({ legIndex: 1, tripId: TRIP_ID }),
+    );
+    expect(repo.startAssignedTrip).not.toHaveBeenCalled();
+    expect(started.status).toBe('ongoing');
+    expect(started.legs?.map((leg) => [leg.legIndex, leg.status])).toEqual([
+      [1, 'ongoing'],
+      [2, 'assigned'],
+    ]);
+    expect(started.legs?.[0].vehicleNeeded).toBe('Innova · KL-43-FCG-5676');
+    expect(started.legs?.[1].vehicleNeeded).toBe('Bhhujar · KL-65-BHD-9090');
+
+    // Leg 2 cannot start while leg 1 is still ongoing.
+    (repo.findByIdForDriver as any).mockResolvedValue(leg1Ongoing);
+    await expect(service.startTrip(DRIVER_ID, TRIP_ID, {
+      selfiePath,
+      startOdometerReading: 20000,
+      startOdometerPhotoPath: evidenceKey('0'),
+      vehiclePhotos: fourPhotos,
+      legIndex: 2,
+    })).rejects.toThrow(ConflictError);
+    expect(repo.startVehicleChangeLeg).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes leg 1 without closing the trip or paying out', async () => {
+    const now = new Date('2026-10-12T05:30:00.000Z');
+    const leg1Ongoing = vcRecord({
+      status: 'ONGOING',
+      vehicleChangeProgress: progress({ status: 'ONGOING', startedAt: now.toISOString() }),
+      startOdometerReading: 10000,
+      closeSelfiePath,
+      closureWorkflow: {
+        staged: false, expenseCount: 1, zeroExpensesConfirmed: false,
+        evidence: null, emailAvailable: false, email: null,
+      },
+    });
+    const leg1Closed = vcRecord({
+      status: 'ONGOING',
+      vehicleChangeProgress: progress(
+        { status: 'CLOSED', odometerDistanceKm: 6, expenseCount: 1 },
+        {},
+      ),
+      startOdometerReading: 10000,
+    });
+    const repo = makeRepo({
+      findByIdForDriver: vi.fn().mockResolvedValue(leg1Ongoing),
+      closeVehicleChangeLeg: vi.fn().mockResolvedValue(leg1Closed),
+    });
+    const service = new DriverTripsService(repo, makeStorage(), () => now);
+
+    const result = await service.closeTrip(DRIVER_ID, TRIP_ID, {
+      legIndex: 1,
+      otp: '482193',
+      endOdometerReading: 10006,
+      endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
+      gpsDistanceKm: 6,
+    });
+    expect(repo.closeVehicleChangeLeg).toHaveBeenCalledWith(
+      expect.objectContaining({ legIndex: 1, odometerDistanceKm: 6 }),
+    );
+    expect(repo.closeOngoingTrip).not.toHaveBeenCalled();
+    expect(result.status).toBe('ongoing');
+    expect(result.legs?.map((leg) => leg.status)).toEqual(['closed', 'assigned']);
+  });
+
+  it('final leg 2 close totals both legs distance and closes the trip', async () => {
+    const now = new Date('2026-10-12T07:30:00.000Z');
+    const leg2Ongoing = vcRecord({
+      status: 'ONGOING',
+      vehicleChangeProgress: progress(
+        { status: 'CLOSED', odometerDistanceKm: 6, expenseCount: 1 },
+        { status: 'ONGOING', startedAt: now.toISOString() },
+      ),
+      startOdometerReading: 5000,
+      closeSelfiePath,
+      closureWorkflow: {
+        staged: false, expenseCount: 2, zeroExpensesConfirmed: false,
+        evidence: null, emailAvailable: false, email: null,
+      },
+    });
+    const closed = vcRecord({
+      status: 'CLOSED',
+      vehicleChangeProgress: progress(
+        { status: 'CLOSED', odometerDistanceKm: 6, expenseCount: 1 },
+        { status: 'CLOSED', odometerDistanceKm: 7, expenseCount: 1 },
+      ),
+      completedAt: now,
+    });
+    const repo = makeRepo({
+      findByIdForDriver: vi.fn().mockResolvedValue(leg2Ongoing),
+      closeOngoingTrip: vi.fn().mockResolvedValue(closed),
+    });
+    const service = new DriverTripsService(repo, makeStorage(), () => now);
+
+    const result = await service.closeTrip(DRIVER_ID, TRIP_ID, {
+      legIndex: 2,
+      otp: '482193',
+      endOdometerReading: 5007,
+      endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
+      gpsDistanceKm: 7,
+    });
+    expect(repo.closeVehicleChangeLeg).not.toHaveBeenCalled();
+    expect(repo.closeOngoingTrip).toHaveBeenCalledWith(
+      expect.objectContaining({ odometerDistanceKm: 13, payoutHoldStatus: 'NONE' }),
+    );
+    expect(result.status).toBe('closed');
+    expect(result.legs?.map((leg) => leg.status)).toEqual(['closed', 'closed']);
   });
 });
 
@@ -331,6 +609,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       entityType: 'B2C',
       b2cType: 'ROUND_TRIP',
       b2cLinkOtp: '998877',
+      closeSelfiePath: `trip-end-selfies/${DRIVER_ID}/${TRIP_ID}/00000000-0000-4000-8000-000000000001`,
       startOdometerReading: '10000',
       startedAt: new Date('2026-10-15T23:00:00.000Z'),
     };
@@ -354,6 +633,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       otp: '998877',
       endOdometerReading: 10042,
       endOdometerPhotoPath: evidenceKey('9'),
+      vehiclePhotos: fourPhotos,
       gpsDistanceKm: 41,
       confirmZeroExpenses: true,
     });
@@ -373,6 +653,7 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       orderId: null,
       commercial: { tripAmount: new Prisma.Decimal(2000), payoutStatus: 'NONE', payoutBatchId: null },
       driver: { driverType: 'OUTSOURCED', payoutRateConfig: { baseRate: 250, perKmRate: 10 } },
+      execution: { startOdometerReading: new Prisma.Decimal(1000), startOdometerPhotoPath: evidenceKey('8') },
       expenses: [{ id: 'exp-1' }],
       order: null,
     });
@@ -403,6 +684,8 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
       $transaction: async (cb: any) => cb({
         trip: { findFirst, updateMany, update },
         financialTransaction: { createMany },
+        tripCommercial: { findUnique: vi.fn().mockResolvedValue(null) },
+        approvalRequest: { findFirst: vi.fn().mockResolvedValue({ status: 'PENDING' }) },
         tripPayoutSnapshot: { upsert: upsertSnapshot },
       }),
     } as any);
@@ -437,6 +720,19 @@ describe('B2C auto-alert & Payout hold ledger behavior', () => {
     }));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
+        odometerVerification: {
+          upsert: {
+            create: expect.objectContaining({
+              startOdometerReading: new Prisma.Decimal(1000),
+              startOdometerPhotoKey: evidenceKey('8'),
+              endOdometerReading: 1050,
+              endOdometerPhotoKey: evidenceKey('9'),
+              discrepancyPercent: 66.67,
+              isDiscrepancyHeld: true,
+            }),
+            update: expect.objectContaining({ isDiscrepancyHeld: true }),
+          },
+        },
         commercial: {
           upsert: {
             create: expect.objectContaining({

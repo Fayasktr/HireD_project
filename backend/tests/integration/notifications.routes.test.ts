@@ -11,14 +11,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { env } from '../../src/config/env.config.js';
-import { createApp } from '../../src/app.js';
-import { createNotificationModule } from '../../src/modules/notifications/index.js';
-import { NotificationService } from '../../src/modules/notifications/services/notification.service.js';
-import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository.js';
-import type { IDriverDeviceRepository } from '../../src/modules/notifications/repositories/driver-device.repository.js';
-import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
-import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service.js';
+import { env } from '../../src/config/env.config';
+import { createApp } from '../../src/app';
+import { createNotificationModule } from '../../src/modules/notifications/index';
+import { NotificationService } from '../../src/modules/notifications/services/notification.service';
+import { InMemoryNotificationRepository } from '../helpers/in-memory-notification.repository';
+import type { IDriverDeviceRepository } from '../../src/modules/notifications/repositories/driver-device.repository';
+import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service';
+import { companyTokenService } from '../../src/modules/company-auth/services/company-token.service';
 
 describe('Unified Notifications Route Integration Tests', () => {
   let inMemoryRepo: InMemoryNotificationRepository;
@@ -45,7 +45,17 @@ describe('Unified Notifications Route Integration Tests', () => {
       deactivateByTokens: vi.fn().mockResolvedValue(undefined),
     };
 
-    service = new NotificationService(mockDeviceRepo, inMemoryRepo, undefined as any);
+    service = new NotificationService(mockDeviceRepo, inMemoryRepo, null, {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByCompanyId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    }, {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByUserId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    });
     const notificationModule = createNotificationModule(service);
     app = createApp({ customNotificationModule: notificationModule });
 

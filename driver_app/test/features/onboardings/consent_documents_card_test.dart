@@ -5,7 +5,7 @@ import 'package:driver_app/features/onboardings/domain/entities/image_pick_sourc
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/consent_documents_card.dart';
 import 'package:driver_app/shared/widgets/check_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -63,8 +63,6 @@ void main() {
         );
       }
     }
-    controller.setConsentAccepted(true);
-
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -73,7 +71,8 @@ void main() {
       ),
     );
 
-    final failure = await controller.submitDocuments();
+    final failure = await controller
+        .uploadCurrentDocument(DocumentType.drivingLicence);
     expect(failure, isNotNull);
     await tester.pump();
 
@@ -99,8 +98,6 @@ void main() {
         );
       }
     }
-    controller.setConsentAccepted(true);
-
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -109,8 +106,10 @@ void main() {
       ),
     );
 
-    final failure = await controller.submitDocuments();
-    expect(failure, isNull);
+    for (final type in DocumentType.values) {
+      final failure = await controller.uploadCurrentDocument(type);
+      expect(failure, isNull);
+    }
     await tester.pump();
 
     expect(find.text(OnboardingStrings.documentUploaded), findsNWidgets(4));

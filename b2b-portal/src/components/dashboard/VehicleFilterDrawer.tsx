@@ -19,6 +19,7 @@ import type {
   VehicleStatus,
   VehicleTransmission,
 } from './fleetTypes';
+import { VEHICLE_STATUS } from '../../constants/vehicleConstants';
 
 export interface FleetFilters {
   status: 'all' | VehicleStatus;
@@ -167,8 +168,8 @@ export const VehicleFilterDrawer: React.FC<VehicleFilterDrawerProps> = ({
             <div className="fleet-filter-options-grid grid-cols-3">
               {[
                 { value: 'all', label: 'All Statuses' },
-                { value: 'available', label: 'Available', icon: CheckCircle2, dotColor: '#10B981' },
-                { value: 'on_trip', label: 'On Trip', icon: Clock, iconColor: '#3B82F6' },
+                { value: VEHICLE_STATUS.AVAILABLE, label: 'Available', icon: CheckCircle2, dotColor: '#10B981' },
+                { value: VEHICLE_STATUS.ON_TRIP, label: 'On Trip', icon: Clock, iconColor: '#3B82F6' },
               ].map((opt) => {
                 const isSelected = draftFilters.status === opt.value;
                 const IconComp = opt.icon;

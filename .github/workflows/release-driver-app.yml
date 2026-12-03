@@ -1,0 +1,138 @@
+name: Release Driver App
+
+on:
+  push:
+    tags:
+      - "driver-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target release environment"
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      build_number:
+        description: "Optional Android versionCode override"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-driver-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Build Android release (${{ inputs.environment || 'production' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: ${{ inputs.environment || 'production' }}
+    defaults:
+      run:
+        working-directory: driver_app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.x"
+          cache: true
+
+      - name: Write runtime .env
+        env:
+          API_BASE_URL: ${{ vars.DRIVER_API_BASE_URL }}
+          SUPPORT_PHONE: ${{ vars.DRIVER_SUPPORT_PHONE || '+919847012345' }}
+        run: |
+          set -euo pipefail
+          : "${API_BASE_URL:?DRIVER_API_BASE_URL variable is required in environment}"
+          printf 'API_BASE_URL=%s\nSUPPORT_PHONE=%s\n' "$API_BASE_URL" "$SUPPORT_PHONE" > .env
+
+      - name: Decode Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          set -euo pipefail
+          : "${GOOGLE_SERVICES_B64:?ANDROID_GOOGLE_SERVICES_JSON_B64 secret is required}"
+          printf '%s' "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
+
+      - name: Decode Android release keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" ]]; then
+            echo "ANDROID_KEYSTORE_B64 not set; skipping release keystore setup"
+            exit 0
+          fi
+          : "${STORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD secret is required}"
+          : "${KEY_PASSWORD:?ANDROID_KEY_PASSWORD secret is required}"
+          : "${KEY_ALIAS:?ANDROID_KEY_ALIAS secret is required}"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Install dependencies and verify
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+
+      - name: Build Android AAB and APK
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || { echo "build_number must be numeric"; exit 1; }
+          flutter build appbundle --release --no-pub --build-number="$BUILD_NUMBER"
+          flutter build apk --release --no-pub --build-number="$BUILD_NUMBER"
+
+      - name: Upload Android build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: driver-app-android-${{ github.ref_name }}-${{ github.run_number }}
+          path: |
+            driver_app/build/app/outputs/bundle/release/app-release.aab
+            driver_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Publish draft GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/driver-v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG_NAME" \
+            build/app/outputs/bundle/release/app-release.aab \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --title "HireD Driver App $TAG_NAME" \
+            --generate-notes \
+            --draft
+
+      - name: Clean up sensitive build files
+        if: always()
+        run: |
+          rm -f .env android/app/google-services.json android/key.properties android/app/upload-keystore.jks

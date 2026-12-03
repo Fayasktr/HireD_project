@@ -2,7 +2,7 @@ import 'package:driver_app/core/navigation/open_profile_tab_notification.dart';
 import 'package:driver_app/core/widgets/state_message_view.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/view_models/trips_body_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-area error for the Trips tab. Picks icon and copy from the error
 /// kind: offline, session expired or a generic failure.

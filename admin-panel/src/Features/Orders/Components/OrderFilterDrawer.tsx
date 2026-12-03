@@ -3,6 +3,7 @@ import {
   X,
   Calendar,
   Building2,
+  MapPin,
   SlidersHorizontal,
   RotateCcw,
   Check,
@@ -10,9 +11,11 @@ import {
   Layers,
 } from 'lucide-react'
 import { Button } from '@/Components/Ui/Button'
+import { Drawer } from '@/Components/Ui/Drawer'
 import { Input } from '@/Components/Ui/Input'
 import { Select } from '@/Components/Ui/Select'
 import { useCompanies } from '@/Features/B2B/Hooks/UseCompanyQueries'
+import { useSafeRegionsQuery } from '@/Features/Regions/Hooks/UseRegionQueries'
 import type { OrderStatus, OrderFilterValues } from '@/Features/Orders/Types'
 
 export interface OrderFilterDrawerProps {
@@ -25,11 +28,11 @@ export interface OrderFilterDrawerProps {
 
 const STATUS_OPTIONS: { id: 'ALL_TRIAGE' | OrderStatus | ''; label: string; description: string }[] = [
   { id: '', label: 'All Statuses', description: 'Show orders in any stage' },
-  { id: 'RECEIVED', label: 'New (Received)', description: 'Pending operations review' },
+  { id: 'RECEIVED', label: 'New', description: 'Pending operations review' },
   { id: 'HELD_FOR_CREDIT_APPROVAL', label: 'Credit Held', description: 'Credit limit exceeded, awaiting approval' },
-  { id: 'ACCEPTED', label: 'Confirmed (Accepted)', description: 'Ready for driver assignment' },
+  { id: 'ACCEPTED', label: 'Confirmed', description: 'Ready for driver assignment' },
   { id: 'ASSIGNED', label: 'Assigned', description: 'Driver assigned, en route' },
-  { id: 'REJECTED', label: 'Declined (Rejected)', description: 'Rejected or cancelled by operations' },
+  { id: 'REJECTED', label: 'Declined', description: 'Rejected or cancelled by operations' },
   { id: 'CANCELLED', label: 'Cancelled', description: 'Cancelled by customer/client' },
 ]
 
@@ -57,6 +60,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
   const [fromDate, setFromDate] = useState<string>(filters.fromDate || '')
   const [toDate, setToDate] = useState<string>(filters.toDate || '')
   const [companyId, setCompanyId] = useState<string>(filters.companyId || '')
+  const [regionId, setRegionId] = useState<string>(filters.regionId || '')
   const [status, setStatus] = useState<'ALL_TRIAGE' | OrderStatus | ''>(filters.status || '')
   const [limit, setLimit] = useState<number>(filters.limit || 10)
 
@@ -69,6 +73,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
       setFromDate(filters.fromDate || '')
       setToDate(filters.toDate || '')
       setCompanyId(filters.companyId || '')
+      setRegionId(filters.regionId || '')
       setStatus(filters.status || '')
       setLimit(filters.limit || 10)
     }
@@ -96,6 +101,18 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
       })),
     ],
     [companiesData?.items]
+  )
+
+  const { data: regionsData, isLoading: isLoadingRegions } = useSafeRegionsQuery({ isActive: true, limit: 100 })
+  const regionOptions = useMemo(
+    () => [
+      { value: '', label: 'All Regions' },
+      ...(regionsData?.items || []).map((r) => ({
+        value: r.id,
+        label: r.name,
+      })),
+    ],
+    [regionsData?.items]
   )
 
   if (!isOpen) return null
@@ -144,6 +161,7 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
     setFromDate('')
     setToDate('')
     setCompanyId('')
+    setRegionId('')
     setStatus('')
     setLimit(10)
     onReset()
@@ -156,6 +174,10 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
 
     if (companyId) {
       applied.companyId = companyId
+    }
+
+    if (regionId) {
+      applied.regionId = regionId
     }
 
     if (status) {
@@ -186,25 +208,11 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
   }
 
   const hasSelectedFilters = Boolean(
-    date || fromDate || toDate || companyId || status || limit !== 10
+    date || fromDate || toDate || companyId || regionId || status || limit !== 10
   )
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="filter-drawer-title"
-      className="fixed inset-0 z-50 overflow-hidden font-sans"
-    >
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
-        onClick={onClose}
-        data-testid="filter-drawer-backdrop"
-      />
-
-      <div className="fixed inset-y-0 right-0 w-[80vw] max-w-[80vw] md:w-[40vw] md:max-w-[40vw] lg:w-[40vw] lg:max-w-[40vw] flex">
-        <div className="w-full bg-surface border-l border-border shadow-2xl flex flex-col animate-in slide-in-from-right duration-250">
+    <Drawer isOpen={isOpen} onClose={onClose} ariaLabel="Filter Orders" widthClassName="w-full sm:w-[440px]">
           {/* Header */}
           <div className="p-5 border-b border-border bg-page/40 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -366,6 +374,27 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
 
             <hr className="border-border/60" />
 
+            {/* 2b. Region Filter */}
+            <div className="space-y-2">
+              <label htmlFor="filter-region" className="text-xs font-semibold uppercase tracking-wider text-text flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-primary" />
+                Region
+              </label>
+
+              <Select
+                id="filter-region"
+                value={regionId}
+                onChange={(val) => setRegionId(val)}
+                options={regionOptions}
+                placeholder={isLoadingRegions ? 'Loading regions...' : 'All Regions'}
+                searchable={(regionsData?.items?.length ?? 0) > 5}
+                searchPlaceholder="Search region..."
+                size="md"
+              />
+            </div>
+
+            <hr className="border-border/60" />
+
             {/* 3. Order Status Filter */}
             <div className="space-y-2.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-text flex items-center gap-1.5">
@@ -461,8 +490,6 @@ export const OrderFilterDrawer: React.FC<OrderFilterDrawerProps> = ({
               </Button>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+    </Drawer>
   )
 }

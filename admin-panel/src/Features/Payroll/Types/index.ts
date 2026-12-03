@@ -1,4 +1,20 @@
-export type SettlementFrequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'
+import type {
+  DriverSettlementStatus,
+  ExpenseStatus,
+  ExpenseType,
+  MonthlyPayoutFilterStatus,
+  MonthlyPayoutStatus,
+  SettlementFrequency,
+} from '../Constants/PayrollConstants'
+
+export type {
+  DriverSettlementStatus,
+  ExpenseStatus,
+  ExpenseType,
+  MonthlyPayoutFilterStatus,
+  MonthlyPayoutStatus,
+  SettlementFrequency,
+}
 
 export interface PayrollConfig {
   defaultDriverSplitPercent: number
@@ -18,8 +34,6 @@ export interface UpdatePayrollConfigPayload {
   settlementFrequency: SettlementFrequency
   auditReason: string
 }
-
-export type DriverSettlementStatus = 'PENDING' | 'SETTLED' | 'HELD'
 
 export interface DriverSettlementItem {
   driverId: string
@@ -63,9 +77,6 @@ export interface PayoutBatch {
   items: PayoutBatchDisbursementItem[]
 }
 
-export type ExpenseType = 'FUEL' | 'TOLL' | 'PARKING' | 'REPAIR' | 'OTHER'
-export type ExpenseStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
-
 export interface PendingExpense {
   id: string
   tripId: string
@@ -84,7 +95,7 @@ export interface PendingExpense {
 }
 
 export interface ReviewExpensePayload {
-  status: 'APPROVED' | 'REJECTED'
+  decision: 'APPROVED' | 'REJECTED'
   rejectionReason?: string
   approvedAmount?: number
   auditNotes?: string
@@ -148,9 +159,6 @@ export interface PayrollMetrics {
 // Monthly Driver Payouts (API: /api/v1/admin/drivers/payouts/monthly)
 // -------------------------------------------------------------
 
-export type MonthlyPayoutStatus = 'PENDING' | 'SETTLED' | 'ON_HOLD'
-export type MonthlyPayoutFilterStatus = 'ALL' | MonthlyPayoutStatus
-
 export interface MonthlyDriverPayoutItem {
   driverId: string
   driverCode?: string
@@ -164,7 +172,7 @@ export interface MonthlyDriverPayoutItem {
   netPayoutAmount: string | number
   outstandingAmount: string | number
   status: MonthlyPayoutStatus
-  walletBalance: string | number
+  walletBalance: string | number | null
   settlementAudit?: {
     settledAt: string
     settledByAdminId?: string

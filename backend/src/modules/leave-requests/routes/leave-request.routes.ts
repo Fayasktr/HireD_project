@@ -1,15 +1,15 @@
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles.js';
-import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware.js';
-import { validateBody, validateParams, validateQuery } from '@shared/middleware/validate-request.middleware.js';
-import { asyncHandler } from '@shared/utils/async.handler.util.js';
-import { LeaveRequestController } from '../controllers/leave-request.controller.js';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
+import { authenticateAdmin } from '@shared/middleware/authenticate-admin.middleware';
+import { validateBody, validateParams, validateQuery } from '@shared/middleware/validate-request.middleware';
+import { asyncHandler } from '@shared/utils/async.handler.util';
+import { LeaveRequestController } from '../controllers/leave-request.controller';
 import {
   firstWeekAvailabilitySchema,
   leaveRequestIdParamSchema,
   listLeaveRequestsQuerySchema,
   reviewLeaveRequestSchema,
-} from '../validations/leave-request.validation.js';
+} from '../validations/leave-request.validation';
 
 export function createStaffLeaveRequestsRouter(
   controller: LeaveRequestController,
@@ -20,6 +20,8 @@ export function createStaffLeaveRequestsRouter(
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_DIRECTORY_READ });
   const manageAuth =
     authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_ADMIN_APPROVAL });
+  const firstWeekAuth =
+    authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.DRIVER_MANAGEMENT });
 
   router.get(
     '/',
@@ -30,7 +32,7 @@ export function createStaffLeaveRequestsRouter(
 
   router.put(
     '/first-week',
-    manageAuth,
+    firstWeekAuth,
     validateBody(firstWeekAvailabilitySchema),
     asyncHandler(controller.setFirstWeek.bind(controller)),
   );

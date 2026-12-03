@@ -12,8 +12,8 @@ import request from 'supertest';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.config.js';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env.config';
 import {
   IAuthRepository,
   UserEntity,
@@ -27,7 +27,7 @@ import {
   AuthModule,
   CreateUserDto,
   InMemoryLoginLockoutStore,
-} from '../../src/modules/auth/index.js';
+} from '../../src/modules/auth/index';
 
 /**
  * High-speed In-Memory Auth Repository for isolated unit & integration testing
@@ -116,6 +116,15 @@ class InMemoryAuthTestRepository implements IAuthRepository {
 
   public async createAdminPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
     this.resetTokens.set(tokenHash, { userId, expiresAt, usedAt: null });
+  }
+
+  public async changeAdminPassword(userId: string, currentHash: string, newHash: string): Promise<boolean> {
+    const user = this.users.get(userId);
+    if (!user?.isStaffRole() || !user.isActive() || user.passwordHash !== currentHash) return false;
+    await this.update(userId, { passwordHash: newHash });
+    await this.revokeAllUserTokens(userId);
+    await this.invalidateAdminPasswordResetTokens(userId);
+    return true;
   }
 
   public async resetAdminPassword(tokenHash: string, passwordHash: string, now = new Date()): Promise<boolean> {
@@ -215,7 +224,7 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
   let app: any;
   const testPassword = 'SecurePassword123!';
   let hashedPassword: string;
-  const jwtSecret = 'test-jwt-secret-key-12345';
+  const jwtSecret = env.JWT_ACCESS_SECRET;
 
   beforeAll(async () => {
     hashedPassword = await argon2.hash(testPassword, { type: argon2.argon2id });
@@ -437,6 +446,58 @@ describe('US-001: Admin Secure Login Integration & Invariant Tests', () => {
     expect(res.body.data.user.name).toBe('Operations Admin');
     expect(res.body.data.user.isSuperAdmin).toBe(true);
     expect(res.body.data.name).toBe('Operations Admin');
+  });
+
+  it('changes the signed-in staff member’s password and revokes the old refresh session', async () => {
+    const loginPath = '/api/v1/staff/auth/login';
+    const credentials = { email: 'ops@hired.com', password: testPassword };
+    const login = await request(app).post(loginPath).send(credentials).expect(200);
+    const accessToken = login.body.data.accessToken;
+    const refreshCookie = (login.headers['set-cookie'] as unknown as string[])
+      .find((cookie) => cookie.startsWith('staff_refresh='))!.split(';')[0];
+    const resetToken = 'pending-reset-token-for-staff-change';
+    await inMemoryRepo.createAdminPasswordResetToken(
+      'adm_12345678', resetToken, new Date(Date.now() + 60_000)
+    );
+
+    const newPassword = 'UpdatedPassword456!';
+    const changed = await request(app)
+      .post('/api/v1/staff/auth/change-password')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ currentPassword: testPassword, newPassword })
+      .expect(200);
+    expect(changed.body).toMatchObject({ success: true, message: 'Password changed successfully.', data: null });
+
+    await request(app).post('/api/v1/staff/auth/refresh').set('Cookie', refreshCookie).expect(401);
+    expect(await inMemoryRepo.resetAdminPassword(resetToken, hashedPassword)).toBe(false);
+    await request(app).post(loginPath).send(credentials).expect(401);
+    await request(app).post(loginPath).send({ ...credentials, password: newPassword }).expect(200);
+  });
+
+  it('rejects password changes without staff auth, with invalid input, or with the wrong current password', async () => {
+    const path = '/api/v1/staff/auth/change-password';
+    const payload = { currentPassword: testPassword, newPassword: 'UpdatedPassword456!' };
+    const userId = 'adm_12345678';
+    const staff = jwt.sign({ sub: userId, role: UserRole.SUPER_ADMIN }, jwtSecret);
+    const driver = jwt.sign({ sub: userId, role: UserRole.DRIVER }, jwtSecret);
+
+    await request(app).post(path).send(payload).expect(401);
+    await request(app).post(path).auth(driver, { type: 'bearer' }).send(payload).expect(403);
+    const submit = (body: object) => request(app).post(path).auth(staff, { type: 'bearer' }).send(body);
+
+    const unknownField = await submit({ ...payload, userId: 'other-user' }).expect(400);
+    expect(unknownField.body.error.code).toBe('VALIDATION_ERROR');
+    const weak = await submit({ ...payload, newPassword: 'WeakPassword' }).expect(400);
+    expect(weak.body.error.code).toBe('VALIDATION_ERROR');
+    const wrong = await submit({ ...payload, currentPassword: 'incorrect' }).expect(400);
+    expect(wrong.body.error.code).toBe('INVALID_CURRENT_PASSWORD');
+    const reused = await submit({ ...payload, newPassword: testPassword }).expect(400);
+    expect(reused.body.error.code).toBe('PASSWORD_REUSED');
+
+    await inMemoryRepo.updateStatus(userId, UserStatus.SUSPENDED);
+    const suspended = await submit(payload).expect(403);
+    expect(suspended.body.error.code).toBe('ACCOUNT_SUSPENDED');
+    expect((await inMemoryRepo.findById(userId))?.passwordHash).toBe(hashedPassword);
   });
 
   it('sets a cross-site compatible admin refresh cookie for HTTPS proxied admin panels', async () => {

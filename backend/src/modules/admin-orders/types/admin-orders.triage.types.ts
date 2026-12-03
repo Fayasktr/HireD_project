@@ -2,9 +2,12 @@ import {
   AdminOrderEntity,
   AdminOrderProps,
   AdminOrderResponseDto,
+  OrderCategoryDetailsDto,
+  OrderCustomChecklistItemDto,
   OrderSource,
   OrderStatus,
-} from './admin-orders.analytics.types.js';
+  OrderVehicleSummaryDto,
+} from './admin-orders.analytics.types';
 
 export type TriageSlaBadge = 'URGENT' | 'NORMAL' | 'ADVANCE';
 
@@ -13,14 +16,10 @@ export interface TriageCompanySummaryDto {
   companyName: string;
   contactPerson: string;
   contactPhone: string;
+  contactEmail?: string;
 }
 
-export interface TriageVehicleSummaryDto {
-  vehicleType: string;
-  fuelType: string;
-  vehicleNumber: string;
-  makeAndModel: string;
-}
+export type TriageVehicleSummaryDto = OrderVehicleSummaryDto;
 
 export interface TriageTripSummaryDto {
   id: string;
@@ -33,36 +32,58 @@ export interface TriageTripSummaryDto {
 
 export interface TriageOrderItemDto {
   id: string;
+  pickupRegionId?: string | null;
   code: string;
   status: OrderStatus;
   source: OrderSource;
   companyId: string;
   company: TriageCompanySummaryDto | null;
   vehicle: TriageVehicleSummaryDto | null;
-  tripType: string;
+  vehicleId?: string | null;
+  secondaryVehicleId?: string | null;
+  secondaryVehicle?: TriageVehicleSummaryDto | null;
   entityType?: 'B2B' | 'B2C';
-  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS';
+  category?: 'DELIVERY' | 'RETURN' | 'VEHICLE_CHANGE' | 'OTHER_WORKS' | 'B2C';
   b2cType?: 'ONE_WAY' | 'ROUND_TRIP' | null;
   otpRequired?: boolean;
-  customChecklistConfig?: Array<{ id: string; label: string; required: boolean }> | null;
+  yardRuleRequired?: boolean;
+  workType?: string | null;
+  customChecklistConfig?: OrderCustomChecklistItemDto[] | null;
   pickupAddress: string;
+  pickupShortName?: string | null;
   pickupLatitude: number;
   pickupLongitude: number;
   dropAddress: string;
+  dropShortName?: string | null;
   dropLatitude: number;
   dropLongitude: number;
   scheduledAt: string | null;
+  scheduledStartAt?: string | null;
+  scheduledEndAt?: string | null;
+  reportingAt?: string | null;
   vehicleNeeded: string;
   automatic: boolean;
   isElectric: boolean;
   contactName: string;
   contactPhone: string;
+  additionalPhones?: string[];
+  contactEmail?: string | null;
   notes: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;
   amount: number | null;
+  estimatedAmount?: number | null;
   fareConfirmedAt: string | null;
+  fareConfirmedBy?: string | null;
+  fareAdjustmentNote?: string | null;
   deliveryOtp: string | null;
+  yardReceiverOtp?: string | null;
+  b2cLinkOtp?: string | null;
+  rejectionReason?: string | null;
+  rejectionNotedAt?: string | null;
+  isCreditHeld?: boolean;
+  creditHeldReason?: string | null;
+  categoryDetails?: OrderCategoryDetailsDto;
   slaBadge: TriageSlaBadge | null;
   createdAt: string;
   updatedAt: string;
@@ -165,12 +186,16 @@ export class TriageOrderEntity extends AdminOrderEntity {
 
   public toTriageJSON(now: Date = new Date()): TriageOrderItemDto {
     const base = this.toJSON();
+    const noSchedule = this.triageProps.hasScheduledAt === false;
     return {
       ...base,
       company: this.triageProps.company,
       vehicle: this.triageProps.vehicle ?? null,
-      scheduledAt: this.triageProps.hasScheduledAt === false ? null : base.scheduledAt,
-      slaBadge: this.triageProps.hasScheduledAt === false ? null : this.computeSla(now),
+      scheduledAt: noSchedule ? null : base.scheduledAt,
+      ...(noSchedule && base.scheduledStartAt !== undefined ? { scheduledStartAt: null } : {}),
+      ...(noSchedule && base.scheduledEndAt !== undefined ? { scheduledEndAt: null } : {}),
+      ...(noSchedule && base.reportingAt !== undefined ? { reportingAt: null } : {}),
+      slaBadge: noSchedule ? null : this.computeSla(now),
       tripId: this.triageProps.tripId ?? null,
       trip: this.triageProps.trip ?? null,
       driverId: this.triageProps.driverId ?? null,
@@ -188,6 +213,20 @@ export interface AdminOrderDetailCompanyDto {
   contactEmail: string;
 }
 
+export interface AdminOrderDetailB2CTripDto {
+  packageId: string | null;
+  packageName: string | null;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  extraContactPhone: string | null;
+  trackingToken: string;
+  customerRating: number | null;
+  customerFeedback: string | null;
+  isOnTime: boolean | null;
+  invoicedAt: string | null;
+}
+
 export interface AdminOrderDetailTripDto {
   id: string;
   code: string;
@@ -196,18 +235,29 @@ export interface AdminOrderDetailTripDto {
   driverName: string;
   driverPhone: string;
   vehicleNumber: string | null;
+  secondaryVehicleNumber?: string | null;
+  vehicleNeeded?: string | null;
   scheduledAt: string;
   startedAt: string | null;
   completedAt: string | null;
   notes?: string | null;
   dropOtp?: string | null;
+  yardReceiverOtp?: string | null;
+  b2cLinkOtp?: string | null;
+  vehiclePhotos?: unknown;
+  secondaryVehiclePhotos?: unknown;
+  handoverChecklist?: Record<string, unknown> | null;
+  customChecklistItems?: unknown;
+  startOdometerReading?: number | null;
+  endOdometerReading?: number | null;
+  odometerDistanceKm?: number | null;
+  gpsDistanceKm?: number | null;
+  discrepancyPercent?: number | null;
+  outcome?: string | null;
+  b2cDetail?: AdminOrderDetailB2CTripDto | null;
 }
 
-export interface AdminOrderDetailDto
-  extends Omit<
-    AdminOrderResponseDto,
-    'vehicleNeeded' | 'automatic' | 'isElectric' | 'contactName' | 'contactPhone'
-  > {
+export interface AdminOrderDetailDto extends AdminOrderResponseDto {
   company: AdminOrderDetailCompanyDto | null;
   vehicle: TriageVehicleSummaryDto | null;
   trip: AdminOrderDetailTripDto | null;
@@ -239,7 +289,9 @@ export interface OrderDetailsWithSuggestionsDto {
 }
 
 export interface FindMatchingDriversParams {
+  regionIds?: string[];
   vehicleNeeded: string;
+  secondaryVehicleType?: string | null;
   scheduledAt: Date | null;
   pickupLatitude?: number | null;
   pickupLongitude?: number | null;
@@ -273,14 +325,7 @@ export class AdminOrderDetailEntity extends AdminOrderEntity {
   public get rejectionNotedAt(): Date | null { return this.detailProps.rejectionNotedAt ?? null; }
 
   public toDetailJSON(): AdminOrderDetailDto {
-    const {
-      vehicleNeeded: _vehicleNeeded,
-      automatic: _automatic,
-      isElectric: _isElectric,
-      contactName: _contactName,
-      contactPhone: _contactPhone,
-      ...base
-    } = this.toJSON();
+    const base = this.toJSON();
 
     return {
       ...base,

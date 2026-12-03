@@ -1,4 +1,4 @@
-﻿// ==============================================================================
+// ==============================================================================
 // Shared Development Database Seeder
 // Seeds idempotent realistic data for local development & manual endpoint verification
 // Matches normalized schema: users + role profiles, split orders/trips
@@ -338,6 +338,8 @@ type TripSeedCreate = {
   dropOtp?: string | null;
   startSelfiePath?: string | null;
   closeSelfiePath?: string | null;
+  startOdometerReading?: number | null;
+  startOdometerPhotoPath?: string | null;
   startClientTimestamp?: Date | null;
   startLatitude?: number | null;
   startLongitude?: number | null;
@@ -425,6 +427,8 @@ async function ensureTrip(input: TripSeedCreate) {
       dropOtp: input.dropOtp,
       startSelfiePath: input.startSelfiePath,
       closeSelfiePath: input.closeSelfiePath,
+      startOdometerReading: input.startOdometerReading,
+      startOdometerPhotoPath: input.startOdometerPhotoPath,
       startClientTimestamp: input.startClientTimestamp,
       startLatitude: input.startLatitude,
       startLongitude: input.startLongitude,
@@ -439,6 +443,8 @@ async function ensureTrip(input: TripSeedCreate) {
       dropOtp: input.dropOtp,
       startSelfiePath: input.startSelfiePath,
       closeSelfiePath: input.closeSelfiePath,
+      startOdometerReading: input.startOdometerReading,
+      startOdometerPhotoPath: input.startOdometerPhotoPath,
       startClientTimestamp: input.startClientTimestamp,
       startLatitude: input.startLatitude,
       startLongitude: input.startLongitude,
@@ -524,6 +530,61 @@ async function main() {
   });
 
   await Promise.all([
+    prisma.companyCreditLimit.upsert({
+      where: { companyId: company.id },
+      update: {},
+      create: { companyId: company.id, creditLimit: 100000, usedCredit: 0, reservedCredit: 0 },
+    }),
+    prisma.companyCreditLimit.upsert({
+      where: { companyId: foreignCompany.id },
+      update: {},
+      create: { companyId: foreignCompany.id, creditLimit: 100000, usedCredit: 0, reservedCredit: 0 },
+    }),
+  ]);
+
+  const existingClientChart = await prisma.clientPriceChart.findFirst({
+    where: { companyId: null, isDefault: true, isActive: true },
+    select: { id: true },
+  });
+  if (!existingClientChart) {
+    await prisma.clientPriceChart.create({
+      data: {
+        name: 'Default Global Client Price Chart',
+        companyId: null,
+        isDefault: true,
+        isActive: true,
+        bands: {
+          create: [
+            { minDistanceKm: 0, maxDistanceKm: 10, baseFare: 300, ratePerKm: 20 },
+            { minDistanceKm: 10, maxDistanceKm: 15, baseFare: 400, ratePerKm: 18 },
+            { minDistanceKm: 15, maxDistanceKm: null, baseFare: 500, ratePerKm: 15 },
+          ],
+        },
+      },
+    });
+  }
+
+  const existingDriverChart = await prisma.driverPayoutChart.findFirst({
+    where: { isActive: true },
+    select: { id: true },
+  });
+  if (!existingDriverChart) {
+    await prisma.driverPayoutChart.create({
+      data: {
+        name: 'Default Global Driver Payout Chart',
+        isActive: true,
+        bands: {
+          create: [
+            { minDistanceKm: 0, maxDistanceKm: 10, standardRate: 200, afterEightRate: 300 },
+            { minDistanceKm: 10, maxDistanceKm: 15, standardRate: 250, afterEightRate: 350 },
+            { minDistanceKm: 15, maxDistanceKm: null, standardRate: 350, afterEightRate: 450 },
+          ],
+        },
+      },
+    });
+  }
+
+  await Promise.all([
     ensureAdmin(`admin@${demoDomain}`, AdminRole.SUPER_ADMIN, adminPasswordHash),
     ensureAdmin(`operations.admin@${demoDomain}`, AdminRole.ADMIN, adminPasswordHash),
   ]);
@@ -581,6 +642,8 @@ async function main() {
     contactCompanyLabel: demoCompanyName,
     dropOtp: '123456',
     startSelfiePath: 'trip-selfies/seed/driver1-trip-001.jpg',
+    startOdometerReading: 12500.0,
+    startOdometerPhotoPath: 'trip-evidence/seed/driver1-trip-001-start-odo.jpg',
     startClientTimestamp: new Date(now.getTime() - 75 * 60_000),
     startLatitude: 12.9352,
     startLongitude: 77.6245,

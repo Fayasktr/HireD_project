@@ -18,6 +18,9 @@ class StorageKeys {
   /// `true` after a successful `POST .../submit`.
   static const String onboardingCompleted = 'onboardingCompleted';
 
+  /// `true` after residential address was saved during onboarding.
+  static const String isAddressSubmitted = 'isAddressSubmitted';
+
   /// `true` after vehicle profile was saved during onboarding.
   static const String vehicleDetailsSaved = 'vehicleDetailsSaved';
 
@@ -26,6 +29,9 @@ class StorageKeys {
 
   /// `true` after bank / passbook details were saved during onboarding.
   static const String bankDetailsSaved = 'bankDetailsSaved';
+
+  /// `true` when the driver chose "Skip for now" on the onboarding bank step.
+  static const String bankDetailsSkipped = 'bankDetailsSkipped';
 
   static const String documentDrivingLicenceUploaded =
       'documentDrivingLicenceUploaded';

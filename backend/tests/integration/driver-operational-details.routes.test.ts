@@ -20,17 +20,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware.js';
-import { createDriverOnboardingRouter } from '../../src/modules/driver-onboarding/routes/driver-onboarding.routes.js';
-import { DriverOnboardingController } from '../../src/modules/driver-onboarding/controllers/driver-onboarding.controller.js';
-import { DriverOnboardingService } from '../../src/modules/driver-onboarding/services/driver-onboarding.service.js';
-import { IDriverOnboardingRepository } from '../../src/modules/driver-onboarding/repositories/driver-onboarding.repository.js';
-import { onboardingTokenService } from '../../src/modules/driver-onboarding/services/onboarding-token.service.js';
-import { createDriverDetailsRouter } from '../../src/modules/driver-details/routes/driver-details.routes.js';
-import { DriverDetailsController } from '../../src/modules/driver-details/controllers/driver-details.controller.js';
-import { DriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service.js';
-import { IDriverDetailsRepository } from '../../src/modules/driver-details/repositories/driver-details.repository.js';
-import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service.js';
+import { errorHandlerMiddleware } from '../../src/shared/middleware/error.handler.middleware';
+import { createDriverOnboardingRouter } from '../../src/modules/driver-onboarding/routes/driver-onboarding.routes';
+import { DriverOnboardingController } from '../../src/modules/driver-onboarding/controllers/driver-onboarding.controller';
+import { DriverOnboardingService } from '../../src/modules/driver-onboarding/services/driver-onboarding.service';
+import { IDriverOnboardingRepository } from '../../src/modules/driver-onboarding/repositories/driver-onboarding.repository';
+import { onboardingTokenService } from '../../src/modules/driver-onboarding/services/onboarding-token.service';
+import { createDriverDetailsRouter } from '../../src/modules/driver-details/routes/driver-details.routes';
+import { DriverDetailsController } from '../../src/modules/driver-details/controllers/driver-details.controller';
+import { DriverDetailsService } from '../../src/modules/driver-details/services/driver-details.service';
+import { IDriverDetailsRepository } from '../../src/modules/driver-details/repositories/driver-details.repository';
+import { driverTokenService } from '../../src/modules/driver-auth/services/driver-token.service';
 
 describe('Driver Operational Details & Location Routes Integration Tests', () => {
   const driverId = '11111111-2222-3333-4444-555555555555';

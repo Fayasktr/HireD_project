@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { API_ERROR_CODES } from '../constants/errorCodes';
+import { HTTP_STATUS } from '../constants/httpStatus';
 import {
   useAuthStore,
   getAuthEpoch,
@@ -89,8 +91,8 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
 
         const authErr = err as AuthApiError;
         if (
-          authErr.code === 'ACCOUNT_SUSPENDED' ||
-          (authErr.statusCode === 403 && authErr.code === 'ACCOUNT_SUSPENDED')
+          authErr.code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+          (authErr.statusCode === HTTP_STATUS.FORBIDDEN && authErr.code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
         ) {
           triggerAccountSuspension({
             reason: authErr.reason || authErr.message,
@@ -100,14 +102,14 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
         }
 
         // If /me returned 401: access token is expired or revoked. Fall through to Step 2.
-        if (authErr.statusCode !== 401) {
+        if (authErr.statusCode !== HTTP_STATUS.UNAUTHORIZED) {
           // Network errors or 5xx temporary server errors:
           // Do not treat as definitive logout; do not trigger session expiration.
-          if (authErr.code === 'NETWORK_ERROR' || (authErr.statusCode && authErr.statusCode >= 500)) {
+          if (authErr.code === 'NETWORK_ERROR' || (authErr.statusCode && authErr.statusCode >= HTTP_STATUS.INTERNAL_SERVER_ERROR)) {
             useAuthStore.getState().setStatus('unauthenticated');
             return;
           }
-          if (authErr.statusCode === 403) {
+          if (authErr.statusCode === HTTP_STATUS.FORBIDDEN) {
             useAuthStore.getState().setStatus('unauthenticated');
             return;
           }
@@ -147,8 +149,8 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
       if (getAuthEpoch() === startEpoch && !isExplicitlyLoggedOut()) {
         const authErr = err as AuthApiError;
         if (
-          authErr.code === 'ACCOUNT_SUSPENDED' ||
-          (authErr.statusCode === 403 && authErr.code === 'ACCOUNT_SUSPENDED')
+          authErr.code === API_ERROR_CODES.ACCOUNT_SUSPENDED ||
+          (authErr.statusCode === HTTP_STATUS.FORBIDDEN && authErr.code === API_ERROR_CODES.ACCOUNT_SUSPENDED)
         ) {
           triggerAccountSuspension({
             reason: authErr.reason || authErr.message,
@@ -158,10 +160,10 @@ export function restoreSessionOnce(options?: { force?: boolean }): Promise<void>
         }
 
         const isDefinitiveFailure =
-          authErr.statusCode === 401 ||
-          authErr.statusCode === 403 ||
+          authErr.statusCode === HTTP_STATUS.UNAUTHORIZED ||
+          authErr.statusCode === HTTP_STATUS.FORBIDDEN ||
           authErr.code === 'INVALID_REFRESH_TOKEN' ||
-          authErr.code === 'UNAUTHORIZED';
+          authErr.code === API_ERROR_CODES.UNAUTHORIZED;
 
         if (isDefinitiveFailure && (hasActiveSessionIndicator() || Boolean(candidateToken))) {
           triggerSessionExpiration();

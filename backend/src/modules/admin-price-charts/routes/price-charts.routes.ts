@@ -1,22 +1,27 @@
+import { scopeStaffTarget } from '@shared/middleware/lead-head-review.middleware';
+import { z } from 'zod';
+import { requireCompanyFinance } from '@shared/middleware/company-finance-access.middleware';
 import { RequestHandler, Router } from 'express';
-import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles.js';
-import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware.js';
+import { STAFF_ROLE_GROUPS } from '../../../shared/constants/staff-roles';
+import { authenticateStaff } from '../../../shared/middleware/authenticate-admin.middleware';
 import {
   validateBody,
   validateParams,
-} from '../../../shared/middleware/validate-request.middleware.js';
-import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware.js';
-import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware.js';
-import { PriceChartsController } from '../controllers/price-charts.controller.js';
+  validateQuery,
+} from '@shared/middleware/validate-request.middleware';
+import { createCompanyAuthMiddleware } from '../../company-auth/middlewares/company-auth.middleware';
+import { requireCompanyTenant } from '../../company-trip-requests/middlewares/company-tenant.middleware';
+import { PriceChartsController } from '../controllers/price-charts.controller';
 import {
   companyIdParamSchema,
+  estimateClientFareQuerySchema,
   proposeOutsourcedShareSchema,
   staffEvidenceSchema,
   tripIdParamSchema,
   updateCreditLimitSchema,
   upsertClientPriceChartSchema,
   upsertDriverPayoutChartSchema,
-} from '../validations/price-charts.validation.js';
+} from '../validations/price-charts.validation';
 
 export function createStaffPriceChartsRouter(
   controller: PriceChartsController,
@@ -27,33 +32,44 @@ export function createStaffPriceChartsRouter(
   const writeAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'HR', 'LEAD_HEAD'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.PRICE_CHART_WRITE,
     });
 
   // Client Price Charts
-  router.get('/client', readAuth, controller.getClientPriceChart);
-  router.post('/client', writeAuth, validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
-  router.put('/client/:id', writeAuth, validateParams(companyIdParamSchema), validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
+  router.get('/client', readAuth,
+    validateQuery(z.object({ companyId: z.string().uuid().optional() }).strict()),
+    requireCompanyFinance('charts', req => req.query.companyId as string | undefined),
+    controller.getClientPriceChart);
+  router.post('/client', writeAuth, validateBody(upsertClientPriceChartSchema), requireCompanyFinance('proposal', req => req.body.companyId), controller.upsertClientPriceChart);
+  router.put('/client/:id', writeAuth, validateParams(companyIdParamSchema), requireCompanyFinance('proposal', req => req.params.id), validateBody(upsertClientPriceChartSchema), controller.upsertClientPriceChart);
 
   // Driver Payout Charts
-  router.get('/driver', readAuth, controller.getDriverPayoutChart);
+  router.get('/driver', readAuth, requireCompanyFinance('charts', () => undefined), controller.getDriverPayoutChart);
   router.post('/driver', writeAuth, validateBody(upsertDriverPayoutChartSchema), controller.upsertDriverPayoutChart);
   router.put('/driver', writeAuth, validateBody(upsertDriverPayoutChartSchema), controller.upsertDriverPayoutChart);
 
   // Company Credit Limits
-  router.get('/credit/:id', readAuth, validateParams(companyIdParamSchema), controller.getCompanyCreditStatus);
-  router.put('/credit/:id', writeAuth, validateParams(companyIdParamSchema), validateBody(updateCreditLimitSchema), controller.updateCompanyCreditLimit);
+  router.get('/credit/:id', readAuth, validateParams(companyIdParamSchema), requireCompanyFinance('finance', req => req.params.id), controller.getCompanyCreditStatus);
+  router.put('/credit/:id', writeAuth, validateParams(companyIdParamSchema), requireCompanyFinance('proposal', req => req.params.id), validateBody(updateCreditLimitSchema), controller.updateCompanyCreditLimit);
 
   return router;
 }
 
-export function createCompanyPriceChartsRouter(controller: PriceChartsController): Router {
+export function createCompanyPriceChartsRouter(
+  controller: PriceChartsController,
+  auth?: RequestHandler
+): Router {
   const router = Router();
 
-  router.use(createCompanyAuthMiddleware());
+  router.use(auth ?? createCompanyAuthMiddleware());
   router.use(requireCompanyTenant());
 
   router.get('/', controller.getCompanyOwnPriceChart);
+  router.get(
+    '/estimate',
+    validateQuery(estimateClientFareQuerySchema),
+    controller.estimateCompanyTripFare
+  );
   router.get('/credit-status', controller.getCompanyOwnCreditStatus);
 
   return router;
@@ -67,12 +83,12 @@ export function createStaffTripCommercialsRouter(
   const outsourcedAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE', 'LEAD_HEAD'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE,
     });
   const staffEvidenceAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE,
     });
 
   router.patch(
@@ -87,6 +103,7 @@ export function createStaffTripCommercialsRouter(
     '/:id/staff-evidence',
     staffEvidenceAuth,
     validateParams(tripIdParamSchema),
+    scopeStaffTarget('trip'),
     validateBody(staffEvidenceSchema),
     controller.recordStaffEvidence
   );

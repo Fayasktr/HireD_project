@@ -12,7 +12,7 @@ import {
   VehicleForReplacementRecord,
   ReplaceVehicleTxInput,
   ReplaceVehicleTxResult,
-} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types.js';
+} from '../../src/modules/admin-telemetry/types/admin-vehicle-replacement.types';
 
 export class InMemoryAdminVehicleReplacementRepository implements IAdminVehicleReplacementRepository {
   public trips = new Map<string, TripForReplacementRecord>();
@@ -50,6 +50,20 @@ export class InMemoryAdminVehicleReplacementRepository implements IAdminVehicleR
     const trip = this.trips.get(tripId);
     if (!trip) return null;
     return JSON.parse(JSON.stringify(trip));
+  }
+
+  public async listReplacementVehicles(companyId: string, currentVehicleId: string | null) {
+    const candidates = [...this.vehicles.values()].filter((vehicle) =>
+      vehicle.companyId === companyId && vehicle.id !== currentVehicleId
+      && vehicle.isAvailable && !vehicle.deletedAt
+    );
+    const available = [];
+    for (const vehicle of candidates) {
+      if (await this.isVehicleEngagedInActiveTrip(vehicle.id)) continue;
+      const { id, registrationNumber, makeAndModel } = vehicle;
+      available.push({ id, registrationNumber, makeAndModel });
+    }
+    return available.sort((a, b) => a.registrationNumber.localeCompare(b.registrationNumber));
   }
 
   /**

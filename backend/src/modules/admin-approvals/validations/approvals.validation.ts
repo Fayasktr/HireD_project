@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ApprovalRequestType, ApprovalStatus } from '../types/approvals.types.js';
+import { ApprovalRequestType, ApprovalStatus } from '../types/approvals.types';
 
 export const approvalIdParamSchema = z
   .object({

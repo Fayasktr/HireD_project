@@ -2,16 +2,36 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import {
   postDriverPayout,
   postTripEarning,
-} from '@modules/financial-ledger/repositories/ledger-posting.repository.js';
+} from '@modules/financial-ledger/repositories/ledger-posting.repository';
 import {
   CreatePayoutBatchPersistenceInput,
+  CreatePayoutBatchResult,
   DriverPayoutBatchWithRelations,
   PendingCreditedTripDto,
-} from '../types/admin-drivers.types.js';
-import { ConflictError } from '@shared/errors/app.error.js';
-import { driverNameSelect, mapPayoutBatchRecord } from './admin-drivers.repository.mapper.js';
+} from '../types/admin-drivers.types';
+import { ConflictError } from '@shared/errors/app.error';
+import { driverNameSelect, mapPayoutBatchRecord } from './admin-drivers.repository.mapper';
 
 // driver wallet settlement and payout batch repository helpers
+const payableEarnings: Prisma.TripCommercialWhereInput = {
+  walletCreditAmount: { gt: 0 },
+  payoutBatchId: null,
+  OR: [
+    { payoutStatus: 'CREDITED', payoutCreditedAt: { not: null } },
+    {
+      trip: { driver: { driverType: { not: 'OUTSOURCED' } } },
+      OR: [{ payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } }, { payoutStatus: null }],
+    },
+  ],
+};
+
+function heldMonthTripFilter(hold: { driverId: string; month: string }): Prisma.TripWhereInput {
+  const start = new Date(`${hold.month}-01T00:00:00.000Z`);
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  return { driverId: hold.driverId, execution: { completedAt: { gte: start, lt: end } } };
+}
+
 export class AdminDriversPayoutRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -71,14 +91,7 @@ export class AdminDriversPayoutRepository {
         { isBackdated: false },
         { isBackdated: true, backdatedApprovedById: { not: null } },
       ],
-      commercial: {
-        walletCreditAmount: { gt: 0 },
-        payoutBatchId: null,
-        OR: [
-          { payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } },
-          { payoutStatus: null },
-        ],
-      },
+      commercial: payableEarnings,
     };
 
     if (driverIds && driverIds.length > 0) {
@@ -87,12 +100,7 @@ export class AdminDriversPayoutRepository {
 
     const holds = await this.prisma.driverMonthlyPayout.findMany({ where: { onHold: true } });
     if (holds.length) {
-      whereClause.NOT = holds.map((hold) => {
-        const start = new Date(`${hold.month}-01T00:00:00.000Z`);
-        const end = new Date(start);
-        end.setUTCMonth(end.getUTCMonth() + 1);
-        return { driverId: hold.driverId, execution: { completedAt: { gte: start, lt: end } } };
-      });
+      whereClause.NOT = holds.map(heldMonthTripFilter);
     }
 
     const records = await this.db.trip.findMany({
@@ -120,19 +128,14 @@ export class AdminDriversPayoutRepository {
   public async createPayoutBatch(
     input: CreatePayoutBatchPersistenceInput,
     findByIdempotencyKey: (key: string) => Promise<DriverPayoutBatchWithRelations | null>
-  ): Promise<DriverPayoutBatchWithRelations> {
+  ): Promise<CreatePayoutBatchResult> {
     try {
       return await this.prisma.$transaction(
         async (tx) => {
           const earnings = await tx.tripCommercial.findMany({
             where: {
               tripId: { in: input.tripIds },
-              payoutBatchId: null,
-              walletCreditAmount: { gt: 0 },
-              OR: [
-                { payoutStatus: { in: ['CREDITED', 'DECIDED_BY_ADMIN'] } },
-                { payoutStatus: null },
-              ],
+              ...payableEarnings,
             },
             select: {
               tripId: true,
@@ -141,16 +144,15 @@ export class AdminDriversPayoutRepository {
             },
           });
 
-          const heldPeriods = await tx.driverMonthlyPayout.findMany({ where: { onHold: true } });
-          for (const hold of heldPeriods) {
-            const start = new Date(`${hold.month}-01T00:00:00.000Z`);
-            const end = new Date(start);
-            end.setUTCMonth(end.getUTCMonth() + 1);
+          const heldPeriods = await tx.driverMonthlyPayout.findMany({
+            where: { onHold: true, driver: { trips: { some: { id: { in: input.tripIds } } } } },
+            select: { month: true, driverId: true },
+          });
+          for (let offset = 0; offset < heldPeriods.length; offset += 100) {
             const heldTrip = await tx.trip.findFirst({
               where: {
                 id: { in: input.tripIds },
-                driverId: hold.driverId,
-                execution: { completedAt: { gte: start, lt: end } },
+                OR: heldPeriods.slice(offset, offset + 100).map(heldMonthTripFilter),
               },
               select: { id: true },
             });
@@ -276,7 +278,7 @@ export class AdminDriversPayoutRepository {
             },
           });
 
-          return mapPayoutBatchRecord(fullBatch);
+          return { batch: mapPayoutBatchRecord(fullBatch), created: true };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
       );
@@ -286,7 +288,7 @@ export class AdminDriversPayoutRepository {
         (error.code === 'P2034' || error.code === 'P2002')
       ) {
         const existing = await findByIdempotencyKey(input.idempotencyKey);
-        if (existing) return existing;
+        if (existing) return { batch: existing, created: false };
         throw new ConflictError(
           'Payout settlement conflicted with another request. Refresh and try again.'
         );

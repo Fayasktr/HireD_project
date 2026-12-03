@@ -4,23 +4,23 @@ import {
   mapCommercialForViewer,
   resolveTripEditLock,
   TRIP_EDIT_LOCK_MESSAGE,
-} from '@modules/admin-telemetry/services/trip-category-view.mapper.js';
-import { LiveTripRecord } from '@modules/admin-telemetry/types/admin-telemetry.types.js';
+} from '@modules/admin-telemetry/services/trip-category-view.mapper';
+import { LiveTripRecord } from '@modules/admin-telemetry/types/admin-telemetry.types';
 import {
   PRESTART_EDIT_LOCKED_MESSAGE,
   TripPreStartEditService,
-} from '@modules/admin-orders/services/trip-prestart-edit.service.js';
-import { TripBackdatedService } from '@modules/admin-orders/services/trip-backdated.service.js';
+} from '@modules/admin-orders/services/trip-prestart-edit.service';
+import { TripBackdatedService } from '@modules/admin-orders/services/trip-backdated.service';
 import {
   createBackdatedTripSchema,
   editPreStartTripSchema,
   rejectBackdatedTripSchema,
-} from '@modules/admin-orders/validations/admin-trips-day3.validation.js';
-import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service.js';
-import { createB2CTripSchema } from '@modules/b2c-trips/validations/b2c-trips.validation.js';
-import { PrismaAdminStatementsRepository } from '@modules/admin-statements/repositories/admin-statements.repository.js';
-import { AdminDriversPayoutRepository } from '@modules/admin-drivers/repositories/admin-drivers.payout.repository.js';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error.js';
+} from '@modules/admin-orders/validations/admin-trips-day3.validation';
+import { B2CTripsService } from '@modules/b2c-trips/services/b2c-trips.service';
+import { createB2CTripSchema } from '@modules/b2c-trips/validations/b2c-trips.validation';
+import { PrismaAdminStatementsRepository } from '@modules/admin-statements/repositories/admin-statements.repository';
+import { AdminDriversPayoutRepository } from '@modules/admin-drivers/repositories/admin-drivers.payout.repository';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@shared/errors/app.error';
 
 const baseLiveTripRecord = (overrides: Partial<LiveTripRecord> = {}): LiveTripRecord => ({
   id: '11111111-1111-4111-8111-111111111111',
@@ -141,11 +141,12 @@ describe('Task 3.1: Category Trip View & Role Price Visibility', () => {
 
   it('resolves edit lock state based on trip status', () => {
     expect(resolveTripEditLock('ASSIGNED')).toEqual({ isEditable: true, editLockReason: null });
-    expect(resolveTripEditLock('ONGOING')).toEqual({
+    expect(resolveTripEditLock('ONGOING')).toEqual({ isEditable: false, editLockReason: TRIP_EDIT_LOCK_MESSAGE });
+    expect(resolveTripEditLock('CLOSED')).toEqual({
       isEditable: false,
       editLockReason: TRIP_EDIT_LOCK_MESSAGE,
     });
-    expect(resolveTripEditLock('CLOSED')).toEqual({
+    expect(resolveTripEditLock('CANCELLED')).toEqual({
       isEditable: false,
       editLockReason: TRIP_EDIT_LOCK_MESSAGE,
     });
@@ -153,8 +154,8 @@ describe('Task 3.1: Category Trip View & Role Price Visibility', () => {
 
   it('hides commercial price details from OPERATIONS_EXECUTIVE but shows to ADMIN', () => {
     const record = baseLiveTripRecord();
-    expect(mapCommercialForViewer(record, 'OPERATIONS_EXECUTIVE')).toBeNull();
-    expect(mapCommercialForViewer(record, 'ADMIN')).toEqual({
+    expect(mapCommercialForViewer(record, false)).toBeNull();
+    expect(mapCommercialForViewer(record, true)).toEqual({
       tripAmount: 1500,
       driverSplitPercent: 70,
       companySplitPercent: 30,
@@ -240,9 +241,23 @@ describe('Task 3.2: Pre-Start Trip Editing & Locking', () => {
     );
   });
 
-  it('blocks edits with 409 ConflictError once trip is ONGOING or CLOSED', async () => {
+  it('blocks post-start edits without writing or notifying the driver', async () => {
     const repo = {
-      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-1', status: 'ONGOING', editAuditLog: [] }),
+      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-active-1', status: 'ONGOING' }),
+      applyPreStartTripEdit: vi.fn(),
+    } as any;
+    const notifier = makeNotifier();
+    const service = new TripPreStartEditService(repo, {} as any, notifier as any);
+    await expect(service.editPreStartTrip('trip-active-1', {
+      dropAddress: 'Updated Drop Point',
+    }, 'admin-1')).rejects.toThrow(PRESTART_EDIT_LOCKED_MESSAGE);
+    expect(repo.applyPreStartTripEdit).not.toHaveBeenCalled();
+    expect(notifier.sendToDriver).not.toHaveBeenCalled();
+  });
+
+  it('blocks edits with 409 ConflictError once trip is CLOSED or CANCELLED', async () => {
+    const repo = {
+      findPreStartTripById: vi.fn().mockResolvedValue({ id: 'trip-1', status: 'CLOSED', editAuditLog: [] }),
       applyPreStartTripEdit: vi.fn(),
     } as any;
     const service = new TripPreStartEditService(repo, {} as any, makeNotifier() as any);
@@ -309,7 +324,7 @@ describe('Task 3.3: Manual B2C Trip Creation & Live OTP Link Viewer', () => {
     expect(res.dropAddress).toBe('123 Marine Drive, Kochi');
     expect(res.customerEmail).toBe('meera@example.com');
     expect(res.extraContactPhone).toBe('+919876543211');
-    expect(res.dropOtp).toMatch(/^\d{4}$/);
+    expect(res.dropOtp).toMatch(/^\d{6}$/);
     expect(repo.createB2CTripWithDetails).toHaveBeenCalledWith(
       expect.objectContaining({
         tripType: 'ROUND_TRIP',

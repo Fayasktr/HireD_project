@@ -1,4 +1,6 @@
-export type OrderAnalyticsTimeframe = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
+import type { OrderAnalyticsTimeframe } from '../Constants/OrdersConstants'
+
+export type { OrderAnalyticsTimeframe }
 
 export interface OrderAnalyticsQueryParams {
   timeframe?: OrderAnalyticsTimeframe

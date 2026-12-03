@@ -3,6 +3,7 @@ import { ChevronDown, Check, Layers } from 'lucide-react';
 import type { RequestStatus } from './myRequestsTypes';
 import type { StatusCountsMap } from './StatusFilterTabs';
 export type { StatusCountsMap };
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 import { useAnimatedPresence } from '../../hooks/useAnimatedPresence';
 
 export interface StatusFilterDropdownProps {
@@ -28,49 +29,56 @@ const STATUS_OPTIONS: StatusOption[] = [
     badgeTheme: 'all',
   },
   {
-    id: 'RECEIVED',
+    id: ORDER_STATUS.RECEIVED,
     label: 'Pending',
     countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',
   },
   {
-    id: 'ACCEPTED',
+    id: ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL,
+    label: 'Credit Hold',
+    countKey: 'heldForCreditApproval',
+    dotColor: 'indigo',
+    badgeTheme: 'indigo',
+  },
+  {
+    id: ORDER_STATUS.ACCEPTED,
     label: 'Accepted',
     countKey: 'accepted',
     dotColor: 'blue',
     badgeTheme: 'blue',
   },
   {
-    id: 'DRIVER_ASSIGNED',
+    id: ORDER_STATUS.DRIVER_ASSIGNED,
     label: 'Driver Assigned',
     countKey: 'driverAssigned',
     dotColor: 'purple',
     badgeTheme: 'purple',
   },
   {
-    id: 'ONGOING',
+    id: ORDER_STATUS.ONGOING,
     label: 'Ongoing',
     countKey: 'ongoing',
     dotColor: 'teal',
     badgeTheme: 'teal',
   },
   {
-    id: 'REJECTED',
+    id: ORDER_STATUS.REJECTED,
     label: 'Rejected',
     countKey: 'rejected',
     dotColor: 'rose',
     badgeTheme: 'rose',
   },
   {
-    id: 'CANCELLED',
+    id: ORDER_STATUS.CANCELLED,
     label: 'Cancelled',
     countKey: 'cancelled',
     dotColor: 'slate',
     badgeTheme: 'slate',
   },
   {
-    id: 'COMPLETED',
+    id: ORDER_STATUS.COMPLETED,
     label: 'Completed',
     countKey: 'completed',
     dotColor: 'emerald',
@@ -127,9 +135,9 @@ export const StatusFilterDropdown: React.FC<StatusFilterDropdownProps> = ({
   const activeOption =
     STATUS_OPTIONS.find((opt) => opt.id === selectedStatus) ||
     (selectedStatus === 'PENDING_REVIEW'
-      ? STATUS_OPTIONS.find((opt) => opt.id === 'RECEIVED')
+      ? STATUS_OPTIONS.find((opt) => opt.id === ORDER_STATUS.RECEIVED)
       : selectedStatus === 'IN_PROGRESS'
-        ? STATUS_OPTIONS.find((opt) => opt.id === 'ACCEPTED')
+        ? STATUS_OPTIONS.find((opt) => opt.id === ORDER_STATUS.ACCEPTED)
         : null) ||
     STATUS_OPTIONS[0];
   const activeCount = counts[activeOption.countKey] ?? 0;

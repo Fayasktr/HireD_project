@@ -8,19 +8,23 @@ import 'package:driver_app/features/onboardings/data/datasources/document_image_
 import 'package:driver_app/features/onboardings/data/repositories/document_image_repository_impl.dart';
 import 'package:driver_app/features/onboardings/di/onboarding_injector.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/pick_document_image_usecase.dart';
+import 'package:driver_app/features/profile/domain/usecases/get_driver_address.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_bank_details.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_documents_by_type.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_personal_info.dart';
+import 'package:driver_app/features/profile/domain/usecases/update_driver_address.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/get_driver_vehicle_profile.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_bank_details.dart';
+import 'package:driver_app/features/profile/domain/usecases/upload_driver_passbook.dart';
 import 'package:driver_app/features/profile/domain/usecases/change_driver_password.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_contact.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_profile_picture.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_location.dart';
 import 'package:driver_app/features/profile/domain/usecases/update_driver_vehicle_capabilities.dart';
 import 'package:driver_app/features/profile/domain/usecases/upload_driver_document.dart';
+import 'package:driver_app/features/profile/presentation/controllers/address_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/personal_info_controller.dart';
 import 'package:driver_app/features/profile/presentation/controllers/profile_documents_controller.dart';
@@ -51,6 +55,7 @@ class ProfileInjector {
     return _repository ??= DriverProfileRepositoryImpl(
       remote: createRemoteDataSource(),
       tokens: _tokens,
+      onboardingRemote: OnboardingInjector.createRemoteDataSource(),
     );
   }
 
@@ -62,6 +67,12 @@ class ProfileInjector {
 
   static GetDriverPersonalInfo createGetDriverPersonalInfo() =>
       GetDriverPersonalInfo(createRepository());
+
+  static GetDriverAddress createGetDriverAddress() =>
+      GetDriverAddress(createRepository());
+
+  static UpdateDriverAddress createUpdateDriverAddress() =>
+      UpdateDriverAddress(createRepository());
 
   static GetDriverVehicleProfile createGetDriverVehicleProfile() =>
       GetDriverVehicleProfile(createRepository());
@@ -99,21 +110,37 @@ class ProfileInjector {
   static PersonalInfoController createPersonalInfoController() =>
       PersonalInfoController(createGetDriverPersonalInfo());
 
-  static VehicleProfileController createVehicleProfileController() =>
+  static AddressDetailsController createAddressDetailsController({
+    bool? canEdit,
+  }) =>
+      AddressDetailsController(
+        getAddress: createGetDriverAddress(),
+        updateAddress: createUpdateDriverAddress(),
+        canEdit: canEdit ?? true,
+      );
+
+  static VehicleProfileController createVehicleProfileController({
+    bool? canEdit,
+  }) =>
       VehicleProfileController(
         getVehicleProfile: createGetDriverVehicleProfile(),
         getVehicleCapabilities: createGetDriverVehicleCapabilities(),
         updateVehicleCapabilities: createUpdateDriverVehicleCapabilities(),
         updateLocation: createUpdateDriverLocation(),
+        canEdit: canEdit ?? true,
         officeZonesDataSource:
             OnboardingInjector.createOfficeZonesDataSource(),
       );
+
+  static UploadDriverPassbook createUploadDriverPassbook() =>
+      UploadDriverPassbook(createRepository());
 
   static BankDetailsController createBankDetailsController() =>
       BankDetailsController(
         createGetDriverBankDetails(),
         createUpdateDriverBankDetails(),
         createPickDocumentImageUseCase(),
+        uploadPassbook: createUploadDriverPassbook(),
       );
 
   static ProfileDocumentsController createProfileDocumentsController() =>

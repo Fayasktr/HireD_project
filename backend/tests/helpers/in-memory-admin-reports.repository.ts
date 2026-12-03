@@ -6,14 +6,16 @@
  * ==============================================================================
  */
 
-import { TripStatus, OrderStatus, DriverStatus, OrderSource } from '@prisma/client';
+import { TripStatus, DriverStatus, OrderSource } from '@prisma/client';
 import {
   IAdminReportsRepository,
   RawTripReportEntity,
   RawOrderReportEntity,
+  OrderSummaryRow,
+  DriverReportFilters,
   RawDriverReportEntity,
   RawCompanyReportEntity,
-} from '../../src/modules/admin-reports/types/admin-reports.types.js';
+} from '../../src/modules/admin-reports/types/admin-reports.types';
 
 export class InMemoryAdminReportsRepository implements IAdminReportsRepository {
   public trips: RawTripReportEntity[] = [];
@@ -50,6 +52,10 @@ export class InMemoryAdminReportsRepository implements IAdminReportsRepository {
     this.activeDriversCount = count;
   }
 
+  public async findTripsForSummary(filters: { startDate: Date; endDate: Date }) {
+    return this.findTripsForReports(filters);
+  }
+
   public async findTripsForReports(filters: {
     startDate?: Date;
     endDate?: Date;
@@ -67,21 +73,25 @@ export class InMemoryAdminReportsRepository implements IAdminReportsRepository {
     });
   }
 
-  public async findOrdersForReports(filters: {
+  public async countOrdersForSummary(filters: {
     startDate?: Date;
     endDate?: Date;
     companyId?: string;
     source?: OrderSource;
-    statuses?: OrderStatus[];
-  }): Promise<RawOrderReportEntity[]> {
+  }): Promise<OrderSummaryRow[]> {
     return this.orders.filter((o) => {
       if (filters.companyId && o.companyId !== filters.companyId) return false;
       if (filters.source && o.source !== filters.source) return false;
-      if (filters.statuses && filters.statuses.length > 0 && !filters.statuses.includes(o.status)) return false;
       if (filters.startDate && new Date(o.createdAt).getTime() < filters.startDate.getTime()) return false;
       if (filters.endDate && new Date(o.createdAt).getTime() > filters.endDate.getTime()) return false;
       return true;
-    });
+    }).map((o) => ({
+      source: o.source, status: o.status, tripStatus: o.trip?.status ?? null, outcome: o.trip?.outcome ?? null, count: 1,
+    }));
+  }
+
+  public async findDriversForWorkActivity(filters: DriverReportFilters) {
+    return this.findDriversForReports(filters);
   }
 
   public async findDriversForReports(filters: {
@@ -110,8 +120,10 @@ export class InMemoryAdminReportsRepository implements IAdminReportsRepository {
     });
   }
 
-  public async countActiveDrivers(): Promise<number> {
-    if (this.activeDriversCount > 0) return this.activeDriversCount;
-    return this.drivers.filter((d) => d.status === DriverStatus.ACTIVE).length;
+  public async countFleet(): Promise<{ activeDrivers: number; totalDrivers: number }> {
+    return {
+      activeDrivers: this.activeDriversCount || this.drivers.filter((d) => d.status === DriverStatus.ACTIVE).length,
+      totalDrivers: this.drivers.length,
+    };
   }
 }

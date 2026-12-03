@@ -7,6 +7,7 @@
  */
 
 import { Router } from 'express';
+import { createRateLimiter } from '../../../shared/middleware/rate-limit.middleware';
 import {
   companyLoginSchema,
   changePasswordSchema,
@@ -17,17 +18,20 @@ import {
   passkeyLoginVerifySchema,
   passkeyRegisterVerifySchema,
   resetPasswordSchema,
+  updateCompanyProfileSchema,
   verifyResetTokenSchema,
-} from '../validations/company-auth.validation.js';
+} from '../validations/company-auth.validation';
 import {
   createCompanyAuthMiddleware,
   createSetupTokenMiddleware,
   honeypotTrap,
   validateBody,
   validateParams,
-} from '../middlewares/company-auth.middleware.js';
-import { ICompanyAuthController } from '../types/company-auth.types.js';
-import type { ICompanyTokenService } from '../types/company-auth.types.js';
+} from '../middlewares/company-auth.middleware';
+import { ICompanyAuthController } from '../types/company-auth.types';
+import type { ICompanyTokenService } from '../types/company-auth.types';
+
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
 export function createCompanyAuthRouter(
   controller: ICompanyAuthController,
@@ -36,12 +40,16 @@ export function createCompanyAuthRouter(
   const router = Router();
   const requireCompanyAuth = createCompanyAuthMiddleware(tokenService);
   const requireSetupToken = createSetupTokenMiddleware(tokenService);
+  const loginRateLimiter = createRateLimiter({ windowMs: FIFTEEN_MINUTES_MS, max: 10, prefix: 'company-login' });
+  const forgotPasswordRateLimiter = createRateLimiter({ windowMs: FIFTEEN_MINUTES_MS, max: 5, prefix: 'company-forgot-pw' });
+  const resetPasswordRateLimiter = createRateLimiter({ windowMs: FIFTEEN_MINUTES_MS, max: 10, prefix: 'company-reset-pw' });
 
   router.post('/change-password', requireCompanyAuth, validateBody(changePasswordSchema), (req, res, next) => controller.changePassword(req, res, next));
 
   // 1. Password Login
   router.post(
     '/login',
+    loginRateLimiter,
     honeypotTrap,
     validateBody(companyLoginSchema),
     (req, res, next) => controller.login(req, res, next)
@@ -111,6 +119,7 @@ export function createCompanyAuthRouter(
   // 12. Password Reset: Request Reset Link (Blind/Zero-Enumeration)
   router.post(
     '/forgot-password',
+    forgotPasswordRateLimiter,
     honeypotTrap,
     validateBody(forgotPasswordSchema),
     (req, res, next) => controller.forgotPassword(req, res, next)
@@ -126,8 +135,26 @@ export function createCompanyAuthRouter(
   // 14. Password Reset: Execute Password Reset
   router.post(
     '/reset-password',
+    resetPasswordRateLimiter,
     validateBody(resetPasswordSchema),
     (req, res, next) => controller.resetPassword(req, res, next)
+  );
+
+  return router;
+}
+
+export function createCompanyProfileRouter(
+  controller: ICompanyAuthController,
+  tokenService?: ICompanyTokenService
+): Router {
+  const router = Router();
+  const requireCompanyAuth = createCompanyAuthMiddleware(tokenService);
+
+  router.patch(
+    '/',
+    requireCompanyAuth,
+    validateBody(updateCompanyProfileSchema),
+    (req, res, next) => controller.updateProfile(req, res, next)
   );
 
   return router;

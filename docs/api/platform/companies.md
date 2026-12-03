@@ -7,7 +7,9 @@
 
 ## Overview
 
-Manages enterprise freight client accounts, contract billing splits, company suspension workflows, and fleet association controls.
+Manages enterprise freight client accounts, company creation and suspension workflows, and fleet association controls.
+
+Contract split percentages can be supplied together during company creation. The details update endpoint accepts company profile fields and assigned regions.
 
 ## Endpoints Matrix
 
@@ -19,7 +21,6 @@ Manages enterprise freight client accounts, contract billing splits, company sus
 | `PATCH` | `/api/v1/staff/companies/{id}` | Update Corporate Partner Info | `N/A` |
 | `GET` | `/api/v1/staff/companies/{id}/details` | Get Detailed Corporate Profile & Fleet | `N/A` |
 | `PATCH` | `/api/v1/staff/companies/{id}/status` | Activate / Suspend Corporate Account | `N/A` |
-| `PATCH` | `/api/v1/staff/companies/{id}/splits` | Update Commercial Split Percentages | `N/A` |
 
 ---
 
@@ -258,41 +259,13 @@ Content-Type: `application/json`
 
 ---
 
-### PATCH `/api/v1/staff/companies/{id}/splits`
+## Revolving Credit & Adjustments (Phase 2)
 
-**Operation ID:** `N/A`  
-**Summary:** Update Commercial Split Percentages  
+### `GET /api/v1/staff/companies/{id}/credit`
+Returns the company's credit limit, utilized amount, remaining credit, and credit hold status (`ALL` staff roles with `requireCompanyFinance('finance')`).
 
-> **Description:** Updates contractual revenue split. Enforces driverSplitPercent + companySplitPercent = 100.00%.
+### `GET /api/v1/staff/companies/{id}/credit/history`
+Lists paginated credit adjustment and exposure history for the company.
 
-**Authentication:** AdminBearerAuth
-
-#### Parameters
-
-| Name | In | Type | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `id` | `path` | `string` | **Yes** |  |
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
-
+### `POST /api/v1/staff/companies/{id}/credit/adjustments`
+Records a manual credit adjustment (`SUPER_ADMIN`, `ADMIN`, `ACCOUNTS`).

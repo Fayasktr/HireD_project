@@ -86,6 +86,7 @@ export const REFERENCE_ADMIN_PROFILE: AdminProfile = {
   contact: {
     supportEmail: 'support@hired.com',
     supportPhone: '+919847012345',
+    secondaryPhone: null,
     whatsappOperationsNumber: '+919847012345',
     emergencyNumber: '+919847099999',
   },

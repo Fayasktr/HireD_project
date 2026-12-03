@@ -17,6 +17,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { CompanyVehicle, VehicleCategory, VehicleFuelType, VehicleStatus } from './fleetTypes';
+import { VEHICLE_STATUS } from '../../constants/vehicleConstants';
 
 export interface DeleteVehicleModalProps {
   isOpen: boolean;
@@ -105,14 +106,14 @@ const getFuelBadge = (fuel: VehicleFuelType) => {
 
 const getStatusBadge = (status: VehicleStatus) => {
   switch (status) {
-    case 'available':
+    case VEHICLE_STATUS.AVAILABLE:
       return (
         <span className="delete-vehicle-status-badge bg-emerald-50 text-emerald-700 border-emerald-200">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
           <span>Available</span>
         </span>
       );
-    case 'on_trip':
+    case VEHICLE_STATUS.ON_TRIP:
       return (
         <span className="delete-vehicle-status-badge bg-blue-50 text-blue-700 border-blue-200">
           <Clock size={10.5} className="text-blue-600 shrink-0" />
@@ -207,7 +208,7 @@ export const DeleteVehicleModal: React.FC<DeleteVehicleModalProps> = ({
         {/* 2. Modal Body */}
         <div className="delete-vehicle-body">
           {/* Active Trip Warning (if on trip) */}
-          {vehicle.status === 'on_trip' && (
+          {vehicle.status === VEHICLE_STATUS.ON_TRIP && (
             <div className="delete-vehicle-active-trip-box">
               <ShieldAlert size={13.5} className="text-amber-600 shrink-0 mt-0.5" />
               <div>

@@ -1,6 +1,7 @@
-import { BadRequestError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error.js';
-import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util.js';
-import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository.js';
+import { Prisma } from '@prisma/client';
+import { BadRequestError, VehicleAlreadyRequestedError } from '../../../shared/errors/app.error';
+import { parseLocalSchedule } from '../../../shared/utils/schedule-date.util';
+import { ICompanyTripRequestsRepository } from '../repositories/company-trip-requests.repository';
 
 export interface ITripRequestSchedule {
   parse(date: string, time: string): Date;
@@ -8,7 +9,8 @@ export interface ITripRequestSchedule {
     companyId: string,
     vehicleId: string,
     scheduledAt: Date,
-    excludeRequestId?: string
+    excludeRequestId?: string,
+    tx?: Prisma.TransactionClient
   ): Promise<void>;
 }
 
@@ -30,13 +32,15 @@ export class TripRequestScheduleService implements ITripRequestSchedule {
     companyId: string,
     vehicleId: string,
     scheduledAt: Date,
-    excludeRequestId?: string
+    excludeRequestId?: string,
+    tx?: Prisma.TransactionClient
   ): Promise<void> {
     const existingRequest = await this.repository.findActiveByVehicleAndSchedule(
       companyId,
       vehicleId,
       scheduledAt,
-      excludeRequestId
+      excludeRequestId,
+      tx
     );
 
     if (existingRequest) {

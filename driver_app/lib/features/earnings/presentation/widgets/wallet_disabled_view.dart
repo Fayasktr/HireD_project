@@ -1,24 +1,19 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
-import 'package:driver_app/features/earnings/domain/entities/wallet_period.dart';
 import 'package:driver_app/features/earnings/presentation/content/earnings_strings.dart';
 import 'package:driver_app/features/earnings/presentation/earnings_dummy_data.dart';
 import 'package:driver_app/features/earnings/presentation/widgets/wallet_loaded_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Disabled state: figures stay visible, the period filter does not respond.
+/// Disabled state: figures stay visible; interactions are off.
 class WalletDisabledView extends StatelessWidget {
   const WalletDisabledView({
     super.key,
     required this.summary,
-    required this.periodLabel,
-    required this.onPeriodSelected,
   });
 
   final WalletSummaryPreview summary;
-  final String periodLabel;
-  final ValueChanged<WalletPeriod> onPeriodSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +23,6 @@ class WalletDisabledView extends StatelessWidget {
         Expanded(
           child: WalletLoadedView(
             summary: summary,
-            periodLabel: periodLabel,
-            onPeriodSelected: onPeriodSelected,
             interactionsEnabled: false,
           ),
         ),

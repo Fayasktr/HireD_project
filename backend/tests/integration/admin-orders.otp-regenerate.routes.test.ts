@@ -13,15 +13,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
-import { env } from '../../src/config/env.config.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
+import { env } from '../../src/config/env.config';
 
 describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (ADM-024 / US-059)', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -75,7 +75,6 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Pickup A',
         pickupLatitude: 10,
         pickupLongitude: 76,
@@ -109,7 +108,6 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
         status: OrderStatus.ACCEPTED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Pickup A',
         pickupLatitude: 10,
         pickupLongitude: 76,
@@ -154,7 +152,6 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
         status: OrderStatus.RECEIVED,
         source: OrderSource.B2B_PORTAL,
         companyId,
-        tripType: 'POINT_TO_POINT',
         pickupAddress: 'Pickup A',
         pickupLatitude: 10,
         pickupLongitude: 76,
@@ -228,7 +225,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.data.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(response.body.data.deliveryOtp).toMatch(/^\d{6}$/);
     });
   });
 
@@ -325,7 +322,7 @@ describe('Admin Orders OTP Invalidation & Re-issuance Routes Integration Tests (
       const data = response.body.data;
       expect(data.orderId).toBe(ongoingOrderId);
       expect(data.orderCode).toBe('ORD-ONGOING-002');
-      expect(data.deliveryOtp).toMatch(/^\d{4}$/);
+      expect(data.deliveryOtp).toMatch(/^\d{6}$/);
       expect(data.deliveryOtp).not.toBe('5678');
       expect(data.previousOtpInvalidated).toBe(true);
       expect(data.regeneratedBy).toBe('usr-admin-2');

@@ -18,15 +18,15 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { env } from '../../src/config/env.config.js';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { env } from '../../src/config/env.config';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminOrderEntity,
   OrderStatus,
   OrderSource,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
 
 describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
   let repository: InMemoryAdminOrdersRepository;
@@ -53,7 +53,6 @@ describe('Admin Orders Analytics & Dashboard Trends Integration Tests', () => {
       status: props.status,
       source: OrderSource.B2B_PORTAL,
       companyId: props.companyId || randomUUID(),
-      tripType: 'POINT_TO_POINT',
       pickupAddress: '100 Gateway Blvd, Infopark',
       pickupLatitude: 9.9312,
       pickupLongitude: 76.2673,

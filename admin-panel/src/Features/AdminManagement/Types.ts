@@ -1,7 +1,7 @@
 import type { AdminRole } from '@/Features/Auth/Utils/Permissions'
+import type { AdminStatus } from './Constants/AdminManagementConstants'
 
-export type { AdminRole }
-export type AdminStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | 'INACTIVE' | string
+export type { AdminRole, AdminStatus }
 
 export interface StaffRegionSummary {
   id: string
@@ -28,7 +28,7 @@ export interface AdminUser {
 
 export interface AdminListParams {
   search?: string
-  status?: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
+  status?: 'ACTIVE' | 'INVITED' | 'INACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
   regionId?: string
   page?: number
   limit?: number
@@ -44,7 +44,7 @@ export interface AdminListResponse {
 export interface CreateAdminPayload {
   fullName?: string
   email: string
-  phone?: string | null
+  phone: string
   role?: AdminRole | string
   regionIds?: string[]
   regions?: string[]

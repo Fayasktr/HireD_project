@@ -1,8 +1,10 @@
 # HireD Platform — Production Database Design & Schema Engineering Specification
 
+> October 2026 design snapshot. For the current model and enum definitions, see the [Prisma schema](../../backend/prisma/schema.prisma).
+
 **Document Identifier:** `DOC-06-DB-SCHEMA`  
 **System Version:** `2.5.0-PROD`  
-**Target Engine:** PostgreSQL 15+ (Relational SQL Engine with JSONB, Extensions, and ACID Concurrency)  
+**Target Engine:** PostgreSQL 18 (Relational SQL Engine with JSONB, Extensions, and ACID Concurrency)  
 **ORM & Data Layer:** Prisma ORM 5.22.0 (`schema.prisma`)  
 **Scope:** Complete Relational Schema Definition, Identity Partitioning, Operational State Machines, and Financial Invariants  
 **Target Audience:** Principal Systems Architects, Backend Engineers, DBA / Site Reliability Engineers, Security Auditors, and Product Leadership  
@@ -20,10 +22,10 @@
    - 2.2 [The Commercial Fleet Live Vehicle Tracking Subsystem (Decomposed Trip Operations)](#22-the-commercial-fleet-live vehicle tracking-subsystem-decomposed-trip-operations)
    - 2.3 [The Immutable Bill of Lading (Corporate Billing & Two-Person Audit)](#23-the-immutable-bill-of-lading-corporate-billing--two-person-audit)
 3. [Master Subsystem Architecture & Decomposition](#3-master-subsystem-architecture--decomposition)
-4. [Master Entity-Relationship Diagram (All 38 Models)](#4-master-entity-relationship-diagram-all-37-models)
-5. [PostgreSQL Enumerated Types Catalog (27 Enums Index)](#5-postgresql-enumerated-types-catalog-25-enums-index)
-6. [Comprehensive Data Dictionary (All 38 Models)](#6-comprehensive-data-dictionary-all-37-models)
-   - 6.1 [Subsystem 1: Identity & Authentication Domain (6 Models)](#61-subsystem-1-identity--authentication-domain-5-models)
+4. [Master Entity-Relationship Diagram (All 38 Models)](#4-master-entity-relationship-diagram-all-38-models)
+5. [PostgreSQL Enumerated Types Catalog (27 Enums Index)](#5-postgresql-enumerated-types-catalog-27-enums-index)
+6. [Comprehensive Data Dictionary (All 38 Models)](#6-comprehensive-data-dictionary-all-38-models)
+   - 6.1 [Subsystem 1: Identity & Authentication Domain (6 Models)](#61-subsystem-1-identity--authentication-domain-6-models)
    - 6.2 [Subsystem 2: Driver Management & Onboarding Domain (7 Models)](#62-subsystem-2-driver-management--onboarding-domain-7-models)
    - 6.3 [Subsystem 3: Company & Fleet Management Domain (6 Models)](#63-subsystem-3-company--fleet-management-domain-6-models)
    - 6.4 [Subsystem 4: Commercial Orders Domain (7 Models)](#64-subsystem-4-commercial-orders-domain-7-models)
@@ -54,7 +56,7 @@ The **HireD Platform** is a mission-critical, enterprise B2B on-demand driver an
 ### What is this Database, and Why Does It Exist?
 At scale, a logistics and chauffeur marketplace cannot survive on loose document stores or unstructured records. A single driver being assigned to two concurrent high-speed vehicle runs, a misplaced rupee in a company's monthly billing statement, or an unverified driver taking the wheel of an executive vehicle creates massive legal, financial, and physical liability.
 
-The HireD database engine, built upon **PostgreSQL 15+** and defined declaratively via **Prisma ORM**, serves as the immutable single source of truth for the entire ecosystem. It enforces:
+The HireD database engine, built upon **PostgreSQL 18** and defined declaratively via **Prisma ORM**, serves as the immutable single source of truth for the entire ecosystem. It enforces:
 1. **Strict Relational Normalization (3NF):** Data belongs where it originated. A driver's login password lives in one place, their KYC driver license in another, and their trip earnings in an auditable ledger.
 2. **Defensive Financial Integrity:** Zero tolerance for rounding drift. Every single monetary exchange (trip revenue, commission split, expense reimbursement, driver wallet balance) is calculated and stored using fixed-point decimals (`DECIMAL(12, 2)`).
 3. **Cryptographic Identity Isolation:** System actors—Admins, Drivers, and Corporate Fleet Clients—possess unified, tamper-evident credentials while keeping their role-specific operational permissions strictly segregated.
@@ -64,7 +66,7 @@ The HireD database engine, built upon **PostgreSQL 15+** and defined declarative
 
 ## 2. The 3 Core Architectural Mental Models
 
-To understand how 37 database models interlock without chaos, engineers must hold three foundational mental models in mind:
+To understand how the 38 models in this snapshot interlock without chaos, engineers must hold three foundational mental models in mind:
 
 ```mermaid
 flowchart LR
@@ -1172,14 +1174,14 @@ Below is the production indexing matrix across all high-throughput tables in the
 ## 9. Migration, Seeding & Operational Procedures
 
 ### 9.1 Prisma Migration Workflow
-All database schema evolution is managed through deterministic Prisma migrations located in [`CodeCrew/backend/prisma/migrations`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/migrations).
+All database schema evolution is managed through deterministic Prisma migrations located in [`CodeCrew/backend/prisma/migrations`](../../backend/prisma/migrations).
 
 #### Development Migration (Creating Changes)
 ```bash
 # In CodeCrew/backend directory
 npm run prisma:migrate -- --name descriptive_change_name
 ```
-1. Prisma inspects changes in [`schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma).
+1. Prisma inspects changes in [`schema.prisma`](../../backend/prisma/schema.prisma).
 2. Generates an atomic SQL migration script in `prisma/migrations/<timestamp>_<name>/migration.sql`.
 3. Applies the SQL migration to the local development PostgreSQL instance.
 4. Regenerates the `@prisma/client` TypeScript types.
@@ -1192,7 +1194,7 @@ npm run prisma:migrate:deploy
 * **Operational Invariant:** `prisma:migrate:deploy` applies pending migrations without prompting or resetting data. If any migration fails, PostgreSQL aborts the transaction, leaving existing production tables untouched.
 
 ### 9.2 Deterministic Seeding Suite
-HireD provides a complete, idempotent seeding suite in [`CodeCrew/backend/seed`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/seed).
+HireD provides a complete, idempotent seeding suite in [`CodeCrew/backend/seed`](../../backend/seed).
 
 ```bash
 # Run master seed script
@@ -1215,28 +1217,28 @@ To comply with enterprise financial audit regulations, production databases main
 
 ## 10. Codebase Traceability Matrix (Repository & Layer Mapping)
 
-Every model in the Prisma schema connects cleanly to a dedicated domain repository in [`CodeCrew/backend/src`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src). Data access never leaks into controllers or services:
+Every model in the Prisma schema connects cleanly to a dedicated domain repository in [`CodeCrew/backend/src`](../../backend/src). Data access never leaks into controllers or services:
 
 | Subsystem Domain | Prisma Models | Domain Repository File | Architectural Role & Responsibilities |
 |---|---|---|---|
-| **Core Architecture** | *Abstract Foundational Contracts* | [`base.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/database/base.repository.ts) | Generic base repository contracts (`IBaseRepository`, `BasePrismaRepository`) enforcing DIP, OCP, and atomic transactions. |
-| **Identity & Authentication** | `User`, `Admin`, `RefreshToken`, `AdminPasswordResetToken` | [`auth.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/auth/repositories/auth.repository.ts) | Master credential lookups, Argon2id verification, session refresh rotation. |
-| **Admin Governance** | `Admin`, `AdminStatusAudit` | [`super-admin-management.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/super-admin-management/repositories/super-admin-management.repository.ts) | Administrator role management, status changes, and deactivation audit logging. |
-| **Driver Auth & Onboarding** | `Driver`, `DriverDocument`, `DriverBankAccount`, `DriverRefreshToken` | [`driver-auth.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-auth/repositories/driver-auth.repository.ts)<br>[`driver-onboarding.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-onboarding/repositories/driver-onboarding.repository.ts) | Mobile app login, KYC document uploads, S3 presigning, bank verification. |
-| **Driver Administration & Vetting** | `Driver`, `DriverDocument`, `DriverBankAccount` | [`admin-drivers.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-drivers/repositories/admin-drivers.repository.ts) | Admin KYC document verification desk, background clearance approval/rejection. |
-| **Driver Operations** | `DriverAvailability`, `DriverReview` | [`driver-availability.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-availability/repositories/driver-availability.repository.ts)<br>[`driver-details.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-details/repositories/driver-details.repository.ts) | Calendar blackout dates, profile reviews, performance rating aggregation. |
-| **Driver Online Live Tracking** | `Driver` (`isOnline`, `lastSeenAt`) | [`driver-online-status.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-online-status/repositories/driver-online-status.repository.ts) | High-speed driver online toggle and heartbeat timestamps. |
-| **Company Management** | `Company`, `CompanyVehicle`, `CompanyPasskey` | [`companies.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-company-management/repositories/companies.repository.ts)<br>[`company-vehicles.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-vehicles/repositories/company-vehicles.repository.ts) | Corporate client onboarding, split configuration, fleet asset inventory. |
-| **Company Auth & WebAuthn** | `CompanyPasskey`, `CompanyRefreshToken`, `CompanyLoginLog` | [`company-auth.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-auth/repositories/company-auth.repository.ts) | WebAuthn FIDO2 biometric authentication, challenges, and security logs. |
-| **Company Dashboard & Overview** | `Order`, `Trip`, `CompanyVehicle` | [`company-dashboard.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-dashboard/repositories/company-dashboard.repository.ts) | Corporate dashboard badge counters, real-time dispatch overview, spending aggregates. |
-| **Commercial Orders** | `Order`, `OrderRoute`, `OrderVehicleRequirement`, `OrderContact`, `OrderFare`, `OrderCancellation`, `OrderRejection` | [`admin-orders.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-orders/repositories/admin-orders.repository.ts)<br>[`company-trip-requests.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/company-trip-requests/repositories/company-trip-requests.repository.ts) | B2B demand intake, route validation, fare confirmation, dispatch matching. |
-| **Trip Execution & Fleet Dispatch** | `Trip`, `TripRoute`, `TripContact`, `TripExecution`, `TripClosure` | [`driver-trips.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-trips/repositories/driver-trips.repository.ts)<br>[`admin-telemetry.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/repositories/admin-telemetry.repository.ts) | Driver dispatch lifecycle, start/close selfies, drop OTP verification, live tracking. |
-| **Vehicle Emergency Replacement** | `Trip`, `OrderVehicleRequirement`, `CompanyVehicle` | [`admin-vehicle-replacement.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-telemetry/repositories/admin-vehicle-replacement.repository.ts) | Atomic vehicle swap transactions during mid-trip breakdowns. |
-| **Incident Care & Recovery** | `Concern` | [`admin-recovery.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-recovery/repositories/admin-recovery.repository.ts) | Driver emergency alerts, breakdown triage, operational incident resolution. |
-| **In-Transit Expenses** | `TripExpense`, `TripExpenseReceiptUpload` | [`admin-expenses.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-expenses/repositories/admin-expenses.repository.ts) | Fuel and toll receipt audit, reviewer approval, reimbursement claims. |
-| **Corporate Billing** | `Statement`, `StatementLineItem` | [`admin-statements.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-statements/repositories/admin-statements.repository.ts) | Monthly corporate billing statements, two-person SoD audit, UTR settlement. |
-| **Driver Wallet & Payouts** | `DriverPayoutBatch`, `DriverPayoutBatchItem`, `TripCommercial` | [`driver-wallet.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/driver-wallet/repositories/driver-wallet.repository.ts) | Driver wallet credits, batch settlement generation, idempotency locks. |
-| **Executive Reports & Analytics** | `Trip`, `Order`, `Driver`, `TripCommercial` | [`admin-reports.repository.ts`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/modules/admin-reports/repositories/admin-reports.repository.ts) | Multi-dimensional KPI reporting (trips, orders, driver delays, billing disputes). |
+| **Core Architecture** | *Abstract Foundational Contracts* | [`base.repository.ts`](../../backend/src/shared/database/base.repository.ts) | Generic base repository contracts (`IBaseRepository`, `BasePrismaRepository`) enforcing DIP, OCP, and atomic transactions. |
+| **Identity & Authentication** | `User`, `Admin`, `RefreshToken`, `AdminPasswordResetToken` | [`auth.repository.ts`](../../backend/src/modules/auth/repositories/auth.repository.ts) | Master credential lookups, Argon2id verification, session refresh rotation. |
+| **Admin Governance** | `Admin`, `AdminStatusAudit` | [`super-admin-management.repository.ts`](../../backend/src/modules/super-admin-management/repositories/super-admin-management.repository.ts) | Administrator role management, status changes, and deactivation audit logging. |
+| **Driver Auth & Onboarding** | `Driver`, `DriverDocument`, `DriverBankAccount`, `DriverRefreshToken` | [`driver-auth.repository.ts`](../../backend/src/modules/driver-auth/repositories/driver-auth.repository.ts)<br>[`driver-onboarding.repository.ts`](../../backend/src/modules/driver-onboarding/repositories/driver-onboarding.repository.ts) | Mobile app login, KYC document uploads, S3 presigning, bank verification. |
+| **Driver Administration & Vetting** | `Driver`, `DriverDocument`, `DriverBankAccount` | [`admin-drivers.repository.ts`](../../backend/src/modules/admin-drivers/repositories/admin-drivers.repository.ts) | Admin KYC document verification desk, background clearance approval/rejection. |
+| **Driver Operations** | `DriverAvailability`, `DriverReview` | [`driver-availability.repository.ts`](../../backend/src/modules/driver-availability/repositories/driver-availability.repository.ts)<br>[`driver-details.repository.ts`](../../backend/src/modules/driver-details/repositories/driver-details.repository.ts) | Calendar blackout dates, profile reviews, performance rating aggregation. |
+| **Driver Online Live Tracking** | `Driver` (`isOnline`, `lastSeenAt`) | [`driver-online-status.repository.ts`](../../backend/src/modules/driver-online-status/repositories/driver-online-status.repository.ts) | High-speed driver online toggle and heartbeat timestamps. |
+| **Company Management** | `Company`, `CompanyVehicle`, `CompanyPasskey` | [`companies.repository.ts`](../../backend/src/modules/admin-company-management/repositories/companies.repository.ts)<br>[`company-vehicles.repository.ts`](../../backend/src/modules/company-vehicles/repositories/company-vehicles.repository.ts) | Corporate client onboarding, split configuration, fleet asset inventory. |
+| **Company Auth & WebAuthn** | `CompanyPasskey`, `CompanyRefreshToken`, `CompanyLoginLog` | [`company-auth.repository.ts`](../../backend/src/modules/company-auth/repositories/company-auth.repository.ts) | WebAuthn FIDO2 biometric authentication, challenges, and security logs. |
+| **Company Dashboard & Overview** | `Order`, `Trip`, `CompanyVehicle` | [`company-dashboard.repository.ts`](../../backend/src/modules/company-dashboard/repositories/company-dashboard.repository.ts) | Corporate dashboard badge counters, real-time dispatch overview, spending aggregates. |
+| **Commercial Orders** | `Order`, `OrderRoute`, `OrderVehicleRequirement`, `OrderContact`, `OrderFare`, `OrderCancellation`, `OrderRejection` | [`admin-orders.repository.ts`](../../backend/src/modules/admin-orders/repositories/admin-orders.repository.ts)<br>[`company-trip-requests.repository.ts`](../../backend/src/modules/company-trip-requests/repositories/company-trip-requests.repository.ts) | B2B demand intake, route validation, fare confirmation, dispatch matching. |
+| **Trip Execution & Fleet Dispatch** | `Trip`, `TripRoute`, `TripContact`, `TripExecution`, `TripClosure` | [`driver-trips.repository.ts`](../../backend/src/modules/driver-trips/repositories/driver-trips.repository.ts)<br>[`admin-telemetry.repository.ts`](../../backend/src/modules/admin-telemetry/repositories/admin-telemetry.repository.ts) | Driver dispatch lifecycle, start/close selfies, drop OTP verification, live tracking. |
+| **Vehicle Emergency Replacement** | `Trip`, `OrderVehicleRequirement`, `CompanyVehicle` | [`admin-vehicle-replacement.repository.ts`](../../backend/src/modules/admin-telemetry/repositories/admin-vehicle-replacement.repository.ts) | Atomic vehicle swap transactions during mid-trip breakdowns. |
+| **Incident Care & Recovery** | `Concern` | [`admin-recovery.repository.ts`](../../backend/src/modules/admin-recovery/repositories/admin-recovery.repository.ts) | Driver emergency alerts, breakdown triage, operational incident resolution. |
+| **In-Transit Expenses** | `TripExpense`, `TripExpenseReceiptUpload` | [`admin-expenses.repository.ts`](../../backend/src/modules/admin-expenses/repositories/admin-expenses.repository.ts) | Fuel and toll receipt audit, reviewer approval, reimbursement claims. |
+| **Corporate Billing** | `Statement`, `StatementLineItem` | [`admin-statements.repository.ts`](../../backend/src/modules/admin-statements/repositories/admin-statements.repository.ts) | Monthly corporate billing statements, two-person SoD audit, UTR settlement. |
+| **Driver Wallet & Payouts** | `DriverPayoutBatch`, `DriverPayoutBatchItem`, `TripCommercial` | [`driver-wallet.repository.ts`](../../backend/src/modules/driver-wallet/repositories/driver-wallet.repository.ts) | Driver wallet credits, batch settlement generation, idempotency locks. |
+| **Executive Reports & Analytics** | `Trip`, `Order`, `Driver`, `TripCommercial` | [`admin-reports.repository.ts`](../../backend/src/modules/admin-reports/repositories/admin-reports.repository.ts) | Multi-dimensional KPI reporting (trips, orders, driver delays, billing disputes). |
 
 ---
 
@@ -1266,7 +1268,7 @@ Every model in the Prisma schema connects cleanly to a dedicated domain reposito
 
 ## Document Verification & Author Sign-Off
 
-This document accurately reflects the complete, production-grade database schema of the **HireD Logistics Platform** as defined in [`CodeCrew/backend/prisma/schema.prisma`](file:///c:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/prisma/schema.prisma) and executed across the production PostgreSQL migrations.
+This document accurately reflects the complete, production-grade database schema of the **HireD Logistics Platform** as defined in [`CodeCrew/backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) and executed across the production PostgreSQL migrations.
 
 **Author:** CodeCrew Senior Technical Writer & Documentation Organizer  
 **Reviewed By:** Principal Systems Architect & Lead Database Administrator  

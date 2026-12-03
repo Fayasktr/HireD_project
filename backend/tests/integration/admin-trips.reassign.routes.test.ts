@@ -10,12 +10,12 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createAdminOrdersModule } from '../../src/modules/admin-orders/index.js';
-import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository.js';
+import { createApp } from '../../src/app';
+import { createAdminOrdersModule } from '../../src/modules/admin-orders/index';
+import { InMemoryAdminOrdersRepository } from '../helpers/in-memory-admin-orders.repository';
 import {
   AdminTripEntity,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
 
 describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () => {
   let repo: InMemoryAdminOrdersRepository;
@@ -278,7 +278,7 @@ describe('Admin Trips Reassign Route Integration Tests (ADM-019 / US-042)', () =
 
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('BAD_REQUEST');
-      expect(res.body.error.message).toBe('Replacement driver has a conflicting scheduled trip within the 3-hour window');
+      expect(res.body.error.message).toBe('Replacement driver has a trip commitment with a late or unknown pickup arrival; confirm the dispatch override');
     });
 
     it('rejects reassignment if driver is marked unavailable on scheduled date with 400', async () => {

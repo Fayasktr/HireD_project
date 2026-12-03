@@ -9,6 +9,9 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { vi } from 'vitest';
+import { ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { calculateClientFare } from '../../src/shared/pricing/client-fare-calculator';
 import {
   AdminCompanySummaryDto,
   AdminOrderDetailCompanyDto,
@@ -17,8 +20,11 @@ import {
   AdminOrderEntity,
   AdminTripEntity,
   BackdatedTripRecord,
+  BackdatedReviewItemDto,
+  CreateBackdatedTripDto,
   AcceptOrderRepoInput,
   AdjustFareRepoInput,
+  UpdateOrderRepoInput,
   CountTriageOrdersParams,
   CreateAdminOrderRepoInput,
   CreateDirectTripDto,
@@ -32,6 +38,7 @@ import {
   OrderAnalyticsCounts,
   OrderAnalyticsRange,
   OrderAttemptTreeDbRecord,
+  OrderEstimateContextRecord,
   OrderRecoveryTreeDbRecord,
   OrderRecoveryTreeDbTripRecord,
   RegenerateOrderOtpRepoInput,
@@ -52,13 +59,24 @@ import {
   SuggestedDriverDto,
   TriageCompanySummaryDto,
   TriageOrderEntity,
-} from '../../src/modules/admin-orders/types/admin-orders.types.js';
+} from '../../src/modules/admin-orders/types/admin-orders.types';
 
 export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
   private companies = new Map<string, AdminCompanySummaryDto>();
   private orders = new Map<string, AdminOrderEntity>();
   private orderTrips = new Map<string, { id?: string; code?: string; status: string; driverId?: string; driverName?: string }>();
   private trips = new Map<string, AdminTripEntity>();
+  private readonly backdatedReviews = new Map<string, BackdatedReviewItemDto>();
+  private readonly creditLimits = new Map<string, number>();
+  private readonly reservedCredit = new Map<string, number>();
+  readonly reviewerAdminIds = new Set<string>();
+  readonly creditHoldNotifications: Array<{ companyId: string; orderCode: string; estimatedCharge: number; availableCredit: number }> = [];
+
+  // Trip edit tests provide the persistence and transaction behavior they exercise.
+  readonly findPreStartTripById = vi.fn<IAdminOrdersRepository['findPreStartTripById']>().mockResolvedValue(null);
+  readonly applyPreStartTripEdit = vi.fn<IAdminOrdersRepository['applyPreStartTripEdit']>().mockRejectedValue(new NotFoundError('Trip'));
+  readonly findTripForAmountEdit = vi.fn<IAdminOrdersRepository['findTripForAmountEdit']>().mockResolvedValue(null);
+  readonly applyTripAmountEdit = vi.fn<IAdminOrdersRepository['applyTripAmountEdit']>().mockRejectedValue(new NotFoundError('Trip'));
   private attemptTreeRecords = new Map<string, OrderAttemptTreeDbRecord>();
   private recoveryTreeRecords = new Map<string, OrderRecoveryTreeDbRecord>();
   private splitPayoutRecords = new Map<string, OrderSplitPayoutDbRecord>();
@@ -69,9 +87,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
+    driverType?: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+    salaryPayoutPercent?: number | null;
     zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
+    vehicleTypes?: string[];
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
@@ -81,8 +102,11 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
       requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     }>;
-    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+    regionIds?: string[];
+    trips?: DispatchCandidateDriverDto['activeTrips'];
   }>();
+  private clientPriceCharts = new Map<string, NonNullable<OrderEstimateContextRecord['clientChart']>>();
+  private activeDriverPayoutChart: OrderEstimateContextRecord['driverChart'] = null;
   private detailedTrips = new Map<string, {
     id: string;
     code: string;
@@ -165,9 +189,12 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     fullName: string;
     phone: string;
     status: string;
+    driverType?: 'SALARIED' | 'COMMISSION' | 'OUTSOURCED';
+    salaryPayoutPercent?: number | null;
     zone?: string | null;
     locality?: string | null;
     vehicleType?: string | null;
+    vehicleTypes?: string[];
     vehicleNumber?: string | null;
     vehicleModel?: string | null;
     unavailableDates?: (Date | string)[];
@@ -177,9 +204,113 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       responseStatus: 'NOT_MARKED' | 'YES' | 'NO';
       requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     }>;
-    trips?: Array<{ id: string; status: string; scheduledAt: Date }>;
+    regionIds?: string[];
+    trips?: DispatchCandidateDriverDto['activeTrips'];
   }): void {
     this.drivers.set(driver.id, driver);
+  }
+
+  public seedClientPriceChart(chart: NonNullable<OrderEstimateContextRecord['clientChart']>): void {
+    this.clientPriceCharts.set(chart.companyId ?? '__GLOBAL__', chart);
+  }
+
+  public seedDriverPayoutChart(chart: NonNullable<OrderEstimateContextRecord['driverChart']>): void {
+    this.activeDriverPayoutChart = chart;
+  }
+
+  public seedCreditLimit(companyId: string, limit: number): void {
+    this.creditLimits.set(companyId, limit);
+  }
+
+  public async checkCompanyCredit(companyId: string, distanceKm: number | null, amount?: number | null) {
+    const estimatedCharge = amount != null && amount > 0
+      ? amount
+      : await this.estimateOrderClientCharge(companyId, distanceKm);
+    const limit = this.creditLimits.get(companyId) ?? 0;
+    const availableCredit = limit - (this.reservedCredit.get(companyId) ?? 0);
+    return { estimatedCharge, availableCredit, exceedsCredit: limit > 0 && estimatedCharge > availableCredit };
+  }
+
+  public async reserveCompanyCredit(companyId: string, amount: number): Promise<void> {
+    if (!this.creditLimits.has(companyId)) return;
+    this.reservedCredit.set(companyId, (this.reservedCredit.get(companyId) ?? 0) + amount);
+  }
+
+  public async notifyCreditHold(companyId: string, orderCode: string, estimatedCharge: number, availableCredit: number): Promise<void> {
+    this.creditHoldNotifications.push({ companyId, orderCode, estimatedCharge, availableCredit });
+  }
+
+  public async decideCreditHoldOrder(
+    orderId: string,
+    input: Parameters<IAdminOrdersRepository['decideCreditHoldOrder']>[1],
+  ): Promise<AdminOrderEntity> {
+    const order = this.orders.get(orderId);
+    if (!order || order.status !== OrderStatus.HELD_FOR_CREDIT_APPROVAL) {
+      throw new ConflictError('Order is no longer held for credit approval');
+    }
+    const props = order.toJSON();
+    const updated = new AdminOrderEntity({
+      ...props,
+      status: input.status,
+      isCreditHeld: input.isCreditHeld,
+      creditHeldReason: input.creditHeldReason,
+      amount: input.fare?.amount ?? order.amount,
+      deliveryOtp: input.deliveryOtp ?? order.deliveryOtp,
+      fareAdjustmentNote: input.fare ? input.fare.fareAdjustmentNote : order.fareAdjustmentNote,
+      fareConfirmedAt: input.fare?.fareConfirmedAt ?? order.fareConfirmedAt,
+      scheduledAt: order.scheduledAt,
+      createdAt: order.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: input.rejectionReason ?? order.rejectionReason,
+      rejectionNotedAt: input.rejectionNotedAt ?? order.rejectionNotedAt,
+    });
+    this.orders.set(orderId, updated);
+    if (input.companyId && input.reserveAmount) await this.reserveCompanyCredit(input.companyId, input.reserveAmount);
+    return updated;
+  }
+
+  public async estimateOrderClientCharge(
+    companyId: string | null,
+    distanceKm: number | null,
+  ): Promise<number> {
+    if (distanceKm == null || distanceKm <= 0) return 0;
+    const chart =
+      (companyId ? this.clientPriceCharts.get(companyId) : undefined) ??
+      this.clientPriceCharts.get('__GLOBAL__');
+    if (!chart) return 0;
+    const calc = calculateClientFare(chart.bands, distanceKm, chart.pricingMode);
+    return calc ? Math.round(calc.estimatedTotal) : 0;
+  }
+
+  public async getOrderFareEstimateContext(
+    orderId: string,
+    driverId?: string,
+  ): Promise<OrderEstimateContextRecord | null> {
+    const order = this.orders.get(orderId);
+    if (!order) return null;
+    const clientChart =
+      (order.companyId ? this.clientPriceCharts.get(order.companyId) : undefined) ??
+      this.clientPriceCharts.get('__GLOBAL__') ??
+      null;
+    const drv = driverId ? this.drivers.get(driverId) : undefined;
+    return {
+      orderId: order.id,
+      companyId: order.companyId || null,
+      distanceKm: order.distanceKm,
+      scheduledAt: order.scheduledAt,
+      storedAmount: order.amount,
+      storedEstimatedAmount: order.estimatedAmount,
+      clientChart,
+      driver: drv
+        ? {
+            id: drv.id,
+            fullName: drv.fullName,
+            driverType: drv.driverType ?? 'COMMISSION',
+            salaryPayoutPercent: drv.salaryPayoutPercent ?? 25,
+          }
+        : null,
+      driverChart: this.activeDriverPayoutChart,
+    };
   }
 
   public seedTrip(trip: AdminTripEntity): void {
@@ -242,6 +373,8 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     this.trips.clear();
     this.attemptTreeRecords.clear();
     this.recoveryTreeRecords.clear();
+    this.clientPriceCharts.clear();
+    this.activeDriverPayoutChart = null;
   }
 
   public async findCompanyById(companyId: string): Promise<AdminCompanySummaryDto | null> {
@@ -256,7 +389,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: data.status,
       source: data.source,
       companyId: data.companyId,
-      tripType: data.tripType,
       pickupAddress: data.pickupAddress,
       pickupLatitude: data.pickupLatitude,
       pickupLongitude: data.pickupLongitude,
@@ -359,6 +491,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
             companyName: rawCompany.companyName,
             contactPerson: rawCompany.contactPerson,
             contactPhone: rawCompany.contactPhone,
+            contactEmail: rawCompany.contactEmail,
           }
         : null;
 
@@ -388,29 +521,54 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: order.status,
         source: order.source,
         companyId: order.companyId,
+        pickupRegionId: order.pickupRegionId,
+        entityType: order.entityType,
+        category: order.category,
+        b2cType: order.b2cType,
+        otpRequired: order.otpRequired,
+        yardRuleRequired: order.yardRuleRequired,
+        workType: order.workType,
+        customChecklistConfig: order.customChecklistConfig,
         company: companySummary,
+        vehicleId: order.vehicleId,
         vehicle: 'vehicle' in order ? (order as unknown as TriageOrderEntity).vehicle : null,
-        tripType: order.tripType,
+        secondaryVehicleId: order.secondaryVehicleId,
+        secondaryVehicle: order.secondaryVehicle,
+        draftVehicleData: order.draftVehicleData,
         pickupAddress: order.pickupAddress,
+        pickupShortName: order.pickupShortName,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
         dropAddress: order.dropAddress,
+        dropShortName: order.dropShortName,
         dropLatitude: order.dropLatitude,
         dropLongitude: order.dropLongitude,
         scheduledAt: order.scheduledAt,
+        scheduledStartAt: order.scheduledStartAt,
+        scheduledEndAt: order.scheduledEndAt,
+        reportingAt: order.reportingAt,
         vehicleNeeded: order.vehicleNeeded,
         automatic: order.automatic,
         isElectric: order.isElectric,
         contactName: order.contactName,
         contactPhone: order.contactPhone,
+        additionalPhones: order.additionalPhones,
+        contactEmail: order.contactEmail,
         notes: order.notes,
         distanceKm: order.distanceKm,
         etaMinutes: order.etaMinutes,
         amount: order.amount,
+        estimatedAmount: order.estimatedAmount,
         fareConfirmedAt: order.fareConfirmedAt,
         fareConfirmedBy: order.fareConfirmedBy,
         fareAdjustmentNote: order.fareAdjustmentNote,
         deliveryOtp: order.deliveryOtp,
+        yardReceiverOtp: order.yardReceiverOtp,
+        b2cLinkOtp: order.b2cLinkOtp,
+        rejectionReason: order.rejectionReason,
+        rejectionNotedAt: order.rejectionNotedAt,
+        isCreditHeld: order.isCreditHeld,
+        creditHeldReason: order.creditHeldReason,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         tripId,
@@ -495,27 +653,50 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: order.status,
         source: order.source,
         companyId: order.companyId,
-        tripType: order.tripType,
+        pickupRegionId: order.pickupRegionId,
+        entityType: order.entityType,
+        category: order.category,
+        b2cType: order.b2cType,
+        otpRequired: order.otpRequired,
+        yardRuleRequired: order.yardRuleRequired,
+        workType: order.workType,
+        customChecklistConfig: order.customChecklistConfig,
         pickupAddress: order.pickupAddress,
+        pickupShortName: order.pickupShortName,
         pickupLatitude: order.pickupLatitude,
         pickupLongitude: order.pickupLongitude,
         dropAddress: order.dropAddress,
+        dropShortName: order.dropShortName,
         dropLatitude: order.dropLatitude,
         dropLongitude: order.dropLongitude,
         scheduledAt: order.scheduledAt,
+        scheduledStartAt: order.scheduledStartAt,
+        scheduledEndAt: order.scheduledEndAt,
+        reportingAt: order.reportingAt,
+        vehicleId: order.vehicleId,
+        secondaryVehicleId: order.secondaryVehicleId,
+        secondaryVehicle: order.secondaryVehicle,
+        draftVehicleData: order.draftVehicleData,
         vehicleNeeded: order.vehicleNeeded,
         automatic: order.automatic,
         isElectric: order.isElectric,
         contactName: order.contactName,
         contactPhone: order.contactPhone,
+        additionalPhones: order.additionalPhones,
+        contactEmail: order.contactEmail,
         notes: order.notes,
         distanceKm: order.distanceKm,
         etaMinutes: order.etaMinutes,
         amount: order.amount,
+        estimatedAmount: order.estimatedAmount,
         fareConfirmedAt: order.fareConfirmedAt,
         fareConfirmedBy: order.fareConfirmedBy,
         fareAdjustmentNote: order.fareAdjustmentNote,
         deliveryOtp: order.deliveryOtp,
+        yardReceiverOtp: order.yardReceiverOtp,
+        b2cLinkOtp: order.b2cLinkOtp,
+        isCreditHeld: order.isCreditHeld,
+        creditHeldReason: order.creditHeldReason,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         company: order.company ?? companyDto,
@@ -536,27 +717,50 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: order.status,
       source: order.source,
       companyId: order.companyId,
-      tripType: order.tripType,
+      pickupRegionId: order.pickupRegionId,
+      entityType: order.entityType,
+      category: order.category,
+      b2cType: order.b2cType,
+      otpRequired: order.otpRequired,
+      yardRuleRequired: order.yardRuleRequired,
+      workType: order.workType,
+      customChecklistConfig: order.customChecklistConfig,
       pickupAddress: order.pickupAddress,
+      pickupShortName: order.pickupShortName,
       pickupLatitude: order.pickupLatitude,
       pickupLongitude: order.pickupLongitude,
       dropAddress: order.dropAddress,
+      dropShortName: order.dropShortName,
       dropLatitude: order.dropLatitude,
       dropLongitude: order.dropLongitude,
       scheduledAt: order.scheduledAt,
+      scheduledStartAt: order.scheduledStartAt,
+      scheduledEndAt: order.scheduledEndAt,
+      reportingAt: order.reportingAt,
+      vehicleId: order.vehicleId,
+      secondaryVehicleId: order.secondaryVehicleId,
+      secondaryVehicle: order.secondaryVehicle,
+      draftVehicleData: order.draftVehicleData,
       vehicleNeeded: order.vehicleNeeded,
       automatic: order.automatic,
       isElectric: order.isElectric,
       contactName: order.contactName,
       contactPhone: order.contactPhone,
+      additionalPhones: order.additionalPhones,
+      contactEmail: order.contactEmail,
       notes: order.notes,
       distanceKm: order.distanceKm,
       etaMinutes: order.etaMinutes,
       amount: order.amount,
+      estimatedAmount: order.estimatedAmount,
       fareConfirmedAt: order.fareConfirmedAt,
       fareConfirmedBy: order.fareConfirmedBy,
       fareAdjustmentNote: order.fareAdjustmentNote,
       deliveryOtp: order.deliveryOtp,
+      yardReceiverOtp: order.yardReceiverOtp,
+      b2cLinkOtp: order.b2cLinkOtp,
+      isCreditHeld: order.isCreditHeld,
+      creditHeldReason: order.creditHeldReason,
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
       company: companyDto,
@@ -568,6 +772,49 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async findOrderById(orderId: string): Promise<AdminOrderEntity | null> {
     return this.orders.get(orderId) ?? null;
+  }
+
+  public async updateOrder(orderId: string, data: UpdateOrderRepoInput): Promise<AdminOrderEntity> {
+    const existing = this.orders.get(orderId);
+    if (!existing) {
+      throw new Error(`Order ${orderId} not found in in-memory repository`);
+    }
+
+    const updated = new AdminOrderEntity({
+      id: existing.id,
+      code: existing.code,
+      status: existing.status,
+      source: existing.source,
+      companyId: existing.companyId,
+      pickupRegionId: data.pickupRegionId ?? existing.pickupRegionId,
+      pickupAddress: data.pickupAddress ?? existing.pickupAddress,
+      pickupLatitude: data.pickupLatitude ?? existing.pickupLatitude,
+      pickupLongitude: data.pickupLongitude ?? existing.pickupLongitude,
+      dropAddress: data.dropAddress ?? existing.dropAddress,
+      dropLatitude: data.dropLatitude ?? existing.dropLatitude,
+      dropLongitude: data.dropLongitude ?? existing.dropLongitude,
+      scheduledAt: data.scheduledAt ?? existing.scheduledAt,
+      vehicleNeeded: data.vehicleNeeded ?? existing.vehicleNeeded,
+      automatic: data.automatic ?? existing.automatic,
+      isElectric: data.isElectric ?? existing.isElectric,
+      contactName: data.contactName ?? existing.contactName,
+      contactPhone: data.contactPhone ?? existing.contactPhone,
+      notes: data.notes !== undefined ? data.notes : existing.notes,
+      distanceKm: data.distanceKm ?? existing.distanceKm,
+      etaMinutes: data.etaMinutes ?? existing.etaMinutes,
+      amount: existing.amount,
+      fareConfirmedAt: existing.fareConfirmedAt,
+      fareConfirmedBy: existing.fareConfirmedBy,
+      fareAdjustmentNote: existing.fareAdjustmentNote,
+      deliveryOtp: existing.deliveryOtp,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+      rejectionReason: existing.rejectionReason,
+      rejectionNotedAt: existing.rejectionNotedAt,
+    });
+
+    this.orders.set(orderId, updated);
+    return updated;
   }
 
   public async acceptOrder(orderId: string, data: AcceptOrderRepoInput): Promise<AdminOrderEntity> {
@@ -582,7 +829,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: data.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -625,7 +871,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: data.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -668,7 +913,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: existing.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -701,6 +945,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
   public async findMatchingDriversForOrder(params: {
     vehicleNeeded: string;
+    secondaryVehicleType?: string | null;
     scheduledAt: Date | null;
     pickupLatitude?: number | null;
     pickupLongitude?: number | null;
@@ -712,20 +957,31 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
 
     const matchedDrivers: SuggestedDriverDto[] = [];
 
+    const matchesCapability = (capabilities: string[], requiredType: string) => {
+      const reqLower = requiredType.trim().toLowerCase();
+      if (!reqLower) return false;
+      return capabilities.some((cap) => {
+        const capLower = cap.trim().toLowerCase();
+        return capLower.length > 0 && (capLower.includes(reqLower) || reqLower.includes(capLower));
+      });
+    };
+
     for (const driver of allDrivers) {
       if (driver.status !== 'ACTIVE') {
         continue;
       }
 
-      // 1. Vehicle matching
-      const driverVehicle = (driver.vehicleType || '').trim().toLowerCase();
-      const orderVehicle = (params.vehicleNeeded || '').trim().toLowerCase();
-      const vehicleMatches =
-        driverVehicle.length > 0 &&
-        orderVehicle.length > 0 &&
-        (driverVehicle.includes(orderVehicle) || orderVehicle.includes(driverVehicle));
+      // 1. Vehicle matching (including secondary vehicle when present)
+      const capabilities = driver.vehicleTypes?.length
+        ? driver.vehicleTypes
+        : driver.vehicleType
+          ? [driver.vehicleType]
+          : [];
+      const primaryMatches = matchesCapability(capabilities, params.vehicleNeeded || '');
+      const secondaryMatches = !params.secondaryVehicleType?.trim()
+        || matchesCapability(capabilities, params.secondaryVehicleType);
 
-      if (!vehicleMatches) {
+      if (!primaryMatches || !secondaryMatches) {
         continue;
       }
 
@@ -788,7 +1044,7 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     return matchedDrivers;
   }
 
-  public async findDriverForDispatch(driverId: string): Promise<DispatchCandidateDriverDto | null> {
+  public async findDriverForDispatch(driverId: string, forDate?: Date): Promise<DispatchCandidateDriverDto | null> {
     const driver = this.drivers.get(driverId);
     if (!driver) {
       return null;
@@ -817,9 +1073,24 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       vehicleNumber: driver.vehicleNumber ?? null,
       status: driver.status,
       unavailableDates: unavail,
-      leaveRequests: driver.leaveRequests ?? [],
+      leaveRequests: forDate ? (driver.leaveRequests ?? []).filter((leave) => {
+        const date = leave.forDate instanceof Date ? leave.forDate.toISOString() : leave.forDate;
+        return date.slice(0, 10) === forDate.toISOString().slice(0, 10);
+      }) : [],
       activeTrips: trips,
+      regionIds: driver.regionIds,
     };
+  }
+
+  public async listCandidateDrivers(filter: { forDate: Date; regionId?: string; regionIds?: string[] }): Promise<DispatchCandidateDriverDto[]> {
+    const result: DispatchCandidateDriverDto[] = [];
+    for (const driver of this.drivers.values()) {
+      if (filter.regionId && !driver.regionIds?.includes(filter.regionId)) continue;
+      if (filter.regionIds && !driver.regionIds?.some((id) => filter.regionIds?.includes(id))) continue;
+      const candidate = await this.findDriverForDispatch(driver.id, filter.forDate);
+      if (candidate) result.push(candidate);
+    }
+    return result;
   }
 
   public async atomicDispatchOrder(
@@ -850,7 +1121,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: OrderStatus.ASSIGNED,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -866,10 +1136,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       notes: existing.notes,
       distanceKm: existing.distanceKm,
       etaMinutes: existing.etaMinutes,
-      amount: existing.amount,
-      fareConfirmedAt: existing.fareConfirmedAt,
+      amount: input.fareUpdate?.amount ?? input.acceptance?.amount ?? existing.amount,
+      fareConfirmedAt: input.fareUpdate?.fareConfirmedAt ?? input.acceptance?.fareConfirmedAt ?? existing.fareConfirmedAt,
       fareConfirmedBy: existing.fareConfirmedBy,
-      fareAdjustmentNote: existing.fareAdjustmentNote,
+      fareAdjustmentNote: input.fareUpdate?.fareAdjustmentNote ?? input.acceptance?.fareAdjustmentNote ?? existing.fareAdjustmentNote,
       deliveryOtp,
       createdAt: existing.createdAt,
       updatedAt: new Date(),
@@ -1188,7 +1458,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: existing.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -1384,7 +1653,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
       status: existing.status,
       source: existing.source,
       companyId: existing.companyId,
-      tripType: existing.tripType,
       pickupAddress: existing.pickupAddress,
       pickupLatitude: existing.pickupLatitude,
       pickupLongitude: existing.pickupLongitude,
@@ -1478,7 +1746,6 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
         status: existingOrder.status,
         source: existingOrder.source,
         companyId: existingOrder.companyId,
-        tripType: existingOrder.tripType,
         pickupAddress: existingOrder.pickupAddress,
         pickupLatitude: existingOrder.pickupLatitude,
         pickupLongitude: existingOrder.pickupLongitude,
@@ -1661,15 +1928,67 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     };
   }
 
+  public async createBackdatedTrip(dto: CreateBackdatedTripDto, creatorAdminId: string): Promise<BackdatedReviewItemDto> {
+    const driver = this.drivers.get(dto.driverId);
+    if (!driver) throw new NotFoundError('Driver', dto.driverId);
+    const id = randomUUID();
+    const scheduledAt = new Date(dto.scheduledAt);
+    const code = `OFF-${id}`;
+    const trip = new AdminTripEntity({
+      id, code, driverId: driver.id, orderId: null, status: 'CLOSED',
+      scheduledAt, pickupRegionId: dto.pickupRegionId, isBackdated: true, creatorAdminId,
+    });
+    const review: BackdatedReviewItemDto = {
+      id, code, status: trip.status, isBackdated: true, manualEvidence: true, reviewStatus: 'PENDING_REVIEW',
+      creatorAdminId, backdatedApprovedById: null, backdatedRejectedById: null,
+      justification: dto.justification, rejectionReason: null, evidencePhotos: dto.evidencePhotos ?? [],
+      scheduledAt: scheduledAt.toISOString(), startOdometerReading: dto.startOdometerReading,
+      endOdometerReading: dto.endOdometerReading,
+      odometerDistanceKm: Number((dto.endOdometerReading - dto.startOdometerReading).toFixed(2)),
+      vehicleNeeded: dto.vehicleNeeded, driver: { id: driver.id, driverCode: driver.driverCode, fullName: driver.fullName },
+      createdAt: new Date().toISOString(),
+    };
+    this.trips.set(id, trip);
+    this.backdatedReviews.set(id, review);
+    return review;
+  }
+
+  public async findPendingBackdatedReviews(page: number, limit: number, regionIds?: string[]) {
+    const items = [...this.backdatedReviews.values()].filter((review) => {
+      const regionId = this.trips.get(review.id)?.pickupRegionId;
+      return review.reviewStatus === 'PENDING_REVIEW' && (!regionIds || (regionId && regionIds.includes(regionId)));
+    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return { items: items.slice((page - 1) * limit, page * limit), total: items.length };
+  }
+
+  public async findReviewerAdminUserIds(excludeAdminId: string): Promise<string[]> {
+    return [...this.reviewerAdminIds].filter((id) => id !== excludeAdminId);
+  }
+
+  public async rejectBackdatedTrip(id: string, reviewerStaffId: string, reason: string): Promise<BackdatedTripRecord> {
+    const trip = await this.findDirectTripById(id);
+    if (!trip) throw new NotFoundError('Trip', id);
+    const review = this.backdatedReviews.get(id);
+    if (review) {
+      this.backdatedReviews.set(id, {
+        ...review, reviewStatus: 'REJECTED', backdatedRejectedById: reviewerStaffId, rejectionReason: reason,
+      });
+    }
+    return { ...trip, backdatedRejectedById: reviewerStaffId, backdatedRejectionReason: reason };
+  }
+
   public async findDirectTripById(id: string): Promise<BackdatedTripRecord | null> {
     const trip = this.trips.get(id);
     if (!trip) return null;
+    const review = this.backdatedReviews.get(id);
     return {
       id: trip.id,
       code: trip.code,
       isBackdated: trip.isBackdated,
       creatorAdminId: trip.creatorAdminId,
       backdatedApprovedById: trip.backdatedApprovedById,
+      backdatedRejectedById: review?.backdatedRejectedById,
+      backdatedRejectionReason: review?.rejectionReason,
     };
   }
 
@@ -1677,6 +1996,10 @@ export class InMemoryAdminOrdersRepository implements IAdminOrdersRepository {
     const trip = this.trips.get(tripId);
     if (trip) {
       (trip as any).tripProps.backdatedApprovedById = approverAdminId;
+    }
+    const review = this.backdatedReviews.get(tripId);
+    if (review) {
+      this.backdatedReviews.set(tripId, { ...review, reviewStatus: 'APPROVED', backdatedApprovedById: approverAdminId });
     }
     return {
       id: tripId,

@@ -1,6 +1,7 @@
 import 'package:driver_app/config/theme/app_colors.dart';
 import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
+import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/onboardings/domain/entities/driver_document_type.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_document_group.dart';
@@ -9,8 +10,10 @@ import 'package:driver_app/features/profile/presentation/controllers/profile_doc
 import 'package:driver_app/features/profile/presentation/controllers/profile_load_phase.dart';
 import 'package:driver_app/features/profile/presentation/pages/view_document_screen.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_state_views.dart';
+import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:driver_app/shared/widgets/app_status_badge.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Profile → Documents list. Matches HireD documents checklist UI.
 class DriverDocumentsScreen extends StatefulWidget {
@@ -196,7 +199,7 @@ class _LoadedDocuments extends StatelessWidget {
             child: LinearProgressIndicator(
               minHeight: 2,
               color: AppColors.primary,
-              backgroundColor: AppColors.brandLight,
+              backgroundColor: AppColors.surfaceAlt,
             ),
           ),
       ],
@@ -211,31 +214,27 @@ class _InfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.brandLight,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        border: Border.all(color: AppColors.borderBrand),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.space12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.primary,
-              size: AppDimensions.iconSm,
+    return AppSurfaceCard(
+      color: AppColors.infoLight,
+      borderColor: AppColors.infoBorder,
+      elevated: false,
+      padding: const EdgeInsets.all(AppDimensions.space12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            color: AppColors.infoText,
+            size: AppDimensions.iconSm,
+          ),
+          const SizedBox(width: AppDimensions.space8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.bodySmall(color: AppColors.infoText),
             ),
-            const SizedBox(width: AppDimensions.space8),
-            Expanded(
-              child: Text(
-                text,
-                style: AppTextStyles.bodySmall(color: AppColors.onPrimaryFixed),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -265,89 +264,63 @@ class _DocumentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final preview = group.previewSide;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.space12),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: preview != null &&
-                        preview.isViewable &&
-                        preview.isImage
-                    ? Image.network(
-                        preview.viewUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            _ThumbFallback(icon: _icon),
-                      )
-                    : _ThumbFallback(icon: _icon),
-              ),
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(AppDimensions.space12),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+            child: SizedBox(
+              width: AppDimensions.iconTileSize,
+              height: AppDimensions.iconTileSize,
+              child: preview != null &&
+                      preview.isViewable &&
+                      preview.isImage
+                  ? Image.network(
+                      preview.viewUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          _ThumbFallback(icon: _icon),
+                    )
+                  : _ThumbFallback(icon: _icon),
             ),
-            const SizedBox(width: AppDimensions.space12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    group.displayName,
-                    style: AppTextStyles.bodyLarge(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.space4),
-                  _StatusLine(group: group),
-                  if (group.rejectionReason != null) ...[
-                    const SizedBox(height: AppDimensions.space4),
-                    Text(
-                      group.rejectionReason!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.caption(color: AppColors.errorText),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (onAction != null) ...[
-              const SizedBox(width: AppDimensions.space8),
-              FilledButton(
-                onPressed: onAction,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
-                  // AppTheme uses Size.fromHeight (infinite width) for full-bleed
-                  // CTAs; override so this in-row action can lay out in a Row.
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.space12,
-                    vertical: AppDimensions.space8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                  ),
-                ),
-                child: Text(
-                  actionLabel,
-                  style: AppTextStyles.buttonMedium(
-                    color: AppColors.onPrimary,
+          ),
+          const SizedBox(width: AppDimensions.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  group.displayName,
+                  style: AppTextStyles.bodyLarge(
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: AppDimensions.space4),
+                _StatusLine(group: group),
+                if (group.rejectionReason != null) ...[
+                  const SizedBox(height: AppDimensions.space4),
+                  Text(
+                    group.rejectionReason!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption(color: AppColors.errorText),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (onAction != null) ...[
+            const SizedBox(width: AppDimensions.space8),
+            AppButton(
+              label: actionLabel,
+              compact: true,
+              expand: false,
+              onPressed: onAction,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -361,7 +334,7 @@ class _ThumbFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppColors.brandLight,
+      color: AppColors.surfaceSelected,
       child: Icon(icon, color: AppColors.primary, size: AppDimensions.iconMd),
     );
   }
@@ -375,59 +348,45 @@ class _StatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = group.status;
-    final (icon, color, label) = switch (status) {
+    final (tone, icon, label) = switch (status) {
       DocumentChecklistStatus.approved => (
-          Icons.check_circle_rounded,
-          AppColors.successText,
+          AppStatusTone.success,
+          Icons.check_circle_outline_rounded,
           _uploadedLabel(group),
         ),
       DocumentChecklistStatus.uploaded => (
+          AppStatusTone.success,
           Icons.check_circle_outline_rounded,
-          AppColors.successText,
           _uploadedLabel(group),
         ),
       DocumentChecklistStatus.reUploaded => (
+          AppStatusTone.success,
           Icons.check_circle_outline_rounded,
-          AppColors.successText,
           status.label,
         ),
       DocumentChecklistStatus.pendingReview => (
+          AppStatusTone.warning,
           Icons.hourglass_top_rounded,
-          AppColors.warningText,
           status.label,
         ),
       DocumentChecklistStatus.pendingUpload => (
+          AppStatusTone.warning,
           Icons.hourglass_top_rounded,
-          AppColors.warningText,
           status.label,
         ),
       DocumentChecklistStatus.rejected => (
+          AppStatusTone.error,
           Icons.error_outline_rounded,
-          AppColors.errorText,
           status.label,
         ),
       DocumentChecklistStatus.missing => (
+          AppStatusTone.neutral,
           Icons.radio_button_unchecked,
-          AppColors.textMuted,
           status.label,
         ),
     };
 
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: AppDimensions.space4),
-        Flexible(
-          child: Text(
-            label,
-            style: AppTextStyles.caption(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
+    return AppStatusBadge(label: label, tone: tone, icon: icon);
   }
 
   String _uploadedLabel(DriverDocumentGroup group) {
@@ -450,68 +409,61 @@ class _VerificationStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.space16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.verified_rounded,
-                  color: AppColors.primary,
-                  size: AppDimensions.iconMd,
+    return AppSurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.verified_outlined,
+                color: AppColors.primary,
+                size: AppDimensions.iconMd,
+              ),
+              const SizedBox(width: AppDimensions.space8),
+              Expanded(
+                child: Text(
+                  ProfileStrings.documentsVerificationStatus,
+                  style: AppTextStyles.bodyLarge(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                const SizedBox(width: AppDimensions.space8),
-                Expanded(
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.radiusPill),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.space12,
+                    vertical: AppDimensions.space6,
+                  ),
                   child: Text(
-                    ProfileStrings.documentsVerificationStatus,
-                    style: AppTextStyles.bodyLarge(
-                      color: AppColors.textPrimary,
+                    ProfileStrings.documentsActiveCount(approved, total),
+                    style: AppTextStyles.caption(
+                      color: AppColors.onPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.space12,
-                      vertical: AppDimensions.space6,
-                    ),
-                    child: Text(
-                      ProfileStrings.documentsActiveCount(approved, total),
-                      style: AppTextStyles.caption(
-                        color: AppColors.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.space12),
-            ClipRRect(
-              borderRadius:
-                  BorderRadius.circular(AppDimensions.progressBarRadius),
-              child: LinearProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                minHeight: 8,
-                backgroundColor: AppColors.brandLight,
-                color: AppColors.primary,
               ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.space12),
+          ClipRRect(
+            borderRadius:
+                BorderRadius.circular(AppDimensions.progressBarRadius),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: AppDimensions.progressBarHeight,
+              backgroundColor: AppColors.surfaceAlt,
+              color: AppColors.primary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

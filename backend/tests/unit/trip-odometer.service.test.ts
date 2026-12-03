@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error.js';
-import { ITripOdometerRepository } from '../../src/modules/trip-odometer/repositories/trip-odometer.repository.js';
-import { TripOdometerService } from '../../src/modules/trip-odometer/services/trip-odometer.service.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../src/shared/errors/app.error';
+import { ITripOdometerRepository } from '../../src/modules/trip-odometer/repositories/trip-odometer.repository';
+import { TripOdometerService } from '../../src/modules/trip-odometer/services/trip-odometer.service';
 import { TripPayoutStatus } from '@prisma/client';
 
 describe('TripOdometerService Unit Tests', () => {
@@ -23,6 +23,7 @@ describe('TripOdometerService Unit Tests', () => {
       saveDriverExplanation: vi.fn(),
       listDiscrepancies: vi.fn(),
       resolveDiscrepancy: vi.fn(),
+      findRelevantAdminAndAccountsUserIds: vi.fn().mockResolvedValue([]),
       updateTripCommercialPayoutStatus: vi.fn(),
     };
     service = new TripOdometerService(repository);
@@ -249,7 +250,7 @@ describe('TripOdometerService Unit Tests', () => {
   });
 
   describe('resolveDiscrepancy', () => {
-    it('resolves discrepancy with ACCEPT and releases payout to CREDITED', async () => {
+    it('resolves discrepancy with ACCEPT through the repository', async () => {
       (repository.findVerificationByTripId as any).mockResolvedValue({
         id: 'odo-uuid-1',
         tripId: 'trip-uuid-1',
@@ -274,9 +275,9 @@ describe('TripOdometerService Unit Tests', () => {
       });
 
       expect(result.isDiscrepancyHeld).toBe(false);
-      expect(repository.updateTripCommercialPayoutStatus).toHaveBeenCalledWith(
+      expect(repository.resolveDiscrepancy).toHaveBeenCalledWith(
         'trip-uuid-1',
-        TripPayoutStatus.CREDITED
+        expect.objectContaining({ resolvedById: 'admin-1', adjustedDistanceKm: undefined })
       );
     });
 
@@ -307,9 +308,62 @@ describe('TripOdometerService Unit Tests', () => {
       });
 
       expect(result.odometerDistanceKm).toBe(85);
-      expect(repository.updateTripCommercialPayoutStatus).toHaveBeenCalledWith(
+      expect(repository.resolveDiscrepancy).toHaveBeenCalledWith(
         'trip-uuid-1',
-        TripPayoutStatus.CREDITED
+        expect.objectContaining({ adjustedDistanceKm: 85 })
+      );
+    });
+
+    it('notifies relevant regional ADMIN and ACCOUNTS staff when discrepancy is resolved', async () => {
+      const notificationService = { sendToAdmin: vi.fn().mockResolvedValue(undefined) };
+      (repository.findVerificationByTripId as any).mockResolvedValue({
+        id: 'odo-uuid-1',
+        tripId: 'trip-uuid-1',
+        odometerDistanceKm: 100,
+        isDiscrepancyHeld: true,
+      });
+      (repository.resolveDiscrepancy as any).mockResolvedValue({
+        id: 'odo-uuid-1',
+        tripId: 'trip-uuid-1',
+        startOdometerReading: 1000,
+        endOdometerReading: 1085,
+        odometerDistanceKm: 85,
+        isDiscrepancyHeld: false,
+        resolvedById: 'admin-1',
+        resolutionNote: 'Adjusted to GPS',
+        resolvedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      (repository.findTripById as any).mockResolvedValue({
+        id: 'trip-uuid-1',
+        code: 'TRP-901',
+        driverId: 'drv-1',
+        status: 'COMPLETED',
+        pickupRegionId: 'region-blr',
+      });
+      vi.mocked(repository.findRelevantAdminAndAccountsUserIds).mockResolvedValue(['admin-u1', 'acct-u1']);
+
+      const serviceWithNotifications = new TripOdometerService(
+        repository,
+        undefined,
+        undefined,
+        notificationService
+      );
+
+      await serviceWithNotifications.resolveDiscrepancy('admin-1', 'trip-uuid-1', {
+        action: 'ADJUST',
+        adjustedDistanceKm: 85,
+        resolutionNotes: 'Adjusted to GPS',
+      });
+
+      expect(repository.findRelevantAdminAndAccountsUserIds).toHaveBeenCalledWith('region-blr');
+      expect(notificationService.sendToAdmin).toHaveBeenCalledTimes(2);
+      expect(notificationService.sendToAdmin).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'acct-u1',
+          type: 'ODOMETER_DISCREPANCY_RESOLVED',
+        })
       );
     });
   });

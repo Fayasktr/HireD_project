@@ -1,32 +1,41 @@
-/**
- * ==============================================================================
- * Notifications Module Facade & DI Factory
- * File: index.ts
- * ==============================================================================
- */
-
-import {
-  NotificationController,
-} from './controllers/notification.controller.js';
+import { firebaseMessaging } from '@config/firebase.config';
+import { NotificationController } from './controllers/notification.controller';
+import { PrismaAdminDeviceRepository } from './repositories/admin-device.repository';
+import { PrismaCompanyDeviceRepository } from './repositories/company-device.repository';
+import { PrismaDriverDeviceRepository } from './repositories/driver-device.repository';
+import { PrismaNotificationRepository } from './repositories/notification.repository';
 import {
   createAdminNotificationRouter,
   createCompanyNotificationRouter,
   createDriverNotificationRouter,
-} from './routes/notification.routes.js';
-import {
-  notificationService,
-} from './services/notification.service.js';
-import {
-  INotificationService,
-} from './types/notification.types.js';
+} from './routes/notification.routes';
+import { NotificationService } from './services/notification.service';
+import type { INotificationPublisher, INotificationService } from './types/notification.types';
 
-export * from './types/notification.types.js';
-export * from './validations/notification.validation.js';
-export * from './repositories/driver-device.repository.js';
-export * from './repositories/notification.repository.js';
-export * from './services/notification.service.js';
-export * from './controllers/notification.controller.js';
-export * from './routes/notification.routes.js';
+export const notificationService = new NotificationService(
+  new PrismaDriverDeviceRepository(),
+  new PrismaNotificationRepository(),
+  firebaseMessaging,
+  new PrismaCompanyDeviceRepository(),
+  new PrismaAdminDeviceRepository(),
+);
+
+export const noopNotificationService: INotificationPublisher = {
+  async sendToDriver() { return false; },
+  async sendToDrivers() { return 0; },
+  async sendToCompany() { return false; },
+  async sendToAdmin() { return false; },
+};
+
+export * from './types/notification.types';
+export * from './validations/notification.validation';
+export * from './repositories/admin-device.repository';
+export * from './repositories/company-device.repository';
+export * from './repositories/driver-device.repository';
+export * from './repositories/notification.repository';
+export * from './services/notification.service';
+export * from './controllers/notification.controller';
+export * from './routes/notification.routes';
 
 export interface NotificationModule {
   service: INotificationService;

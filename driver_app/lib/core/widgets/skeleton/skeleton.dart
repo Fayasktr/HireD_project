@@ -1,5 +1,5 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wraps skeleton placeholders ([SkeletonBox]) in one shared shimmer sweep.
 ///

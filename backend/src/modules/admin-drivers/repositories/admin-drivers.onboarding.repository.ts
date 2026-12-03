@@ -1,27 +1,29 @@
 import { DriverVerificationStage, Prisma, PrismaClient } from '@prisma/client';
-import { resolveVerificationStage } from '../policies/admin-drivers.verification-stage.policy.js';
+import { resolveVerificationStage } from '../policies/admin-drivers.verification-stage.policy';
 import {
   AdminDriverBankAccountRecord,
   BatchReviewOnboardingSlotDto,
   BatchReviewPersistenceResult,
   DriverDocumentSide,
   DriverDocumentStatus,
-  DriverDocumentType,
   DriverOnboardingInspectionRecord,
   DriverStatus,
   REQUIRED_KYC_SLOTS,
   ReviewBankDocumentDto,
-} from '../types/admin-drivers.types.js';
-import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error.js';
+} from '../types/admin-drivers.types';
+import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { KYC_DOCUMENT_TYPES } from '../types/admin-drivers.constants.types';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
-} from '@shared/driver-bank/index.js';
+} from '@shared/driver-bank/index';
 import {
+  driverPreferredZonesInclude,
   driverUserInclude,
+  mapDriverPreferredZones,
   mapToDriverDocumentEntity,
   mapToDriverEntity,
-} from './admin-drivers.repository.mapper.js';
+} from './admin-drivers.repository.mapper';
 
 // onboarding inspection and batch document review repository helpers
 export class AdminDriversOnboardingRepository {
@@ -38,6 +40,7 @@ export class AdminDriversOnboardingRepository {
       where: { id: driverId },
       include: {
         ...driverUserInclude,
+        ...driverPreferredZonesInclude,
         bankAccount: {
           select: {
             accountHolderName: true,
@@ -61,7 +64,7 @@ export class AdminDriversOnboardingRepository {
 
     const driver = mapToDriverEntity(record);
     const documents = (record.documents || [])
-      .filter((doc: any) => Object.values(DriverDocumentType).includes(doc.documentType))
+      .filter((doc: any) => (KYC_DOCUMENT_TYPES as readonly string[]).includes(doc.documentType))
       .map((doc: any) => mapToDriverDocumentEntity(doc));
     const passbook = record.documents?.find(
       (doc: any) => doc.documentType === 'PASSBOOK' && doc.side === 'SINGLE'
@@ -71,6 +74,7 @@ export class AdminDriversOnboardingRepository {
 
     return {
       driver,
+      preferredZones: mapDriverPreferredZones(record),
       documents,
       bankAccount: bank
         ? {

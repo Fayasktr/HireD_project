@@ -56,7 +56,7 @@ Exposes infrastructure liveness/readiness probes and administrative support cont
 **Operation ID:** `replaceSupportContacts`  
 **Summary:** Replace global support contact values (Admin / Super Admin)  
 
-**Authentication:** BearerAuth
+**Authentication:** AdminBearerAuth
 
 #### Request Body
 
@@ -75,9 +75,9 @@ Content-Type: `application/json`
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
 | `200` | Support contacts replaced successfully | `SupportContactResponse` |
-| `400` |  | None |
-| `401` |  | None |
-| `403` |  | None |
+| `400` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `401` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `403` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
 
 **Example Success Response (`200`):**
 

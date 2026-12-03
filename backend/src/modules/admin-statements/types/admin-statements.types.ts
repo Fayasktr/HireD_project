@@ -1,3 +1,4 @@
+import type { AdjustStatementDto } from '../validations/admin-statements.validation';
 /**
  * ==============================================================================
  * Admin Statements Module Types & Contracts (EPIC-16: ADM-035 to ADM-039)
@@ -6,13 +7,16 @@
  * ==============================================================================
  */
 
+import { StatementStatus } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 
 // ------------------------------------------------------------------------------
 // Enums & Literals
 // ------------------------------------------------------------------------------
 
-export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED' | 'PAID';
+export { StatementStatus };
+
+export const EXPORT_FORMATS = ['pdf', 'csv', 'excel', 'xlsx'] as const;
 
 export type VerificationAction = 'APPROVE' | 'REJECT';
 
@@ -32,6 +36,10 @@ export interface StatementEntity {
   tripsCount: number;
   creatorAdminId: string | null;
   firstApproverAdminId?: string | null;
+  invoiceTotal?: number | string | null;
+  creditNoteTotal?: number | string;
+  refundTotal?: number | string;
+  outstandingBalance?: number;
   totalExpenses?: number | string;
   firstVerifiedAt: Date | null;
   verifierAdminId: string | null;
@@ -89,6 +97,8 @@ export interface EligibleTripEntity {
   walletCreditAmount: string | null;
   /** Reviewed odometer distance in km; null when unset */
   odometerDistanceKm?: string | null;
+  /** Pricing mode of the active client price chart */
+  clientPricingMode?: 'EXCESS_KM' | 'PROGRESSIVE' | 'TOTAL_KM';
   /** Active client price chart bands for company/global fallback */
   clientPriceChartBands?: Array<{
     minDistanceKm: number;
@@ -124,8 +134,10 @@ export interface ListStatementsQueryDto {
   companyId?: string;
   month?: string; // "YYYY-MM"
   status?: StatementStatus;
+  regionIds?: string[];
   page?: number;
   limit?: number;
+  requireAllCompanyRegions?: boolean;
 }
 
 export interface StatementIdParamDto {
@@ -179,6 +191,10 @@ export interface StatementSummaryDto {
   verifierAdminId: string | null;
   verifierAdminEmail?: string | null;
   firstApproverAdminId?: string | null;
+  invoiceTotal?: number | string | null;
+  creditNoteTotal?: number | string;
+  refundTotal?: number | string;
+  outstandingBalance?: number;
   totalExpenses?: number | string;
   firstVerifiedAt: string | null;
   secondVerifiedAt: string | null;
@@ -277,6 +293,8 @@ export interface CreateStatementDraftInput {
 }
 
 export interface UpdateStatementStatusInput {
+  approvalRequestId?: string;
+  rejectionReviewerId?: string;
   status: StatementStatus;
   expectedStatus?: StatementStatus;
   expectedUpdatedAt?: Date;
@@ -289,13 +307,14 @@ export interface UpdateStatementStatusInput {
 }
 
 export interface SettleBankPaymentInput {
-  status: 'PAID';
+  status: 'PAID' | 'PUBLISHED';
   utrNumber: string;
   paymentDate: Date;
   bankName: string;
   amountPaid: string;
   settledAt: Date;
   settledByAdminId: string;
+  receiptNotes?: string;
   notes?: string;
 }
 
@@ -329,6 +348,7 @@ export interface StatementDetailWithRelations extends StatementEntity {
 export interface IAdminStatementsRepository {
   findByCompanyAndMonth(companyId: string, month: string): Promise<StatementEntity | null>;
   findById(id: string): Promise<StatementDetailWithRelations | null>;
+  companyHasRegionAccess(companyId: string, regionIds: string[], requireAll?: boolean): Promise<boolean>;
   findByUtrNumber(utrNumber: string): Promise<StatementEntity | null>;
   findCompanyById(companyId: string): Promise<CompanyBillingInfoEntity | null>;
   findEligibleTripsForBilling(
@@ -339,6 +359,7 @@ export interface IAdminStatementsRepository {
   ): Promise<EligibleTripEntity[]>;
   createDraftWithLineItems(input: CreateStatementDraftInput): Promise<StatementDetailWithRelations>;
   updateStatus(id: string, input: UpdateStatementStatusInput): Promise<StatementDetailWithRelations>;
+  adjustStatement(id: string, actorId: string, input: AdjustStatementDto): Promise<StatementDetailWithRelations>;
   settleBankPayment(id: string, input: SettleBankPaymentInput): Promise<StatementDetailWithRelations>;
   list(query: ListStatementsQueryDto): Promise<{
     statements: StatementDetailWithRelations[];
@@ -351,15 +372,21 @@ export interface IAdminStatementsRepository {
 }
 
 export interface IAdminStatementsService {
-  generateStatementDraft(creatorAdminId: string | null, dto: GenerateStatementDraftDto): Promise<StatementDetailDto>;
+  generateStatementDraft(
+    creatorAdminId: string | null,
+    dto: GenerateStatementDraftDto,
+    creatorRole?: string,
+    regionIds?: string[]
+  ): Promise<StatementDetailDto>;
   listStatements(query: ListStatementsQueryDto): Promise<PaginatedStatementsDto>;
-  getStatementById(id: string): Promise<StatementDetailDto>;
-  getStatementLineItems(id: string, query?: ListLineItemsQueryDto): Promise<PaginatedLineItemsDto>;
-  signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto): Promise<StatementDetailDto>;
-  verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto): Promise<StatementDetailDto>;
-  publishStatement(id: string, adminId: string, dto: PublishStatementDto): Promise<PublishStatementResultDto>;
-  settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto): Promise<StatementDetailDto>;
-  exportStatement(id: string, format?: ExportFormat): Promise<ExportStatementResultDto>;
+  getStatementById(id: string, regionIds?: string[], requireAll?: boolean): Promise<StatementDetailDto>;
+  getStatementLineItems(id: string, query?: ListLineItemsQueryDto, regionIds?: string[], requireAll?: boolean): Promise<PaginatedLineItemsDto>;
+  signOffStatement(id: string, creatorAdminId: string, dto: SignOffStatementDto, regionIds?: string[]): Promise<StatementDetailDto>;
+  verifyStatement(id: string, verifierAdminId: string, dto: VerifyStatementDto, regionIds?: string[], approvalRequestId?: string): Promise<StatementDetailDto>;
+  publishStatement(id: string, adminId: string, dto: PublishStatementDto, regionIds?: string[]): Promise<PublishStatementResultDto>;
+  adjustStatement(id: string, actorId: string, input: AdjustStatementDto, regionIds?: string[]): Promise<StatementDetailDto>;
+  settleBankPayment(id: string, adminId: string, dto: SettleBankPaymentDto, regionIds?: string[]): Promise<StatementDetailDto>;
+  exportStatement(id: string, format?: ExportFormat, regionIds?: string[], requireAll?: boolean): Promise<ExportStatementResultDto>;
   exportStatements(query: ListStatementsQueryDto, format?: ExportFormat): Promise<ExportStatementResultDto>;
 }
 
@@ -379,6 +406,7 @@ export interface IAdminStatementsController {
   signOffStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   verifyStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   publishStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
+  adjustStatement(req: Request, res: Response, next: NextFunction): Promise<void>;
   settleBankPayment(req: Request, res: Response, next: NextFunction): Promise<void>;
   exportStatement(req: Request, res: Response, next: NextFunction, formatOverride?: ExportFormat): Promise<void>;
   exportStatements(req: Request, res: Response, next: NextFunction): Promise<void>;

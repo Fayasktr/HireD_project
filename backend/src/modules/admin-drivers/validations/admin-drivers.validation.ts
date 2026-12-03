@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { DriverVerificationStage } from '@prisma/client';
-import { DriverStatus } from '../types/admin-drivers.types.js';
+import { DriverStatus } from '../types/admin-drivers.types';
 
-export * from './admin-drivers.onboarding.validation.js';
+export * from './admin-drivers.onboarding.validation';
 
 // driver status transition path parameters schema
 export const updateDriverStatusParamsSchema = z
@@ -256,11 +256,11 @@ export const onboardingDirectoryQuerySchema = z
       (value) => (value === 'ALL' ? undefined : value),
       z
         .enum(
-          [DriverStatus.PENDING_ONBOARDING, DriverStatus.PENDING_REVIEW, 'CORRECTIONS'],
+          [DriverStatus.PENDING_ONBOARDING, DriverStatus.PENDING_REVIEW, 'CORRECTIONS', 'REUPLOAD_PENDING', 'READY_FOR_ACTIVATION'],
           {
             errorMap: () => ({
               message:
-                'Invalid status filter. Must be one of ALL, PENDING_ONBOARDING, PENDING_REVIEW, CORRECTIONS',
+                'Invalid onboarding status filter',
             }),
           }
         )

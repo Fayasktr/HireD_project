@@ -3,14 +3,16 @@ import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Started → Expenses → Completed stepper for ongoing trips.
+/// Compact progress strip for ongoing trips.
 ///
-/// Connectors fill and check marks pop in as steps complete, so logging an
-/// expense visibly moves the trip forward.
+/// Default: Started → Expenses → Completed (3).
+/// Vehicle Change exchange: Leg1 start → Leg1 expenses → Leg1 closed →
+/// Leg2 start → Leg2 expenses → Completed (6).
 class TripProgressStepper extends StatelessWidget {
   const TripProgressStepper({
     super.key,
@@ -27,15 +29,20 @@ class TripProgressStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!trip.isOngoing && trip.status != TripStatus.closed) {
+    final isVc = trip.isVehicleChangeExchange;
+    if (isVc) {
+      final anyProgress = trip.legs.any((l) => !l.isAssigned) ||
+          trip.isOngoing ||
+          trip.isClosed;
+      if (!anyProgress) return const SizedBox.shrink();
+    } else if (!trip.isOngoing && trip.status != TripStatus.closed) {
       return const SizedBox.shrink();
     }
 
-    final expensesDone = expensesReady;
-    final completed = trip.status == TripStatus.closed;
-    final expensesLabel = expensesDone
-        ? '${TripsStrings.stepExpenses} ₹${expensesTotal.toStringAsFixed(0)}'
-        : TripsStrings.stepExpenses;
+    final steps = _ProgressStep.forTrip(trip);
+    final completed = trip.isClosed ||
+        (isVc && trip.legs.isNotEmpty && trip.legs.every((l) => l.isClosed));
+    final active = _activeStep(steps, completed);
 
     return Container(
       width: double.infinity,
@@ -54,7 +61,9 @@ class TripProgressStepper extends StatelessWidget {
               const SizedBox(width: AppDimensions.space8),
               Expanded(
                 child: Text(
-                  TripsStrings.tripInProgress,
+                  isVc
+                      ? TripsStrings.vehicleChangeInProgress
+                      : TripsStrings.tripInProgress,
                   style: AppTextStyles.bodyMedium(
                     color: AppColors.infoText,
                     fontWeight: FontWeight.w700,
@@ -72,35 +81,129 @@ class TripProgressStepper extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _StepNode(
-                label: TripsStrings.stepStarted,
-                state: _StepState.done,
-              ),
-              const Expanded(child: _Connector(filled: true)),
-              _StepNode(
-                label: expensesLabel,
-                state: expensesDone ? _StepState.done : _StepState.active,
-              ),
-              Expanded(child: _Connector(filled: expensesDone)),
-              _StepNode(
-                label: TripsStrings.stepCompleted,
-                state: completed
-                    ? _StepState.done
-                    : expensesDone
-                    ? _StepState.active
-                    : _StepState.idle,
-              ),
+              for (var i = 0; i < steps.length; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    flex: 2,
+                    child: _Connector(
+                      filled: _isDone(steps[i - 1], active, completed),
+                    ),
+                  ),
+                Expanded(
+                  flex: 3,
+                  child: _StepNode(
+                    label: _labelFor(steps[i]),
+                    state: _stateFor(steps[i], active, completed),
+                  ),
+                ),
+              ],
             ],
           ),
         ],
       ),
     );
   }
+
+  _ProgressStep _activeStep(List<_ProgressStep> steps, bool completed) {
+    if (completed) return steps.last;
+
+    if (trip.isVehicleChangeExchange) {
+      final action = const TripNextActionResolver().resolve(
+        trip,
+        expensesReady: expensesReady,
+      );
+      return switch (action.kind) {
+        TripNextActionKind.startLeg when action.legIndex == 1 =>
+          _ProgressStep.leg1Started,
+        TripNextActionKind.addExpensesLeg when action.legIndex == 1 =>
+          _ProgressStep.leg1Expenses,
+        TripNextActionKind.closeLeg when action.legIndex == 1 =>
+          _ProgressStep.leg1Expenses,
+        TripNextActionKind.startLeg when action.legIndex == 2 =>
+          _ProgressStep.leg1Closed,
+        TripNextActionKind.addExpensesLeg when action.legIndex == 2 =>
+          _ProgressStep.leg2Expenses,
+        TripNextActionKind.closeLeg when action.legIndex == 2 =>
+          _ProgressStep.leg2Expenses,
+        TripNextActionKind.completed => _ProgressStep.exchangeCompleted,
+        _ => _ProgressStep.leg1Started,
+      };
+    }
+
+    if (expensesReady) return _ProgressStep.expenses;
+    return _ProgressStep.expenses;
+  }
+
+  String _labelFor(_ProgressStep step) {
+    return switch (step) {
+      _ProgressStep.started => TripsStrings.stepStarted,
+      _ProgressStep.handover => TripsStrings.stepHandover,
+      _ProgressStep.expenses => expensesReady
+          ? '${TripsStrings.stepExpenses} ₹${expensesTotal.toStringAsFixed(0)}'
+          : TripsStrings.stepExpenses,
+      _ProgressStep.completed => TripsStrings.stepCompleted,
+      _ProgressStep.leg1Started => TripsStrings.stepLeg1Started,
+      _ProgressStep.leg1Expenses => TripsStrings.stepLeg1Expenses,
+      _ProgressStep.leg1Closed => TripsStrings.stepLeg1Closed,
+      _ProgressStep.leg2Started => TripsStrings.stepLeg2Started,
+      _ProgressStep.leg2Expenses => TripsStrings.stepLeg2Expenses,
+      _ProgressStep.exchangeCompleted => TripsStrings.stepExchangeCompleted,
+    };
+  }
+
+  bool _isDone(_ProgressStep step, _ProgressStep active, bool completed) {
+    if (completed) return true;
+    return step.sortIndex < active.sortIndex;
+  }
+
+  _StepState _stateFor(
+    _ProgressStep step,
+    _ProgressStep active,
+    bool completed,
+  ) {
+    if (completed) return _StepState.done;
+    if (step.sortIndex < active.sortIndex) return _StepState.done;
+    if (step == active) return _StepState.active;
+    return _StepState.idle;
+  }
+}
+
+enum _ProgressStep {
+  started(0),
+  handover(1),
+  expenses(2),
+  completed(3),
+  leg1Started(10),
+  leg1Expenses(11),
+  leg1Closed(12),
+  leg2Started(13),
+  leg2Expenses(14),
+  exchangeCompleted(15);
+
+  const _ProgressStep(this.sortIndex);
+  final int sortIndex;
+
+  static List<_ProgressStep> forTrip(Trip trip) {
+    if (trip.isVehicleChangeExchange) {
+      return const [
+        _ProgressStep.leg1Started,
+        _ProgressStep.leg1Expenses,
+        _ProgressStep.leg1Closed,
+        _ProgressStep.leg2Started,
+        _ProgressStep.leg2Expenses,
+        _ProgressStep.exchangeCompleted,
+      ];
+    }
+    return const [
+      _ProgressStep.started,
+      _ProgressStep.expenses,
+      _ProgressStep.completed,
+    ];
+  }
 }
 
 enum _StepState { idle, active, done }
 
-/// Connector line that animates from empty to filled.
 class _Connector extends StatelessWidget {
   const _Connector({required this.filled});
 
@@ -109,30 +212,32 @@ class _Connector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      // Align with the vertical centre of the 28px node.
       padding: const EdgeInsets.only(top: 13),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
-        child: SizedBox(
-          height: 3,
-          child: Stack(
-            children: [
-              const Positioned.fill(
-                child: ColoredBox(color: AppColors.infoBorder),
-              ),
-              Positioned.fill(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: filled ? 1 : 0),
-                  duration: TripMotion.slow,
-                  curve: TripMotion.enter,
-                  builder: (context, t, _) => FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: t,
-                    child: const ColoredBox(color: AppColors.success),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 12),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: SizedBox(
+            height: 3,
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                  child: ColoredBox(color: AppColors.infoBorder),
+                ),
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: filled ? 1 : 0),
+                    duration: TripMotion.slow,
+                    curve: TripMotion.enter,
+                    builder: (context, t, _) => FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: t.clamp(0.0, 1.0),
+                      child: const ColoredBox(color: AppColors.success),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -155,75 +260,71 @@ class _StepNode extends StatelessWidget {
     };
     final done = state == _StepState.done;
 
-    return SizedBox(
-      width: 76,
-      child: Column(
-        children: [
-          AnimatedContainer(
+    return Column(
+      children: [
+        AnimatedContainer(
+          duration: TripMotion.base,
+          curve: TripMotion.enter,
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: done ? color : AppColors.surfaceCard,
+            shape: BoxShape.circle,
+            border: Border.all(color: color, width: 2),
+            boxShadow: state == _StepState.active
+                ? [
+                    BoxShadow(
+                      color: AppColors.info.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      spreadRadius: 2,
+                    ),
+                  ]
+                : null,
+          ),
+          child: AnimatedSwitcher(
             duration: TripMotion.base,
-            curve: TripMotion.enter,
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: done ? color : AppColors.surfaceCard,
-              shape: BoxShape.circle,
-              border: Border.all(color: color, width: 2),
-              boxShadow: state == _StepState.active
-                  ? [
-                      BoxShadow(
-                        color: AppColors.info.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: AnimatedSwitcher(
-              duration: TripMotion.base,
-              switchInCurve: TripMotion.emphasized,
-              transitionBuilder: (child, animation) =>
-                  ScaleTransition(scale: animation, child: child),
-              child: done
-                  ? const Icon(
-                      Icons.check_rounded,
-                      key: ValueKey('check'),
-                      size: 16,
-                      color: AppColors.onPrimary,
-                    )
-                  : Center(
-                      key: const ValueKey('dot'),
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                        ),
+            switchInCurve: TripMotion.emphasized,
+            transitionBuilder: (child, animation) =>
+                ScaleTransition(scale: animation, child: child),
+            child: done
+                ? const Icon(
+                    Icons.check_rounded,
+                    key: ValueKey('check'),
+                    size: 16,
+                    color: AppColors.onPrimary,
+                  )
+                : Center(
+                    key: const ValueKey('dot'),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
                       ),
                     ),
-            ),
+                  ),
           ),
-          const SizedBox(height: AppDimensions.space6),
-          AnimatedDefaultTextStyle(
-            duration: TripMotion.base,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.caption(
-              color: state == _StepState.idle
-                  ? AppColors.textMuted
-                  : AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-            child: Text(label),
+        ),
+        const SizedBox(height: AppDimensions.space6),
+        AnimatedDefaultTextStyle(
+          duration: TripMotion.base,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.caption(
+            color: state == _StepState.idle
+                ? AppColors.textMuted
+                : AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
           ),
-        ],
-      ),
+          child: Text(label),
+        ),
+      ],
     );
   }
 }
 
-/// Soft pulsing dot signalling a live trip.
 class _LiveDot extends StatefulWidget {
   const _LiveDot();
 

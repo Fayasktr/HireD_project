@@ -7,6 +7,7 @@ import { routes } from '@/App/Router'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { resetLocalStatements } from '../Api/StatementApi'
 import { server } from '@/Test/Setup'
+import { http, HttpResponse } from 'msw'
 
 function renderApp(initialPath = '/invoices') {
   const testQueryClient = new QueryClient({
@@ -56,7 +57,7 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     renderApp('/invoices')
 
     // 1. Verify Page Navigation and absence of removed banner texts
-    expect((await screen.findAllByText('Invoices & Statements Desk'))[0]).toBeInTheDocument()
+    expect((await screen.findAllByText('Company Invoices'))[0]).toBeInTheDocument()
     expect(screen.queryByText(/TWO-PERSON VERIFICATION/i)).not.toBeInTheDocument()
 
     // 2. Verify 4 KPI Summary Cards matching the redesign
@@ -512,5 +513,118 @@ describe('Invoices & Month-End Statements Desk Suite (PRD A-12 / ADM-035 to ADM-
     } finally {
       server.events.removeListener('request:start', listener)
     }
+  })
+
+  it('records a credit note against the selected published statement', async () => {
+    let adjustment: unknown
+    server.use(http.post('*/api/v1/staff/statements/stmt-hdp-001/adjustments', async ({ request }) => {
+      adjustment = await request.json()
+      return HttpResponse.json({ data: { id: 'stmt-hdp-001', creditNoteTotal: 200 } }, { status: 201 })
+    }))
+    const user = userEvent.setup()
+    renderApp('/invoices')
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    await user.click(within(row).getByRole('button', { name: /view statement/i }))
+    await user.click(await screen.findByRole('button', { name: /^record adjustment$/i }))
+    await user.type(screen.getByLabelText('Amount (₹)'), '200')
+    await user.type(screen.getByLabelText('Credit note number'), 'CN-101')
+    await user.type(screen.getByLabelText('Reason'), 'Agreed service adjustment')
+    const dialog = screen.getByRole('dialog', { name: /^adjust /i })
+    await user.click(within(dialog).getByRole('button', { name: /^record adjustment$/i }))
+    await waitFor(() => expect(adjustment).toEqual({
+      type: 'CREDIT_NOTE', amount: 200, reference: 'CN-101', reason: 'Agreed service adjustment',
+    }))
+  })
+
+  it('only enables the invoice action for completed B2C trips', async () => {
+    server.use(http.get('*/api/v1/staff/b2c/trips', () => HttpResponse.json({
+      success: true,
+      data: {
+        items: [
+          { id: 'ongoing', tripCode: 'RETAIL-OPEN', status: 'STARTED', tripAmount: 500 },
+          { id: 'closed', tripCode: 'RETAIL-CLOSED', status: 'COMPLETED', tripAmount: 500 },
+        ],
+        total: 2,
+        page: 1,
+        limit: 20,
+      },
+    })))
+    const user = userEvent.setup()
+    renderApp('/invoices')
+    await user.click(screen.getByRole('button', { name: /B2C Individual Trips/i }))
+    const activeTrip = await screen.findByRole('row', { name: /RETAIL-OPEN/ })
+    const completedTrip = screen.getByRole('row', { name: /RETAIL-CLOSED/ })
+
+    expect(within(activeTrip).getByRole('button', { name: 'Invoice' })).toBeDisabled()
+    expect(within(completedTrip).getByRole('button', { name: 'Invoice' })).toBeEnabled()
+  })
+
+  it('allows ACCOUNTS to switch to B2C Individual Trips and open B2C Packages from InvoicesPage', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    await screen.findByTestId('statement-row-stmt-hdp-001')
+
+    await user.click(screen.getByRole('button', { name: /B2C Individual Trips/i }))
+    expect(await screen.findByText('B2C Individual Trip Billing')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Retail Packages/i }))
+    expect(await screen.findByText(/Retail Trip Packages/i)).toBeInTheDocument()
+  })
+
+  it('allows ACCOUNTS to navigate to /trips/:id from statement line items in StatementDetailDrawer', async () => {
+    const user = userEvent.setup()
+    const { router } = renderApp('/invoices')
+
+    const row = await screen.findByTestId('statement-row-stmt-hdp-001')
+    const viewBtn = within(row).getByRole('button', { name: /view statement/i })
+    await user.click(viewBtn)
+
+    const tripLinks = await screen.findAllByTitle('Inspect trip details')
+    expect(tripLinks.length).toBeGreaterThan(0)
+    expect(tripLinks[0]).toHaveAttribute('href', expect.stringMatching(/^\/trips\/.+/))
+
+    await user.click(tripLinks[0])
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/trips\/.+/)
+    })
+  })
+
+  it('allows ACCOUNTS to switch to Completed B2B Trips tab and inspect trips before statement generation', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    await screen.findByTestId('statement-row-stmt-hdp-001')
+
+    await user.click(screen.getByRole('button', { name: /Completed B2B Trips/i }))
+    expect(await screen.findByRole('heading', { name: /Completed B2B Trips/i })).toBeInTheDocument()
+  })
+
+  it('shows trip line items and Inspect links inside VerifyStatementModal before approving', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    const verifyBtn = within(metroRow).getByRole('button', { name: /Verify & Approve/i })
+    await user.click(verifyBtn)
+
+    expect(await screen.findByText('Two-Person Verification Audit (Step 2 of 2)')).toBeInTheDocument()
+    expect(screen.getByText(/Inspect trips before approving/i)).toBeInTheDocument()
+  })
+
+  it('shows Waiting for 2nd verification badge on statements created/signed off by the current user', async () => {
+    const user = userEvent.setup()
+    renderApp('/invoices')
+
+    const pendingTab = await screen.findByRole('button', { name: /Pending 2nd Verification/i })
+    await user.click(pendingTab)
+
+    const dfRow = await screen.findByTestId('statement-row-stmt-202610-001')
+    expect(within(dfRow).getByTestId('waiting-second-verification-badge')).toHaveTextContent(
+      /Waiting for 2nd verification/i
+    )
+
+    const metroRow = await screen.findByTestId('statement-row-stmt-hdp-002')
+    expect(within(metroRow).queryByTestId('waiting-second-verification-badge')).not.toBeInTheDocument()
   })
 })

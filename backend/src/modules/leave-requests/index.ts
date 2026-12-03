@@ -1,15 +1,15 @@
 import { PrismaClient } from '@prisma/client';
-import { env } from '@config/env.config.js';
-import { prisma as defaultPrisma } from '@shared/database/prisma.js';
-import { INotificationService, notificationService as defaultNotificationService } from '@modules/notifications/index.js';
-import { LeaveRequestController } from './controllers/leave-request.controller.js';
-import { PrismaLeaveRequestRepository } from './repositories/leave-request.repository.js';
-import { createStaffLeaveRequestsRouter } from './routes/leave-request.routes.js';
-import { LeaveRequestService } from './services/leave-request.service.js';
-import { ILeaveRequestService } from './types/leave-request.types.js';
+import { env } from '@config/env.config';
+import { prisma as defaultPrisma } from '@shared/database/prisma';
+import { INotificationPublisher, notificationService as defaultNotificationService } from '@modules/notifications/index';
+import { LeaveRequestController } from './controllers/leave-request.controller';
+import { PrismaLeaveRequestRepository } from './repositories/leave-request.repository';
+import { createStaffLeaveRequestsRouter } from './routes/leave-request.routes';
+import { LeaveRequestService } from './services/leave-request.service';
+import { ILeaveRequestService } from './types/leave-request.types';
 
-export { LeaveRequestService } from './services/leave-request.service.js';
-export { PrismaLeaveRequestRepository } from './repositories/leave-request.repository.js';
+export { LeaveRequestService } from './services/leave-request.service';
+export { PrismaLeaveRequestRepository } from './repositories/leave-request.repository';
 export type {
   DriverCalendarData,
   ILeaveRequestRepository,
@@ -17,7 +17,7 @@ export type {
   LeaveRequestRecord,
   MarkAvailableDto,
   SubmitLeaveRequestDto,
-} from './types/leave-request.types.js';
+} from './types/leave-request.types';
 
 export interface LeaveRequestsModule {
   repository: PrismaLeaveRequestRepository;
@@ -28,7 +28,7 @@ export interface LeaveRequestsModule {
 
 export function createLeaveRequestsModule(
   db: PrismaClient = defaultPrisma,
-  notifications: INotificationService = defaultNotificationService,
+  notifications: INotificationPublisher = defaultNotificationService,
 ): LeaveRequestsModule {
   const repository = new PrismaLeaveRequestRepository(db);
   const service = new LeaveRequestService(repository, notifications, {
@@ -38,6 +38,7 @@ export function createLeaveRequestsModule(
       timeZone: env.AVAILABILITY_TIMEZONE,
     },
     escalationSlaMinutes: env.LEAVE_ESCALATION_SLA_MINUTES,
+    promptTime: env.AVAILABILITY_PROMPT_TIME,
   });
   const controller = new LeaveRequestController(service);
   const staffRouter = createStaffLeaveRequestsRouter(controller);

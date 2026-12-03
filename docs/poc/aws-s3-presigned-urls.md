@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/src/infrastructure/storage/s3-private-object-storage.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/infrastructure/storage/s3-private-object-storage.ts), [`backend/src/config/env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/src/infrastructure/storage/s3-private-object-storage.ts`](../../backend/src/infrastructure/storage/s3-private-object-storage.ts), [`backend/src/config/env.config.ts`](../../backend/src/config/env.config.ts) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -64,7 +64,7 @@ If the mobile client uploads these 5MB to 10MB images directly to the Express ba
 4. **Mandatory Post-Upload Verification:** The client cannot self-certify an upload. The backend uses `HeadObjectCommand` to independently confirm file existence, byte size, and MIME type before persisting records in PostgreSQL.
 
 #### Production PoC Code: AWS S3 Presigned URL Generator & Verification
-The following production TypeScript implementation matches [`s3-private-object-storage.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/infrastructure/storage/s3-private-object-storage.ts):
+The following production TypeScript implementation matches [`s3-private-object-storage.ts`](../../backend/src/infrastructure/storage/s3-private-object-storage.ts):
 
 ```typescript
 import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';

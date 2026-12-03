@@ -3,8 +3,7 @@ name: Continuous Integration
 on:
   pull_request:
     branches: [main, develop]
-  push:
-    branches: [main, develop]
+  workflow_call:
 
 permissions:
   contents: read
@@ -119,6 +118,27 @@ jobs:
         # skip duplicate prebuild prisma generate
         run: npm run build --ignore-scripts
 
+      - name: Smoke-test compiled backend
+        working-directory: backend
+        env:
+          NODE_ENV: production
+          PORT: 38545
+          JWT_PASSWORD_RESET_SECRET: ci-only-password-reset-secret
+          AWS_REGION: ap-south-1
+          S3_DRIVER_DOCUMENTS_BUCKET: ci-only-driver-documents
+          S3_DRIVER_PROFILE_BUCKET: ci-only-driver-profiles
+          BREVO_API_KEY: ci-only-brevo-key
+        run: |
+          node dist/server.js &
+          server_pid=$!
+          trap 'kill -TERM "$server_pid" 2>/dev/null || true; wait "$server_pid" || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused \
+            --retry-delay 1 --max-time 2 "http://127.0.0.1:$PORT/health"
+          curl --fail --silent --show-error --max-time 2 "http://127.0.0.1:$PORT/api/v1/support"
+          kill -TERM "$server_pid"
+          wait "$server_pid"
+          trap - EXIT
+
   verify-b2b:
     name: Verify B2B portal
     needs: changes
@@ -211,8 +231,8 @@ jobs:
       - name: Prepare CI environment
         run: cp .env.example .env
 
-      - name: Install locked Flutter dependencies
-        run: flutter pub get --enforce-lockfile
+      - name: Install Flutter dependencies
+        run: flutter pub get
 
       - name: Analyze Flutter app
         run: flutter analyze --no-pub

@@ -10,9 +10,9 @@
 | **Classification** | Canonical Architectural & Technology Feasibility Specification |
 | **Owner (Role)** | Principal Systems Architect & Senior Technical Writer |
 | **Review Cycle** | Quarterly / Post-Sprint Baseline Audit |
-| **Last Updated** | 28 October 2026 |
-| **Source Implementations** | [`backend/src/shared/utils/email.util.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/utils/email.util.ts), [`backend/src/config/env.config.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/config/env.config.ts) |
-| **Cross-References** | [`poc-overview-and-strategy.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](file:///C:/Users/FAYAS/Desktop/Buildathon/docs/poc/poc-technology-differentiators.md) |
+| **Last Updated** | 02 December 2026 |
+| **Source Implementations** | [`backend/src/shared/utils/email.util.ts`](../../backend/src/shared/utils/email.util.ts), [`backend/src/config/env.config.ts`](../../backend/src/config/env.config.ts) |
+| **Cross-References** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md), [`poc-technology-differentiators.md`](./poc-technology-differentiators.md) |
 
 ---
 
@@ -54,7 +54,7 @@ In production cloud environments (AWS EC2, Google Cloud, Azure), traditional SMT
 4. **Resilient Error Logging:** Failed email dispatches log the exact HTTP response code and error details while preserving user request flows.
 
 #### Production PoC Code: Stateless Brevo REST API Mailer
-The following implementation matches [`email.util.ts`](file:///C:/Users/FAYAS/Desktop/Buildathon/CodeCrew/backend/src/shared/utils/email.util.ts):
+The following implementation matches [`email.util.ts`](../../backend/src/shared/utils/email.util.ts):
 
 ```typescript
 import { env } from '../../config/env.config.js';

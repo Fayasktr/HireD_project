@@ -6,8 +6,6 @@ import 'package:driver_app/features/authentication/presentation/pages/sign_in_sc
 import 'package:driver_app/features/home/domain/entities/document_checklist_status.dart';
 import 'package:driver_app/features/home/domain/entities/onboarding_driver_status.dart';
 import 'package:driver_app/features/home/presentation/providers/onboarding_status_provider.dart';
-import 'package:driver_app/features/online_status/di/online_status_injector.dart';
-import 'package:driver_app/features/online_status/presentation/controllers/online_status_controller.dart';
 import 'package:driver_app/features/profile/di/profile_injector.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_account_status.dart';
 import 'package:driver_app/features/profile/domain/entities/driver_type.dart';
@@ -15,10 +13,11 @@ import 'package:driver_app/features/profile/presentation/content/profile_strings
 import 'package:driver_app/features/profile/presentation/pages/bank_details_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/personal_info_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/driver_documents_screen.dart';
+import 'package:driver_app/features/profile/presentation/pages/residential_address_screen.dart';
 import 'package:driver_app/features/profile/presentation/pages/vehicle_profile_screen.dart';
-import 'package:driver_app/features/profile/presentation/widgets/driver_online_status_chip.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_header_card.dart';
 import 'package:driver_app/features/profile/presentation/widgets/profile_menu_section.dart';
+import 'package:driver_app/shared/auth/domain/entities/authenticated_driver.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
@@ -28,19 +27,13 @@ import 'package:driver_app/features/profile/presentation/pages/about_hired_scree
 import 'package:driver_app/features/profile/presentation/widgets/logout_confirmation_dialog.dart';
 import 'package:driver_app/features/support/presentation/pages/help_and_support_screen.dart';
 import 'package:driver_app/shared/widgets/app_snack_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Driver Profile tab — brand header + account / support / logout menus.
 class DriverProfileScreen extends ConsumerStatefulWidget {
-  const DriverProfileScreen({
-    super.key,
-    this.onlineStatusController,
-  });
-
-  /// Optional inject for tests; otherwise created via [OnlineStatusInjector].
-  final OnlineStatusController? onlineStatusController;
+  const DriverProfileScreen({super.key});
 
   @override
   ConsumerState<DriverProfileScreen> createState() =>
@@ -48,8 +41,6 @@ class DriverProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
-  late final OnlineStatusController _onlineStatus;
-  late final bool _ownsOnlineStatus;
   String? _operatingRegionTrailing;
   DriverType? _driverType;
   int _regionLoadSerial = 0;
@@ -58,20 +49,21 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
   @override
   void initState() {
     super.initState();
-    final injected = widget.onlineStatusController;
-    _ownsOnlineStatus = injected == null;
-    _onlineStatus = injected ?? OnlineStatusInjector.controller();
-    _onlineStatus.load();
+    // Refresh /me on arrival so photo and driver code are current
+    // without waiting for a manual pull-to-refresh.
+    context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
     _loadOperatingRegionTrailing();
     _loadDriverType();
   }
 
-  @override
-  void dispose() {
-    if (_ownsOnlineStatus) {
-      _onlineStatus.dispose();
-    }
-    super.dispose();
+  Future<void> _refreshProfile() async {
+    if (!mounted) return;
+    context.read<AuthUserBloc>().add(const AuthUserRefreshRequested());
+    await Future.wait<void>([
+      _loadOperatingRegionTrailing(),
+      _loadDriverType(),
+    ]);
+    ref.invalidate(onboardingStatusProvider);
   }
 
   Future<void> _loadOperatingRegionTrailing() async {
@@ -109,12 +101,20 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
     );
   }
 
+  bool _canEditProfileDetails(AuthenticatedDriver? driver) {
+    if (driver == null) return true;
+    return driver.isActive || driver.isPendingOnboarding;
+  }
+
   Future<void> _openVehicleProfile() async {
+    final driver = context.read<AuthUserBloc>().state.driverOrNull;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => VehicleProfileScreen(
-          controller: ProfileInjector.createVehicleProfileController(),
+          controller: ProfileInjector.createVehicleProfileController(
+            canEdit: _canEditProfileDetails(driver),
+          ),
         ),
       ),
     );
@@ -176,43 +176,42 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                 ? null
                 : _documentsTrailing(ref);
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.screenPaddingH,
-                AppDimensions.space24,
-                AppDimensions.screenPaddingH,
-                AppDimensions.screenPaddingBottom,
-              ),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        ProfileStrings.brandTitle,
-                        style: AppTextStyles.titleLarge(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
+            return RefreshIndicator(
+              color: AppColors.primary,
+              backgroundColor: AppColors.surfaceCard,
+              onRefresh: _refreshProfile,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.screenPaddingH,
+                  AppDimensions.space24,
+                  AppDimensions.screenPaddingH,
+                  AppDimensions.screenPaddingBottom,
+                ),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ProfileStrings.brandTitle,
+                          style: AppTextStyles.titleLarge(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    ListenableBuilder(
-                      listenable: _onlineStatus,
-                      builder: (context, _) => DriverOnlineStatusChip(
-                        isOnline: _onlineStatus.isOnline,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppDimensions.space16),
-                ProfileHeaderCard(
-                  driverName: displayName,
-                  driverId: displayId,
-                  accountStatus: accountStatus,
-                  driverType: _driverType,
-                  profileImageUrl: driver?.profileImageUrl,
-                ),
-                const SizedBox(height: AppDimensions.space20),
-                ProfileMenuSection(
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.space16),
+                  ProfileHeaderCard(
+                    driverName: displayName,
+                    driverId: displayId,
+                    accountStatus: accountStatus,
+                    driverType: _driverType,
+                    profileImageUrl: driver?.profileImageUrl,
+                  ),
+                  const SizedBox(height: AppDimensions.space20),
+                  ProfileMenuSection(
                   title: ProfileStrings.accountSection,
                   items: [
                     ProfileMenuItem(
@@ -221,6 +220,23 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                       onTap: () => _openPersonalInfo(
                         profileImageUrl: driver?.profileImageUrl,
                       ),
+                    ),
+                    ProfileMenuItem(
+                      icon: Icons.home_outlined,
+                      label: ProfileStrings.residentialAddress,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => ResidentialAddressScreen(
+                              controller: ProfileInjector
+                                  .createAddressDetailsController(
+                                canEdit: _canEditProfileDetails(driver),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     ProfileMenuItem(
                       icon: Icons.description_outlined,
@@ -306,17 +322,18 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: AppDimensions.space20),
-                ProfileMenuSection(
-                  items: [
-                    ProfileMenuItem(
-                      icon: Icons.logout_rounded,
-                      label: ProfileStrings.logOut,
-                      destructive: true,
-                      onTap: () => _logOut(context, ref),
-                    ),
-                  ],
-                ),
-              ],
+                  ProfileMenuSection(
+                    items: [
+                      ProfileMenuItem(
+                        icon: Icons.logout_rounded,
+                        label: ProfileStrings.logOut,
+                        destructive: true,
+                        onTap: () => _logOut(context, ref),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             );
           },
         ),

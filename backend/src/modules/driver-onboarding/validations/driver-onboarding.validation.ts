@@ -4,14 +4,15 @@ import {
   DRIVER_FUEL_CAPABILITIES,
   DRIVER_GEAR_CAPABILITIES,
   DRIVER_VEHICLE_CAPABILITIES,
-} from '../types/driver-onboarding.types.js';
+} from '../types/driver-onboarding.types';
 import {
   completePassbookUploadSchema,
   documentTypeSchema,
   passbookUploadUrlSchema,
-} from '../../../shared/driver-documents/index.js';
+} from '../../../shared/driver-documents/index';
+import { upsertDriverAddressSchema } from '../../../shared/driver-address/index';
 
-export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema };
+export { completePassbookUploadSchema, documentTypeSchema, passbookUploadUrlSchema, upsertDriverAddressSchema };
 
 const documentSideSchema = z.enum(DRIVER_DOCUMENT_SIDES);
 export const uploadUrlSchema = z.object({

@@ -17,6 +17,8 @@ export function useTripOdometer(tripId?: string | null) {
     queryFn: () => (tripId ? odometerApi.getTripOdometer(tripId) : null),
     enabled: Boolean(tripId),
     staleTime: 30 * 1000,
+    // Do not retry when a trip has no TripOdometerVerification record (404)
+    retry: (failureCount, error) => (error as { status?: number })?.status !== 404 && failureCount < 3,
   })
 }
 

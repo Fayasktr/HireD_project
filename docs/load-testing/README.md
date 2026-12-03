@@ -4,6 +4,8 @@
 
 **Environment:** Windows PowerShell, k6 v2.4.0, and a local stand-in API with sample responses.
 
+For a quick check of your local HireD API and database, run the [k6 smoke proof of concept](../poc/k6-api-smoke-testing.md) before trying the authenticated workload.
+
 ## What was tested
 
 k6 logged in once. Each simulated user then checked API health, listed company orders, and opened one sample order. The pass targets were at least 99% of checks passing, fewer than 1% of HTTP requests failing, and p95 response time under 300 ms. The p95 is the time within which about 95% of workload requests finished.

@@ -178,6 +178,8 @@ The following matrix summarizes the 12 core technology & governance pillars, the
 
 ## 4. PoC Suite Documentation Navigation
 
+- [k6 API smoke testing](./k6-api-smoke-testing.md) runs a short, unauthenticated health check against the local HireD API.
+
 | Document Title | File Name | Document ID | Description |
 | :--- | :--- | :---: | :--- |
 | **Master PoC Strategy** | [`poc-overview-and-strategy.md`](./poc-overview-and-strategy.md) | `DOC-POC-000` | Architectural rationale, risk mitigation plan, and non-MERN paradigm shift. |

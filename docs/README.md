@@ -17,9 +17,9 @@
 | CI/CD | [Delivery pipeline and runbooks](./ci-cd/README.md) |
 | Cost optimization | [Cloud deployment and cost optimization](./cost-optimization/cloud-deployment-and-cost-optimization.md) |
 | Database | [Current Prisma schema and design snapshots](./database/README.md) |
-| Load testing | [k6 load-testing guide](./load-testing/README.md) |
+| Load testing | [k6 smoke proof of concept](./poc/k6-api-smoke-testing.md) and [load and stress test report](./load-testing/README.md) |
 | Proofs of concept | [Technology evaluations](./poc/README.md) |
-| Standards | [Engineering standards](./standards/README.md) |
+| Standards | [Naming conventions](./standards/naming-conventions.md) and [engineering standards](./standards/README.md) |
 | System design | [System design overview](./system-design/README.md) |
 | Testing | [Test suites and how to run them](./testing/testing-strategy.md) |
 | User guides | [Dispatcher, company, and driver handover manual](./user-guides/user-guidance-and-handover-manual.md) |

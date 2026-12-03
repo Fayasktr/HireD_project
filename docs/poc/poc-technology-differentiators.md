@@ -20,7 +20,7 @@
 
 For early-stage prototyping or simple social networks, the traditional **MERN stack** (MongoDB, Express, React, Node.js) offers a low barrier to entry. However, when applied to mission-critical B2B fleet logistics, high-volume automated dispatch, and regulated financial ledgering, the naive MERN paradigm collapses under operational weight.
 
-Logistics and fintech platforms operate in a world of physical reality and strict legal liability. Packages have physical mass; trucks burn real diesel; drivers earn livelihood-defining pay; and corporate partners demand auditable invoicing. A system failure is not an inconvenient screen refresh; it is a stranded vehicle on an expressway, an untracked hazardous cargo load, or an unauthorized double-payout that permanently drains company working capital.
+The [POC overview](./poc-overview-and-strategy.md) explains the logistics and financial risks behind the technology selection. The sections below describe how each technology addresses those risks.
 
 ```mermaid
 flowchart TD
@@ -128,7 +128,7 @@ sequenceDiagram
     Flutter->>S3: Stream raw photo bytes directly to S3 loading dock
 
     Note over Driver,DB: 5. Atomic Settlement & Balance Ledgering (Pillars 1 & 4)
-    Driver->>API: Submit Drop-Off OTP: 8492
+    Driver->>API: Submit Drop-Off OTP: 012345
     API->>DB: BEGIN TRANSACTION (PostgreSQL ACID)
     DB->>DB: Lock trip row: SELECT * FOR UPDATE
     DB->>DB: Compute split: 85% Driver Payout / 15% Platform Commission via Decimal(12, 2)

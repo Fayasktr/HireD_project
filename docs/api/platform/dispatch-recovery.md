@@ -375,10 +375,13 @@ Provides active trip rosters, driver reassignment, trip failure state machines, 
 
 #### Request Body
 
-Content-Type: `application/json`
+Send `newVehicleId` (UUID) and `reason` (10–500 characters). `strandedLatitude` and `strandedLongitude` are optional.
 
 ```json
-{}
+{
+  "newVehicleId": "a9f86520-7b35-4dc7-b485-f24d86c8e4c1",
+  "reason": "Vehicle breakdown reported by the driver"
+}
 ```
 
 #### Responses
@@ -409,6 +412,8 @@ Content-Type: `application/json`
 ---
 
 ## Direct, Offline & Backdated Trips, Trip Logs & Odometer Audit (Phase 2)
+
+Use `POST /api/v1/staff/trips/{id}/cancel-order` to cancel the parent order after a trip attempt. This operation requires a staff bearer token with an operations write role, applicable region access, and a JSON `reason` between 5 and 500 characters. See [OpenAPI](../openapi.json) for the response and error statuses.
 
 ### Direct, Offline & Backdated Trips (`/api/v1/staff/trips/*`)
 - `POST /api/v1/staff/trips` — Create a direct trip (`SUPER_ADMIN`, `ADMIN`)

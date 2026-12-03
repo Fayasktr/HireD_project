@@ -1,5 +1,7 @@
 # HireD Platform — Production Database Design & Schema Engineering Specification
 
+> October 2026 design snapshot. For the current model and enum definitions, see the [Prisma schema](../../backend/prisma/schema.prisma).
+
 **Document Identifier:** `DOC-06-DB-SCHEMA`  
 **System Version:** `2.5.0-PROD`  
 **Target Engine:** PostgreSQL 18 (Relational SQL Engine with JSONB, Extensions, and ACID Concurrency)  
@@ -20,10 +22,10 @@
    - 2.2 [The Commercial Fleet Live Vehicle Tracking Subsystem (Decomposed Trip Operations)](#22-the-commercial-fleet-live vehicle tracking-subsystem-decomposed-trip-operations)
    - 2.3 [The Immutable Bill of Lading (Corporate Billing & Two-Person Audit)](#23-the-immutable-bill-of-lading-corporate-billing--two-person-audit)
 3. [Master Subsystem Architecture & Decomposition](#3-master-subsystem-architecture--decomposition)
-4. [Master Entity-Relationship Diagram (All 38 Models)](#4-master-entity-relationship-diagram-all-37-models)
-5. [PostgreSQL Enumerated Types Catalog (27 Enums Index)](#5-postgresql-enumerated-types-catalog-25-enums-index)
-6. [Comprehensive Data Dictionary (All 38 Models)](#6-comprehensive-data-dictionary-all-37-models)
-   - 6.1 [Subsystem 1: Identity & Authentication Domain (6 Models)](#61-subsystem-1-identity--authentication-domain-5-models)
+4. [Master Entity-Relationship Diagram (All 38 Models)](#4-master-entity-relationship-diagram-all-38-models)
+5. [PostgreSQL Enumerated Types Catalog (27 Enums Index)](#5-postgresql-enumerated-types-catalog-27-enums-index)
+6. [Comprehensive Data Dictionary (All 38 Models)](#6-comprehensive-data-dictionary-all-38-models)
+   - 6.1 [Subsystem 1: Identity & Authentication Domain (6 Models)](#61-subsystem-1-identity--authentication-domain-6-models)
    - 6.2 [Subsystem 2: Driver Management & Onboarding Domain (7 Models)](#62-subsystem-2-driver-management--onboarding-domain-7-models)
    - 6.3 [Subsystem 3: Company & Fleet Management Domain (6 Models)](#63-subsystem-3-company--fleet-management-domain-6-models)
    - 6.4 [Subsystem 4: Commercial Orders Domain (7 Models)](#64-subsystem-4-commercial-orders-domain-7-models)
@@ -64,7 +66,7 @@ The HireD database engine, built upon **PostgreSQL 18** and defined declarativel
 
 ## 2. The 3 Core Architectural Mental Models
 
-To understand how 37 database models interlock without chaos, engineers must hold three foundational mental models in mind:
+To understand how the 38 models in this snapshot interlock without chaos, engineers must hold three foundational mental models in mind:
 
 ```mermaid
 flowchart LR

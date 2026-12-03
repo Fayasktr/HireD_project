@@ -5,7 +5,7 @@
 | **Document ID** | `DOC-STD-005` |
 | **Title** | Master Standards Validation Report & As-Built Verification Audit |
 | **Version** | `1.0.0` |
-| **Status** | `Approved & Verified (UNCONDITIONAL PASS)` |
+| **Status** | `Historical verification snapshot` |
 | **Owner (Role)** | Principal Documentation Quality & Master Verification Auditor |
 | **Reviewers** | Engineering Director, Principal Systems Architect, Lead DB Architect, QA Lead |
 | **Last Updated** | 02 December 2026 |
@@ -14,7 +14,7 @@
 | **Database Ground Truth** | 63 Prisma models & 48 enums (polymorphic users, role profiles, trip execution, work-type templates, statements) |
 | **Mounted Modules** | 35 backend feature modules (`backend/src/modules/`) |
 | **Local Ports** | Backend `:3000`, Admin Web `:5173`, B2B Web `:5174`, PostgreSQL `:5433` (Docker mapped to host 5433:5432) |
-| **Audit Scope** | 134 synchronized files across `docs/` and `CodeCrew/docs/` (100% exact byte parity) |
+| **Audit Scope** | December 2, 2026 baseline. See the [current docs checks](../README.md#validate-the-documentation) for the active checkout. |
 
 ---
 
@@ -61,7 +61,7 @@ The platform is structured into **11 intuitive, unnumbered documentation domains
 
 ```text
 docs/ (and CodeCrew/docs/)
-├── api/             # Complete OpenAPI 3.0 specs, offline Swagger UI, & endpoint guides
+├── api/             # Canonical OpenAPI, local Swagger preview, and endpoint guides
 ├── architecture/    # Modular monolith design, C4 container topology, & layer flows
 ├── business-rules/  # 6 operational situations, UML use cases, & state machines
 ├── ci-cd/           # Automated CI/CD pipeline, GitHub Actions, & AWS deployment runbook
@@ -167,7 +167,7 @@ All 12 Open Decisions from the initial audit have been definitively closed and i
 All quality gate criteria have been independently audited and verified against the running codebase and documentation ecosystem:
 
 - [x] **1. Clean Unnumbered Directory Hierarchy:** Reorganized into 12 intuitive, plain-English domain directories (`api`, `architecture`, `business-rules`, `ci-cd`, `database`, `poc`, `product`, `standards`, `testing`, `user-guides`, `user-stories`, `workflows`).
-- [x] **2. Dual-Directory Byte Parity:** 134 files verified with 100% exact byte and line parity across `docs/` and `CodeCrew/docs/`.
+- [x] **2. Historical Mirror Check:** The original audit recorded a 134-file mirror comparison for its December 2, 2026 baseline.
 - [x] **3. Zero Placeholder Policy:** Verified 0 occurrences of placeholder stubs, incomplete markers, or empty markdown tables.
 - [x] **4. Asset-Light Commercial Invariant:** 100% enforced across all schemas, user stories, and guides.
 - [x] **5. Admin Manual Phone Intake (`US-032`):** Verified `source: 'MANUAL_PHONE'` intake desk in `admin-orders`.

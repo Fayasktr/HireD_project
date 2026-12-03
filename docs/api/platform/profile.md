@@ -27,15 +27,15 @@ Provides identity inspection, password update, and session activity tracking for
 **Operation ID:** `getAdminProfile`  
 **Summary:** Get authenticated admin profile, contact info, and operational zones  
 
-**Authentication:** BearerAuth
+**Authentication:** AdminBearerAuth
 
 #### Responses
 
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
 | `200` | Admin profile retrieved successfully | `AdminProfileResponse` |
-| `401` |  | None |
-| `404` |  | None |
+| `401` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `404` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
 
 **Example Success Response (`200`):**
 
@@ -60,7 +60,7 @@ Provides identity inspection, password update, and session activity tracking for
 **Operation ID:** `addAdminZone`  
 **Summary:** Add a new regional operational logistics zone/depot (Super Admin Only)  
 
-**Authentication:** BearerAuth
+**Authentication:** AdminBearerAuth
 
 #### Request Body
 
@@ -80,9 +80,9 @@ Content-Type: `application/json`
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
 | `201` | Zone created successfully | `AdminZoneResponse` |
-| `400` |  | None |
-| `401` |  | None |
-| `403` |  | None |
+| `400` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `401` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `403` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
 
 **Example Success Response (`201`):**
 
@@ -104,7 +104,7 @@ Content-Type: `application/json`
 **Operation ID:** `updateAdminZoneStatus`  
 **Summary:** Update status of an operational zone (Super Admin Only)  
 
-**Authentication:** BearerAuth
+**Authentication:** AdminBearerAuth
 
 #### Parameters
 
@@ -127,10 +127,10 @@ Content-Type: `application/json`
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
 | `200` | Zone status updated successfully; returns full profile | `AdminProfileResponse` |
-| `400` |  | None |
-| `401` |  | None |
-| `403` |  | None |
-| `404` |  | None |
+| `400` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `401` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `403` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `404` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
 
 **Example Success Response (`200`):**
 
@@ -155,7 +155,7 @@ Content-Type: `application/json`
 **Operation ID:** `updateAdminContact`  
 **Summary:** Update administrative operational point of contact (Super Admin Only)  
 
-**Authentication:** BearerAuth
+**Authentication:** AdminBearerAuth
 
 #### Request Body
 
@@ -175,9 +175,9 @@ Content-Type: `application/json`
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
 | `200` | Contact updated successfully; returns full profile | `AdminProfileResponse` |
-| `400` |  | None |
-| `401` |  | None |
-| `403` |  | None |
+| `400` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `401` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
+| `403` | See the error response in [OpenAPI](../openapi.json). | `ApiErrorResponse` |
 
 **Example Success Response (`200`):**
 

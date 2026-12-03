@@ -19,7 +19,7 @@
 
 1. [Section 1: Executive Summary & Architectural Paradigm](#section-1-executive-summary--architectural-paradigm)
    - 1.1 [Platform Purpose & Core Mission](#11-platform-purpose--core-mission)
-   - 1.2 [Asset-Light Commercial Driver Orchestration Paradigm](#12-asset-light-commercial-driver-orchestration-paradigm)
+   - 1.2 [Asset-Light Commercial Driver Orchestration Paradigm](#12-asset-light-commercial-driver-workforce-orchestration-paradigm)
    - 1.3 [Plain-English Jargon Glossary](#13-plain-english-jargon-glossary)
 2. [Section 2: Architectural Tenets & Non-Negotiable Invariants](#section-2-architectural-tenets--non-negotiable-invariants)
    - 2.1 [The 7 Golden Commandments of HireD Engineering](#21-the-7-golden-commandments-of-hired-engineering)
@@ -39,7 +39,7 @@
    - 5.2 [Container Technology & Protocol Matrix](#52-container-technology--protocol-matrix)
    - 5.3 [C4 Level 2 Container Ecosystem & Protocol Matrix](#53-c4-level-2-container-ecosystem--protocol-matrix)
 6. [Section 6: C4 Level 3 — Component Breakdown](#section-6-c4-level-3--component-breakdown)
-   - 6.1 [The 21 Modular Monolith Domains across 6 Functional Subsystems](#61-the-21-modular-monolith-domains-across-6-functional-subsystems)
+   - 6.1 [The 35 Modular Monolith Domains across 6 Functional Subsystems](#61-the-35-modular-monolith-domains-across-6-functional-subsystems)
    - 6.2 [Shared Infrastructure & Cross-Cutting Components](#62-shared-infrastructure--cross-cutting-components)
    - 6.3 [C4 Level 3 Component Decomposition & Domain Boundary Map](#63-c4-level-3-component-decomposition--domain-boundary-map)
 7. [Section 7: Layered Clean Architecture & Dependency Rules](#section-7-layered-clean-architecture--dependency-rules)
@@ -157,7 +157,7 @@ All software authored for the HireD platform must strictly adhere to the **7 Non
 │    │ Compliance                            │ Argon2id hashing. Cryptographic token segregation.  │
 ├────┼───────────────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 6  │ Antigravity Tooling & Traceability    │ Proactive code inspection, precise non-destructive  │
-│    │                                       │ edits, and strict markdown linking (`file:///...`). │
+│    │                                       │ edits, and repository-relative Markdown links. │
 ├────┼───────────────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 7  │ Git Hygiene & Professional Standards  │ Conventional semantic commits (`feat`, `fix`, etc.),│
 │    │                                       │ atomic changes, and concise engineering reporting.  │

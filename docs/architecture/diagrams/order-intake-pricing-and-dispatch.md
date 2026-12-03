@@ -8,7 +8,7 @@
 | **System Classification** | Commercial Order Ingestion, Financial Rate Freezing & Driver Dispatch Engine |
 | **Target Audience** | Operations Dispatchers, Fleet Managers, Backend Engineers, QA Engineers |
 | **Primary Code Models** | [`Order`](../../../backend/prisma/schema.prisma#L297), [`OrderFare`](../../../backend/prisma/schema.prisma#L353), [`Trip`](../../../backend/prisma/schema.prisma#L185), [`TripCommercial`](../../../backend/prisma/schema.prisma#L261), [`Driver`](../../../backend/prisma/schema.prisma#L81) |
-| **Primary Modules** | [`company-orders`](../../../backend/src/modules/company-orders), [`admin-orders`](../../../backend/src/modules/admin-orders), [`admin-dispatch`](../../../backend/src/modules/admin-dispatch) |
+| **Primary Modules** | [`company-orders`](../../../backend/src/modules/company-trip-requests), [`admin-orders`](../../../backend/src/modules/admin-orders), [`admin-dispatch`](../../../backend/src/modules/admin-orders) |
 | **Status** | Approved & Implemented in Production |
 | **Last Updated** | October 2026 |
 

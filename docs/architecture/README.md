@@ -153,7 +153,7 @@ All engineering contributions to the HireD repository must strictly adhere to th
 │    │ (OWASP ASVS v4.0 Compliance)          │ Argon2id hashing. Cryptographic token segregation.  │
 ├────┼───────────────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 6  │ Tooling Hygiene & Traceability        │ Proactive code inspection, precise non-destructive  │
-│    │                                       │ edits, and strict markdown linking (`file:///...`). │
+│    │                                       │ edits, and repository-relative Markdown links. │
 ├────┼───────────────────────────────────────┼─────────────────────────────────────────────────────┤
 │ 7  │ Git Hygiene & Professional Standards  │ Conventional semantic commits (`feat`, `fix`, etc.),│
 │    │                                       │ atomic changes, and concise engineering reporting.  │

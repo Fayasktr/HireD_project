@@ -18,6 +18,12 @@ import {
   useDashboardTrips,
   useRefreshDashboard,
 } from '../Hooks/useDashboardQueries'
+import { STAFF_ROLES } from '@/Lib/Constants'
+import {
+  DASHBOARD_ALERT_CATEGORY,
+  DASHBOARD_ALERT_TYPE,
+  DASHBOARD_DEFAULT_PAGE_LIMIT,
+} from '../Constants/DashboardConstants'
 import type { DashboardTripsFilters } from '../Types'
 
 export const DashboardPage: React.FC = () => {
@@ -36,7 +42,7 @@ export const DashboardPage: React.FC = () => {
     delayedOnly: false,
     discrepancyOnly: false,
     page: 1,
-    limit: 20,
+    limit: DASHBOARD_DEFAULT_PAGE_LIMIT,
   })
 
   const { data: regionsData } = useRegionsQuery(admin ? { isActive: true, limit: 100 } : undefined)
@@ -57,7 +63,7 @@ export const DashboardPage: React.FC = () => {
   const canViewTrips = can('trips:view')
   const canViewAvailability = canAny(['drivers:view', 'drivers:availability'])
   const showFinanceStatements = !canViewTrips && can('invoices:view')
-  const isAccountsRole = !isSuperAdmin && normalizeRole(admin?.role) === 'ACCOUNTS'
+  const isAccountsRole = !isSuperAdmin && normalizeRole(admin?.role) === STAFF_ROLES.ACCOUNTS
 
   const effectiveTripFilters = useMemo<DashboardTripsFilters>(
     () => ({ ...tripFilters, regionId: activeRegionId }),
@@ -86,9 +92,10 @@ export const DashboardPage: React.FC = () => {
     if (!data || !isAccountsRole) return data
     const items = data.items.filter(
       (item) =>
-        (item.category === 'finance' || item.category === 'governance') &&
-        item.type !== 'OVERDUE_ESCALATIONS' &&
-        item.type !== 'PENDING_BACKDATED_REVIEWS'
+        (item.category === DASHBOARD_ALERT_CATEGORY.FINANCE ||
+          item.category === DASHBOARD_ALERT_CATEGORY.GOVERNANCE) &&
+        item.type !== DASHBOARD_ALERT_TYPE.OVERDUE_ESCALATIONS &&
+        item.type !== DASHBOARD_ALERT_TYPE.PENDING_BACKDATED_REVIEWS
     )
     return {
       ...data,
@@ -137,7 +144,7 @@ export const DashboardPage: React.FC = () => {
         }}
       />
 
-      {role === 'ADMIN' && <RoleFocusPanels overview={overviewQuery.data} />}
+      {role === STAFF_ROLES.ADMIN && <RoleFocusPanels overview={overviewQuery.data} />}
 
       {canViewTrips && (
         <TodaysTripsTable
@@ -159,7 +166,7 @@ export const DashboardPage: React.FC = () => {
 
       <div
         className={`grid grid-cols-1 ${
-          role !== 'ADMIN' && canViewAvailability && (overviewQuery.data?.summary.governance || overviewQuery.data?.summary.finance || overviewQuery.data?.summary.hr)
+          role !== STAFF_ROLES.ADMIN && canViewAvailability && (overviewQuery.data?.summary.governance || overviewQuery.data?.summary.finance || overviewQuery.data?.summary.hr)
             ? 'xl:grid-cols-2'
             : ''
         } gap-5`}
@@ -175,7 +182,7 @@ export const DashboardPage: React.FC = () => {
           />
         )}
 
-        {role !== 'ADMIN' && <RoleFocusPanels overview={overviewQuery.data} />}
+        {role !== STAFF_ROLES.ADMIN && <RoleFocusPanels overview={overviewQuery.data} />}
       </div>
     </div>
   )

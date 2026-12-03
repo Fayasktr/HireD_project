@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import { useAuthStore } from '../Store/AuthStore'
 import {
   type AdminRole,
@@ -14,7 +15,7 @@ export function usePermission() {
   const admin = useAuthStore((state) => state.admin)
 
   const role = useMemo<AdminRole>(() => {
-    if (admin?.isSuperAdmin) return 'SUPER_ADMIN'
+    if (admin?.isSuperAdmin) return STAFF_ROLES.SUPER_ADMIN
     return normalizeRole(admin?.role)
   }, [admin?.isSuperAdmin, admin?.role])
 
@@ -38,14 +39,14 @@ export function usePermission() {
   }
 
   const hasRole = (...roles: AdminRole[]): boolean => {
-    if (admin?.isSuperAdmin && roles.includes('SUPER_ADMIN')) return true
+    if (admin?.isSuperAdmin && roles.includes(STAFF_ROLES.SUPER_ADMIN)) return true
     return roles.includes(role)
   }
 
   return {
     admin,
     role,
-    isSuperAdmin: Boolean(admin?.isSuperAdmin || role === 'SUPER_ADMIN'),
+    isSuperAdmin: Boolean(admin?.isSuperAdmin || role === STAFF_ROLES.SUPER_ADMIN),
     permissions,
     can,
     canAny,

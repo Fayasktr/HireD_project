@@ -1,5 +1,6 @@
 import React from 'react';
 import type { RequestStatus } from './myRequestsTypes';
+import { ORDER_STATUS } from '../../constants/orderStatuses';
 
 /**
  * Interface mapping for status count badges.
@@ -44,56 +45,56 @@ const STATUS_TABS_CONFIG: TabDefinition[] = [
     badgeTheme: 'all',
   },
   {
-    id: 'RECEIVED',
+    id: ORDER_STATUS.RECEIVED,
     label: 'Received',
     countKey: 'received',
     dotColor: 'amber',
     badgeTheme: 'amber',
   },
   {
-    id: 'HELD_FOR_CREDIT_APPROVAL',
+    id: ORDER_STATUS.HELD_FOR_CREDIT_APPROVAL,
     label: 'Credit Hold',
     countKey: 'heldForCreditApproval',
     dotColor: 'indigo',
     badgeTheme: 'indigo',
   },
   {
-    id: 'ACCEPTED',
+    id: ORDER_STATUS.ACCEPTED,
     label: 'Accepted',
     countKey: 'accepted',
     dotColor: 'blue',
     badgeTheme: 'blue',
   },
   {
-    id: 'DRIVER_ASSIGNED',
+    id: ORDER_STATUS.DRIVER_ASSIGNED,
     label: 'Driver Assigned',
     countKey: 'driverAssigned',
     dotColor: 'purple',
     badgeTheme: 'purple',
   },
   {
-    id: 'ONGOING',
+    id: ORDER_STATUS.ONGOING,
     label: 'Ongoing',
     countKey: 'ongoing',
     dotColor: 'teal',
     badgeTheme: 'teal',
   },
   {
-    id: 'REJECTED',
+    id: ORDER_STATUS.REJECTED,
     label: 'Rejected',
     countKey: 'rejected',
     dotColor: 'rose',
     badgeTheme: 'rose',
   },
   {
-    id: 'CANCELLED',
+    id: ORDER_STATUS.CANCELLED,
     label: 'Cancelled',
     countKey: 'cancelled',
     dotColor: 'slate',
     badgeTheme: 'slate',
   },
   {
-    id: 'COMPLETED',
+    id: ORDER_STATUS.COMPLETED,
     label: 'Completed',
     countKey: 'completed',
     dotColor: 'emerald',

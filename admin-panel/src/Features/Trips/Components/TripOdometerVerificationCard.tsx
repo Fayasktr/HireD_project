@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import {
   Gauge,
   AlertTriangle,
@@ -68,11 +69,11 @@ export const TripOdometerVerificationCard: React.FC<TripOdometerVerificationCard
 
   const canResolve =
     Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN' ||
-    currentAdmin?.role === 'OPERATIONS_EXECUTIVE' ||
-    currentAdmin?.role === 'OPS_EXECUTIVE' ||
-    Boolean(currentAdmin?.role === 'LEAD_HEAD' && currentAdmin.leadHeadApprovals?.includes('DISCREPANCY'))
+    currentAdmin?.role === STAFF_ROLES.SUPER_ADMIN ||
+    currentAdmin?.role === STAFF_ROLES.ADMIN ||
+    currentAdmin?.role === STAFF_ROLES.OPERATIONS_EXECUTIVE ||
+    currentAdmin?.role === STAFF_ROLES.OPS_EXECUTIVE ||
+    Boolean(currentAdmin?.role === STAFF_ROLES.LEAD_HEAD && currentAdmin.leadHeadApprovals?.includes('DISCREPANCY'))
 
   if (isLoading && !odometerData) {
     return (

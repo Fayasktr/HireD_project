@@ -1,5 +1,6 @@
 import { creditEligibleOutsourcedShare } from '@shared/payout/outsourced-share.repository';
 import crypto from 'crypto';
+import { STAFF_ROLE_GROUPS } from '@shared/constants/staff-roles';
 import { Prisma, PrismaClient, TripPayoutHoldStatus, TripPayoutStatus, TripStatus } from '@prisma/client';
 import {
   BackdatedReviewItemDto,
@@ -273,7 +274,7 @@ export async function findReviewerAdminUserIds(
 ): Promise<string[]> {
   const admins = await prisma.admin.findMany({
     where: {
-      role: { in: ['SUPER_ADMIN', 'ADMIN'] },
+      role: { in: [...STAFF_ROLE_GROUPS.ADMIN_LEVEL] },
       userId: { not: excludeAdminId },
     },
     select: { userId: true },

@@ -18,10 +18,10 @@ import type {
   UpdateContactPayload,
 } from '@/Features/Profile/Types'
 import { COMPANY_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
-import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/ApprovalsEndpoints'
+import { APPROVALS_ENDPOINTS } from '@/Features/Approvals/Api/Endpoints'
 import { PAYROLL_ENDPOINTS } from '@/Features/Payroll/Api/Endpoints'
-import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/DriverEndpoints'
-import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/NotificationEndpoints'
+import { DRIVER_ENDPOINTS } from '@/Features/Drivers/Api/Endpoints'
+import { NOTIFICATION_ENDPOINTS } from '@/Features/Notifications/Api/Endpoints'
 import type { NotificationItem } from '@/Features/Notifications/Types'
 import { REFERENCE_ONBOARDING_DRIVERS, REFERENCE_ROSTER_DRIVERS } from '@/Features/Drivers/Api/ReferenceDrivers'
 import { REFERENCE_ORDERS, REFERENCE_DRIVERS as ORDER_REFERENCE_DRIVERS } from '@/Test/Fixtures/ReferenceOrders'

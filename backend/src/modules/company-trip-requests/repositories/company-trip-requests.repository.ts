@@ -1,7 +1,7 @@
-import { Prisma, PrismaClient, TripCategory, TripStatus } from '@prisma/client';
 import { releaseReservedCredit } from '@shared/credit/revolving-credit.helper';
 import { prismaService } from '@shared/database/prisma';
 import { getLocalDateRange } from '@shared/utils/schedule-date.util';
+import { Prisma, PrismaClient, TripCategory, TripOutcome, TripStatus } from '@prisma/client';
 import {
   CancelOrderRepoInput,
   CompanyTripRequestEntity,
@@ -231,7 +231,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       if (
         existingOrder?.companyId &&
         existingOrder.fare?.amount &&
-        (existingOrder.status === 'ACCEPTED' || existingOrder.status === 'DRIVER_ASSIGNED') &&
+        (existingOrder.status === OrderStatus.ACCEPTED || existingOrder.status === OrderStatus.DRIVER_ASSIGNED) &&
         (tx as any).companyCreditLimit?.findUnique
       ) {
         await releaseReservedCredit(tx, existingOrder.companyId, existingOrder.fare.amount);
@@ -241,11 +241,11 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
         await tx.trip.update({
           where: { id: tripId },
           data: {
-            status: 'CANCELLED',
+            status: TripStatus.CANCELLED,
             closure: {
               upsert: {
-                create: { outcome: 'CANCELLED' },
-                update: { outcome: 'CANCELLED' },
+                create: { outcome: TripOutcome.CANCELLED },
+                update: { outcome: TripOutcome.CANCELLED },
               },
             },
           },
@@ -284,7 +284,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const limit = options.limit ?? 20;
     const skip = (page - 1) * limit;
     const isDraftQuery = options.status === OrderStatus.DRAFT;
-    const isCompletedQuery = options.status === 'COMPLETED';
+    const isCompletedQuery = options.status === OrderStatus.COMPLETED;
 
     const statusCountsWhere: Prisma.OrderWhereInput = {
       companyId,
@@ -305,7 +305,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
     const where: Prisma.OrderWhereInput = {
       ...statusCountsWhere,
       ...(isCompletedQuery
-        ? { trip: { is: { closure: { is: { outcome: 'COMPLETED' } } } } }
+        ? { trip: { is: { closure: { is: { outcome: TripOutcome.COMPLETED } } } } }
         : (options.status && !isDraftQuery && { status: options.status as Prisma.EnumOrderStatusFilter })),
     };
 
@@ -336,7 +336,7 @@ export class PrismaCompanyTripRequestsRepository implements ICompanyTripRequests
       this.prisma.order.count({
         where: {
           ...statusCountsWhere,
-          trip: { is: { closure: { is: { outcome: 'COMPLETED' } } } },
+          trip: { is: { closure: { is: { outcome: TripOutcome.COMPLETED } } } },
         },
       }),
     ]);

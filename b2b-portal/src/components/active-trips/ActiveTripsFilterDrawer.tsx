@@ -10,6 +10,7 @@ import {
   Hash,
   Navigation,
 } from 'lucide-react';
+import { ACTIVE_TRIP_STAGE } from '../../constants/orderStatuses';
 
 export interface ActiveTripsFilters {
   status: 'ALL' | 'IN_TRANSIT' | 'DRIVER_ARRIVING';
@@ -151,8 +152,8 @@ export const ActiveTripsFilterDrawer: React.FC<ActiveTripsFilterDrawerProps> = (
             <div className="fleet-filter-options-grid grid-cols-3">
               {[
                 { value: 'ALL', label: 'All Active' },
-                { value: 'IN_TRANSIT', label: 'In Transit', icon: Navigation, dotColor: '#10B981' },
-                { value: 'DRIVER_ARRIVING', label: 'Driver Arriving', icon: Clock, dotColor: '#6F2794' },
+                { value: ACTIVE_TRIP_STAGE.IN_TRANSIT, label: 'In Transit', icon: Navigation, dotColor: '#10B981' },
+                { value: ACTIVE_TRIP_STAGE.DRIVER_ARRIVING, label: 'Driver Arriving', icon: Clock, dotColor: '#6F2794' },
               ].map((opt) => {
                 const isSelected = draftFilters.status === opt.value;
                 return (

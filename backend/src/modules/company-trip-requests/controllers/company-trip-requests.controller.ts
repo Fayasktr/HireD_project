@@ -1,8 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
-import { AppError, getUserFriendlyErrorMessage, UnauthorizedError } from '@shared/errors/app.error';
+import { AppError, ERROR_MESSAGES, getUserFriendlyErrorMessage, UnauthorizedError } from '@shared/errors/app.error';
 import { sendError, sendSuccess } from '@shared/utils/response.util';
 import { CompanyTripRequestsService } from '../services/company-trip-requests.service';
 import { CompanyTripRequestEntity, OrderStatus } from '../types/company-trip-requests.types';
+import { ERROR_CODES } from '@shared/constants/error-codes';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { COMPANY_TRIP_REQUEST_MESSAGES } from '../constants/company-trip-requests.constants';
 import {
   presentTripRequestDetailItem,
   presentTripRequestListItem,
@@ -36,9 +39,9 @@ export class CompanyTripRequestsController {
       return;
     }
     const fallback = friendly
-      ? 'Something went wrong on our side. Please try again shortly.'
+      ? ERROR_MESSAGES.INTERNAL_SERVER_ERROR
       : 'Internal server error occurred.';
-    sendError(res, 'INTERNAL_SERVER_ERROR', fallback, 500);
+    sendError(res, ERROR_CODES.INTERNAL_SERVER_ERROR, fallback, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 
   public async createTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
@@ -47,8 +50,8 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON(), order: result.toJSON() },
-        'Your driver request has been sent. We will update you when a driver is assigned.',
-        201
+        COMPANY_TRIP_REQUEST_MESSAGES.CREATED,
+        HTTP_STATUS.CREATED
       );
     } catch (error) {
       this.handleError(res, error, next);
@@ -73,8 +76,8 @@ export class CompanyTripRequestsController {
             statusCounts: result.statusCounts,
           },
         },
-        'Your driver requests are ready.',
-        200
+        COMPANY_TRIP_REQUEST_MESSAGES.LIST_RETRIEVED,
+        HTTP_STATUS.OK
       );
     } catch (error) {
       this.handleError(res, error, next);
@@ -84,7 +87,7 @@ export class CompanyTripRequestsController {
   public async listActiveTrips(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const activeTrips = await this.service.listActiveTrips(this.getCompanyId(req, res));
-      sendSuccess(res, { activeTrips: activeTrips.map((item) => this.toDetailItem(item)) }, 'Your active trips are ready.', 200);
+      sendSuccess(res, { activeTrips: activeTrips.map((item) => this.toDetailItem(item)) }, COMPANY_TRIP_REQUEST_MESSAGES.ACTIVE_TRIPS_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -104,8 +107,8 @@ export class CompanyTripRequestsController {
           tripRequests: items,
           pagination: { total: result.total, page: result.page, limit: result.limit, totalPages: result.totalPages },
         },
-        'Your drafts are ready.',
-        200
+        COMPANY_TRIP_REQUEST_MESSAGES.DRAFTS_RETRIEVED,
+        HTTP_STATUS.OK
       );
     } catch (error) {
       this.handleError(res, error, next);
@@ -115,7 +118,7 @@ export class CompanyTripRequestsController {
   public async getTripRequestById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.getTripRequestById(this.getCompanyId(req, res), req.params.id);
-      sendSuccess(res, { tripRequest: this.toDetailItem(result) }, 'Your driver request is ready.', 200);
+      sendSuccess(res, { tripRequest: this.toDetailItem(result) }, COMPANY_TRIP_REQUEST_MESSAGES.DETAIL_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -124,7 +127,7 @@ export class CompanyTripRequestsController {
   public async updateTripRequest(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.updateTripRequest(this.getCompanyId(req, res), req.params.id, req.body);
-      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your driver request has been updated.', 200);
+      sendSuccess(res, { tripRequest: result.toJSON() }, COMPANY_TRIP_REQUEST_MESSAGES.UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -136,8 +139,8 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { deleted: true, cancelled: true, tripRequest: cancelled.toJSON() },
-        'Your driver request has been cancelled.',
-        200
+        COMPANY_TRIP_REQUEST_MESSAGES.CANCELLED,
+        HTTP_STATUS.OK
       );
     } catch (error) {
       this.handleError(res, error, next);
@@ -147,7 +150,7 @@ export class CompanyTripRequestsController {
   public async getDraftById(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.getDraftById(this.getCompanyId(req, res), req.params.id);
-      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft is ready.', 200);
+      sendSuccess(res, { tripRequest: result.toJSON() }, COMPANY_TRIP_REQUEST_MESSAGES.DRAFT_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -156,7 +159,7 @@ export class CompanyTripRequestsController {
   public async createDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.createDraft(this.getCompanyId(req, res), req.body);
-      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft has been saved.', 201);
+      sendSuccess(res, { tripRequest: result.toJSON() }, COMPANY_TRIP_REQUEST_MESSAGES.DRAFT_SAVED, HTTP_STATUS.CREATED);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -165,7 +168,7 @@ export class CompanyTripRequestsController {
   public async updateDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.updateDraft(this.getCompanyId(req, res), req.params.id, req.body);
-      sendSuccess(res, { tripRequest: result.toJSON() }, 'Your draft has been updated.', 200);
+      sendSuccess(res, { tripRequest: result.toJSON() }, COMPANY_TRIP_REQUEST_MESSAGES.DRAFT_UPDATED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -177,8 +180,8 @@ export class CompanyTripRequestsController {
       sendSuccess(
         res,
         { tripRequest: result.toJSON() },
-        'Your driver request has been sent. We will update you when a driver is assigned.',
-        200
+        COMPANY_TRIP_REQUEST_MESSAGES.DRAFT_SUBMITTED,
+        HTTP_STATUS.OK
       );
     } catch (error) {
       this.handleError(res, error, next);
@@ -188,7 +191,7 @@ export class CompanyTripRequestsController {
   public async deleteDraft(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       await this.service.deleteDraft(this.getCompanyId(req, res), req.params.id);
-      sendSuccess(res, null, 'Your draft has been deleted.', 200);
+      sendSuccess(res, null, COMPANY_TRIP_REQUEST_MESSAGES.DRAFT_DELETED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next);
     }
@@ -197,7 +200,7 @@ export class CompanyTripRequestsController {
   public async trackOrder(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const tracking = await this.service.trackOrder(this.getCompanyId(req, res), req.params.id);
-      sendSuccess(res, { tracking }, 'Order tracking telemetry retrieved successfully.', 200);
+      sendSuccess(res, { tracking }, COMPANY_TRIP_REQUEST_MESSAGES.TRACKING_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next, false);
     }
@@ -206,7 +209,7 @@ export class CompanyTripRequestsController {
   public async getOrderDeliveryOtp(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.getOrderDeliveryOtp(this.getCompanyId(req, res), req.params.id);
-      sendSuccess(res, result, 'Delivery OTP retrieved successfully.', 200);
+      sendSuccess(res, result, COMPANY_TRIP_REQUEST_MESSAGES.DELIVERY_OTP_RETRIEVED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next, false);
     }
@@ -215,7 +218,7 @@ export class CompanyTripRequestsController {
   public async cancelOrder(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const result = await this.service.cancelOrder(this.getCompanyId(req, res), req.params.id, req.body);
-      sendSuccess(res, result, 'Order cancelled successfully.', 200);
+      sendSuccess(res, result, COMPANY_TRIP_REQUEST_MESSAGES.ORDER_CANCELLED, HTTP_STATUS.OK);
     } catch (error) {
       this.handleError(res, error, next, false);
     }

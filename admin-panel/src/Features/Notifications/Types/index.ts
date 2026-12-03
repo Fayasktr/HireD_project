@@ -1,3 +1,7 @@
+import type { NotificationType } from '../Constants/NotificationsConstants'
+
+export type { NotificationType }
+
 export interface NotificationItem {
   id: string
   userId?: string | null
@@ -5,7 +9,7 @@ export interface NotificationItem {
   companyId?: string | null
   title: string
   body: string
-  type: string
+  type: NotificationType
   data?: Record<string, unknown>
   isMarkAsRead: boolean
   isRead?: boolean
@@ -18,7 +22,7 @@ export interface ListNotificationsParams {
   page?: number
   limit?: number
   isMarkAsRead?: boolean
-  type?: string
+  type?: NotificationType
   all?: boolean
   driverId?: string
   companyId?: string

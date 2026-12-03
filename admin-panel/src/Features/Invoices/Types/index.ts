@@ -1,39 +1,10 @@
-export type StatementStatus =
-  | 'DRAFT'
-  | 'PENDING_VERIFICATION'
-  | 'VERIFIED'
-  | 'PUBLISHED'
-  | 'PAID'
-  | 'SETTLED'
-  | 'REJECTED'
+import type {
+  BackendStatementStatus,
+  StatementStatus,
+  StatementWorkflowTab,
+} from '../Constants/InvoicesConstants'
 
-/**
- * Backend API valid statement statuses for query parameters and database records.
- * | Status | Meaning |
- * | DRAFT | Generated and awaiting first approval, or returned after rejection. |
- * | PENDING_VERIFICATION | First admin approved; awaiting a different admin. |
- * | VERIFIED | Legacy status retained for compatibility. |
- * | PUBLISHED | Second admin approved; automatically visible to the company. |
- * | PAID | Admin recorded the bank payment. |
- */
-export type BackendStatementStatus =
-  | 'DRAFT'
-  | 'PENDING_VERIFICATION'
-  | 'VERIFIED'
-  | 'PUBLISHED'
-  | 'PAID'
-
-export type StatementWorkflowTab =
-  | 'ALL'
-  | 'PENDING_MY_VERIFICATION'
-  | 'PENDING_2ND_VERIFICATION'
-  | 'APPROVED_FOR_SETTLEMENT'
-  | 'SETTLED'
-  | 'REJECTED'
-  | 'DRAFT' // Retained for backwards compatibility with legacy tests
-  | 'VERIFIED'
-  | 'PUBLISHED'
-  | 'PENDING_VERIFICATION'
+export type { BackendStatementStatus, StatementStatus, StatementWorkflowTab }
 
 export interface StatementExpenseSnapshot {
   id: string

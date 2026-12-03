@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { STAFF_ROLES } from '@/Lib/Constants'
 import {
   useDriverPayoutChart,
   useUpdateDriverPayoutChart,
@@ -38,13 +39,13 @@ export const DriverPayoutChartEditor: React.FC<DriverPayoutChartEditorProps> = (
   const updateChartMutation = useUpdateDriverPayoutChart()
   const currentAdmin = useAuthStore((s) => s.admin)
 
-  const readOnly = currentAdmin?.role === 'LEAD_HEAD'
+  const readOnly = currentAdmin?.role === STAFF_ROLES.LEAD_HEAD
 
   // Direct edit vs maker-checker approval based on role (PRD FR-103)
   const isDirectApprover =
     Boolean(currentAdmin?.isSuperAdmin) ||
-    currentAdmin?.role === 'SUPER_ADMIN' ||
-    currentAdmin?.role === 'ADMIN'
+    currentAdmin?.role === STAFF_ROLES.SUPER_ADMIN ||
+    currentAdmin?.role === STAFF_ROLES.ADMIN
 
   const [chartName, setChartName] = useState('Standard Driver Per-Km Chart')
   const [bands, setBands] = useState<DistanceBand[]>(INITIAL_BANDS)

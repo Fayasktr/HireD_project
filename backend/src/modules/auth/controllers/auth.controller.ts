@@ -2,7 +2,10 @@ import { env } from '@config/env.config';
 import { Request, Response, NextFunction } from 'express';
 import { sendError, sendSuccess } from '@shared/utils/response.util';
 import { IAuthService } from '../services/auth.service';
-import { AccountSuspendedError, DomainError, UnauthorizedError } from '../types/auth.types';
+import { AccountSuspendedError, DomainError, UnauthorizedError, UserRole } from '../types/auth.types';
+import { ERROR_CODES } from '@shared/constants/error-codes';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { AUTH_ERRORS, AUTH_MESSAGES } from '../constants/auth.constants';
 
 export interface IAuthController {
   loginAdmin(req: Request, res: Response, next?: NextFunction): Promise<void>;
@@ -135,10 +138,10 @@ export class AuthController implements IAuthController {
   public async register(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       const user = await this.authService.register(req.body);
-      sendSuccess(res, { user: user.toJSON() }, 'User registered successfully.', 201);
+      sendSuccess(res, { user: user.toJSON() }, AUTH_MESSAGES.USER_REGISTERED, HTTP_STATUS.CREATED);
     } catch (error) {
       if (next) next(error);
-      else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
+      else sendError(res, ERROR_CODES.BAD_REQUEST, (error as Error).message, HTTP_STATUS.BAD_REQUEST);
     }
   }
 
@@ -149,14 +152,14 @@ export class AuthController implements IAuthController {
       const { user, tokens } = await this.authService.login(req.body, clientIp, userAgent);
 
       this.setRefreshCookie(res, tokens.refreshToken, req.baseUrl);
-      sendSuccess(res, { accessToken: tokens.accessToken, user: user.toJSON() }, 'Authenticated successfully.', 200);
+      sendSuccess(res, { accessToken: tokens.accessToken, user: user.toJSON() }, AUTH_MESSAGES.AUTHENTICATED, HTTP_STATUS.OK);
     } catch (error) {
       if (error instanceof DomainError) {
         sendError(res, error.code, error.message, error.statusCode);
         return;
       }
       if (next) next(error);
-      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);
+      else sendError(res, ERROR_CODES.INTERNAL_SERVER_ERROR, AUTH_ERRORS.INTERNAL_SERVER_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
     }
   }
 
@@ -167,9 +170,9 @@ export class AuthController implements IAuthController {
       const rawToken = req.cookies?.[cookieName] || (!isAdminAuth ? req.body?.refreshToken : undefined);
       if (!rawToken) {
         const message = isAdminAuth
-          ? 'Refresh token cookie is required.'
-          : 'Refresh token cookie or payload is required.';
-        sendError(res, 'REFRESH_TOKEN_REQUIRED', message, 401);
+          ? AUTH_ERRORS.REFRESH_TOKEN_COOKIE_REQUIRED
+          : AUTH_ERRORS.REFRESH_TOKEN_PAYLOAD_REQUIRED;
+        sendError(res, ERROR_CODES.REFRESH_TOKEN_REQUIRED, message, HTTP_STATUS.UNAUTHORIZED);
         return;
       }
 
@@ -184,8 +187,8 @@ export class AuthController implements IAuthController {
           ...(tokens.expiresIn !== undefined ? { expiresIn: tokens.expiresIn } : {}),
           ...(tokens.user ? { user: tokens.user } : {}),
         },
-        'Token refreshed successfully.',
-        200
+        AUTH_MESSAGES.TOKEN_REFRESHED,
+        HTTP_STATUS.OK
       );
     } catch (error) {
       if (error instanceof DomainError) {
@@ -193,7 +196,7 @@ export class AuthController implements IAuthController {
         return;
       }
       if (next) next(error);
-      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);
+      else sendError(res, ERROR_CODES.INTERNAL_SERVER_ERROR, AUTH_ERRORS.INTERNAL_SERVER_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
     }
   }
 
@@ -205,10 +208,10 @@ export class AuthController implements IAuthController {
         await this.authService.logout(rawToken);
       }
       this.clearRefreshCookie(res, req.baseUrl, cookieName, req);
-      sendSuccess(res, null, 'Session invalidated successfully.', 200);
+      sendSuccess(res, null, AUTH_MESSAGES.SESSION_INVALIDATED, HTTP_STATUS.OK);
     } catch (error) {
       if (next) next(error);
-      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);
+      else sendError(res, ERROR_CODES.INTERNAL_SERVER_ERROR, AUTH_ERRORS.INTERNAL_SERVER_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
     }
   }
 
@@ -216,7 +219,7 @@ export class AuthController implements IAuthController {
     try {
       const userId = (req as any).user?.id || (req as any).user?.sub || req.params.id;
       if (!userId) {
-        sendError(res, 'UNAUTHORIZED', 'Unauthorized access.', 401);
+        sendError(res, ERROR_CODES.UNAUTHORIZED, AUTH_ERRORS.UNAUTHORIZED_ACCESS, HTTP_STATUS.UNAUTHORIZED);
         return;
       }
       const user = await this.authService.getProfile(userId);
@@ -226,42 +229,40 @@ export class AuthController implements IAuthController {
         {
           user: {
             ...userJson,
-            isSuperAdmin: user.role === 'SUPER_ADMIN',
-            ...(user.role === 'OPERATIONS_EXECUTIVE'
+            isSuperAdmin: user.role === UserRole.SUPER_ADMIN,
+            ...(user.role === UserRole.OPERATIONS_EXECUTIVE
               ? { canCreateBackdatedTrips: env.OPS_BACKDATED_TRIP_CREATOR_IDS.includes(user.id) }
               : {}),
-            ...(user.role === 'LEAD_HEAD' ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
+            ...(user.role === UserRole.LEAD_HEAD ? { leadHeadApprovals: env.LEAD_HEAD_APPROVALS } : {}),
           },
           name: userJson.name,
         },
-        'Profile retrieved successfully.',
-        200
+        AUTH_MESSAGES.PROFILE_RETRIEVED,
+        HTTP_STATUS.OK
       );
     } catch (error) {
       if (next) next(error);
-      else sendError(res, 'INTERNAL_SERVER_ERROR', 'Internal server error', 500);
+      else sendError(res, ERROR_CODES.INTERNAL_SERVER_ERROR, AUTH_ERRORS.INTERNAL_SERVER_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR);
     }
   }
 
   public async forgotPassword(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       await this.authService.forgotPassword(req.body);
-      const msg = 'If an account is associated with this email, password reset instructions have been sent.';
-      sendSuccess(res, { message: msg }, msg, 200);
+      sendSuccess(res, { message: AUTH_MESSAGES.FORGOT_PASSWORD_SENT }, AUTH_MESSAGES.FORGOT_PASSWORD_SENT, HTTP_STATUS.OK);
     } catch (error) {
       if (next) next(error);
-      else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
+      else sendError(res, ERROR_CODES.BAD_REQUEST, (error as Error).message, HTTP_STATUS.BAD_REQUEST);
     }
   }
 
   public async setPassword(req: Request, res: Response, next?: NextFunction): Promise<void> {
     try {
       await this.authService.setPassword(req.body);
-      const msg = 'Password set successfully. You can now sign in.';
-      sendSuccess(res, { message: msg }, msg, 200);
+      sendSuccess(res, { message: AUTH_MESSAGES.PASSWORD_SET }, AUTH_MESSAGES.PASSWORD_SET, HTTP_STATUS.OK);
     } catch (error) {
       if (next) next(error);
-      else sendError(res, 'BAD_REQUEST', (error as Error).message, 400);
+      else sendError(res, ERROR_CODES.BAD_REQUEST, (error as Error).message, HTTP_STATUS.BAD_REQUEST);
     }
   }
 

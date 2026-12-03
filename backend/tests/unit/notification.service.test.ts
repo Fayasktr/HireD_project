@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DriverDevicePlatform } from '@prisma/client';
 import type { Messaging, BatchResponse } from 'firebase-admin/messaging';
-import type { ICompanyDeviceRepository } from '@modules/notifications/index';
+import type { IAdminDeviceRepository, ICompanyDeviceRepository } from '@modules/notifications/index';
 import { NotificationService } from '../../src/modules/notifications/services/notification.service';
 import { PrismaNotificationRepository } from '../../src/modules/notifications/repositories/notification.repository';
 import {
@@ -43,7 +43,13 @@ describe('NotificationService Unit Tests', () => {
       deactivateDevice: vi.fn(),
       deactivateByTokens: vi.fn(),
     };
-    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging, companyDevices);
+    const adminDevices: IAdminDeviceRepository = {
+      upsertDevice: vi.fn(),
+      findActiveDevicesByUserId: vi.fn().mockResolvedValue([]),
+      deactivateDevice: vi.fn(),
+      deactivateByTokens: vi.fn(),
+    };
+    service = new NotificationService(mockDeviceRepo, mockNotificationRepo, mockMessaging, companyDevices, adminDevices);
   });
 
   describe('sendToDriver', () => {
@@ -319,6 +325,73 @@ describe('NotificationService Unit Tests', () => {
 
       createSpy.mockRestore();
       findDevicesSpy.mockRestore();
+    });
+  });
+
+  describe('Admin Web Push (FCM)', () => {
+    it('registers and deactivates admin device tokens', async () => {
+      const adminDevices: IAdminDeviceRepository = {
+        upsertDevice: vi.fn().mockResolvedValue(undefined),
+        findActiveDevicesByUserId: vi.fn().mockResolvedValue([]),
+        deactivateDevice: vi.fn().mockResolvedValue(undefined),
+        deactivateByTokens: vi.fn().mockResolvedValue(undefined),
+      };
+      const adminService = new NotificationService(
+        mockDeviceRepo,
+        mockNotificationRepo,
+        mockMessaging,
+        companyDevices,
+        adminDevices,
+      );
+
+      await adminService.registerAdminDevice('admin-user-1', { fcmToken: 'web-token-123456', platform: 'WEB' });
+      expect(adminDevices.upsertDevice).toHaveBeenCalledWith('admin-user-1', 'web-token-123456', 'WEB');
+
+      await adminService.deactivateAdminDevice('admin-user-1', 'web-token-123456');
+      expect(adminDevices.deactivateDevice).toHaveBeenCalledWith('web-token-123456', 'admin-user-1');
+    });
+
+    it('persists admin notification, dispatches FCM web push, and deactivates stale tokens', async () => {
+      const adminDevices: IAdminDeviceRepository = {
+        upsertDevice: vi.fn().mockResolvedValue(undefined),
+        findActiveDevicesByUserId: vi.fn().mockResolvedValue([
+          { id: 'dev-1', userId: 'admin-user-1', fcmToken: 'valid-token', platform: 'WEB' },
+          { id: 'dev-2', userId: 'admin-user-1', fcmToken: 'stale-token', platform: 'WEB' },
+        ]),
+        deactivateDevice: vi.fn().mockResolvedValue(undefined),
+        deactivateByTokens: vi.fn().mockResolvedValue(undefined),
+      };
+      vi.mocked(mockMessaging.sendEachForMulticast).mockResolvedValue({
+        successCount: 1,
+        failureCount: 1,
+        responses: [
+          { success: true, messageId: 'msg-1' },
+          {
+            success: false,
+            error: { code: 'messaging/registration-token-not-registered', message: 'Not registered' } as any,
+          },
+        ],
+      });
+
+      const adminService = new NotificationService(
+        mockDeviceRepo,
+        mockNotificationRepo,
+        mockMessaging,
+        companyDevices,
+        adminDevices,
+      );
+
+      const ok = await adminService.sendToAdmin({
+        userId: 'admin-user-1',
+        title: 'New Order Received',
+        body: 'Order ORD-1001 requires review',
+        type: 'NEW_ORDER',
+        data: { orderId: 'ord-1' },
+      });
+
+      expect(ok).toBe(true);
+      expect(mockMessaging.sendEachForMulticast).toHaveBeenCalledTimes(1);
+      expect(adminDevices.deactivateByTokens).toHaveBeenCalledWith(['stale-token']);
     });
   });
 });

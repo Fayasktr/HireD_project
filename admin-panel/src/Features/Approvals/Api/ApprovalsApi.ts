@@ -1,5 +1,5 @@
 import { httpClient } from '@/Lib/Http/Client'
-import { APPROVALS_ENDPOINTS } from './ApprovalsEndpoints'
+import { APPROVALS_ENDPOINTS } from './Endpoints'
 import type {
   ApprovalRecord,
   ApprovalsListResponse,

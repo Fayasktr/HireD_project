@@ -1,0 +1,46 @@
+export const ORDER_STATUS = {
+  DRAFT: 'DRAFT',
+  RECEIVED: 'RECEIVED',
+  ACCEPTED: 'ACCEPTED',
+  ASSIGNED: 'ASSIGNED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED',
+  COMPLETED: 'COMPLETED',
+  HELD_FOR_CREDIT_APPROVAL: 'HELD_FOR_CREDIT_APPROVAL',
+} as const
+
+export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS]
+
+export const ORDER_SOURCE = {
+  PHONE_WHATSAPP: 'PHONE_WHATSAPP',
+  B2B_PORTAL: 'B2B_PORTAL',
+} as const
+
+export type OrderSource = (typeof ORDER_SOURCE)[keyof typeof ORDER_SOURCE]
+
+export const ORDER_VEHICLE_CATEGORY = {
+  SUV_MUV: 'SUV_MUV',
+  LUXURY_PREMIUM: 'LUXURY_PREMIUM',
+  HATCHBACK_COMPACT: 'HATCHBACK_COMPACT',
+  SEDAN: 'SEDAN',
+} as const
+
+export const CANDIDATE_DRIVER_AVAILABILITY_STATUS = {
+  AVAILABLE: 'AVAILABLE',
+  PENDING_LEAVE: 'PENDING_LEAVE',
+  UNMARKED: 'UNMARKED',
+  BUSY: 'BUSY',
+} as const
+
+export type CandidateDriverAvailabilityStatus =
+  (typeof CANDIDATE_DRIVER_AVAILABILITY_STATUS)[keyof typeof CANDIDATE_DRIVER_AVAILABILITY_STATUS]
+
+export const ORDER_ANALYTICS_TIMEFRAME = {
+  DAY: 'DAY',
+  WEEK: 'WEEK',
+  MONTH: 'MONTH',
+  YEAR: 'YEAR',
+} as const
+
+export type OrderAnalyticsTimeframe =
+  (typeof ORDER_ANALYTICS_TIMEFRAME)[keyof typeof ORDER_ANALYTICS_TIMEFRAME]

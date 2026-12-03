@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, TripCategory } from '@prisma/client';
 import {
   BadRequestError,
   ERROR_MESSAGES,
@@ -80,7 +80,7 @@ export class CompanyTripRequestsService {
   private async applyWorkTypeTemplate<T extends { category?: string | null; workType?: string | null; otpRequired?: boolean | null; yardRuleRequired?: boolean | null; customChecklistConfig?: unknown }>(
     dto: T
   ): Promise<T> {
-    if (dto.category !== 'OTHER_WORKS' || !dto.workType?.trim() || !this.workTypeTemplates) {
+    if (dto.category !== TripCategory.OTHER_WORKS || !dto.workType?.trim() || !this.workTypeTemplates) {
       return dto;
     }
     const template = await this.workTypeTemplates.findActiveByName(dto.workType);
@@ -276,7 +276,7 @@ export class CompanyTripRequestsService {
     const resolvedPickupRegionId = await this.resolvePickupRegionId(companyId, dto.pickupRegionId, false);
     const scheduledAt = this.scheduleService.parse(dto.date, dto.time);
 
-    if (dto.category === 'VEHICLE_CHANGE' && !dto.secondaryVehicleId && !dto.newSecondaryVehicle) {
+    if (dto.category === TripCategory.VEHICLE_CHANGE && !dto.secondaryVehicleId && !dto.newSecondaryVehicle) {
       throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
     }
 
@@ -316,7 +316,7 @@ export class CompanyTripRequestsService {
       );
 
       let secondaryVehicle: CompanyVehicleRecord | null = null;
-      if (dto.category === 'VEHICLE_CHANGE') {
+      if (dto.category === TripCategory.VEHICLE_CHANGE) {
         secondaryVehicle = await this.resolveSubmittedVehicle(
           companyId,
           { vehicleId: dto.secondaryVehicleId, newVehicle: dto.newSecondaryVehicle },
@@ -333,7 +333,7 @@ export class CompanyTripRequestsService {
         companyId,
         {
           ...resolvedDto,
-          ...(dto.category === 'VEHICLE_CHANGE'
+          ...(dto.category === TripCategory.VEHICLE_CHANGE
             ? { secondaryVehicleId: secondaryVehicle?.id ?? null }
             : {}),
           ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
@@ -513,7 +513,7 @@ export class CompanyTripRequestsService {
     const scheduledAt = this.scheduleService.parse(validData.date, validData.time);
 
     if (
-      validData.category === 'VEHICLE_CHANGE' &&
+      validData.category === TripCategory.VEHICLE_CHANGE &&
       !validData.secondaryVehicleId &&
       !validData.newSecondaryVehicle
     ) {
@@ -555,7 +555,7 @@ export class CompanyTripRequestsService {
       );
 
       let secondaryVehicle: CompanyVehicleRecord | null = null;
-      if (validData.category === 'VEHICLE_CHANGE') {
+      if (validData.category === TripCategory.VEHICLE_CHANGE) {
         secondaryVehicle = await this.resolveSubmittedVehicle(
           companyId,
           { vehicleId: validData.secondaryVehicleId, newVehicle: validData.newSecondaryVehicle },
@@ -571,7 +571,7 @@ export class CompanyTripRequestsService {
       const updateInput = buildSubmitDraftUpdateInput(
         {
           ...validData,
-          ...(validData.category === 'VEHICLE_CHANGE'
+          ...(validData.category === TripCategory.VEHICLE_CHANGE
             ? { secondaryVehicleId: secondaryVehicle?.id ?? null }
             : {}),
           ...(resolvedPickupRegionId !== undefined ? { pickupRegionId: resolvedPickupRegionId } : {}),
@@ -609,7 +609,7 @@ export class CompanyTripRequestsService {
 
     this.mutationPolicy.assertDeliveryOtpAvailable(order.status, order.trip);
 
-    const category = order.trip?.category ?? order.category ?? 'DELIVERY';
+    const category = order.trip?.category ?? order.category ?? TripCategory.DELIVERY;
     const otpRequired = order.trip?.otpRequired ?? order.otpRequired ?? true;
     const resolved = resolveExistingB2bOtp({
       category,
@@ -698,30 +698,30 @@ export class CompanyTripRequestsService {
     this.mutationPolicy.assertCanModifySubmitted(existing);
 
     const scheduledAt = resolveUpdatedSchedule(this.scheduleService, existing.scheduledAt, dto);
-    const effectiveCategory = (dto.category ?? existing.category ?? 'DELIVERY') as B2BTripCategory;
+    const effectiveCategory = (dto.category ?? existing.category ?? TripCategory.DELIVERY) as B2BTripCategory;
     const switchedCategory =
       dto.category !== undefined && dto.category !== null && dto.category !== existing.category;
 
     const effectiveWorkType =
-      effectiveCategory === 'OTHER_WORKS'
+      effectiveCategory === TripCategory.OTHER_WORKS
         ? (dto.workType !== undefined ? dto.workType : existing.workType)
         : null;
     const effectiveOtpRequired =
-      effectiveCategory === 'OTHER_WORKS'
+      effectiveCategory === TripCategory.OTHER_WORKS
         ? (dto.otpRequired !== undefined && dto.otpRequired !== null ? dto.otpRequired : existing.otpRequired)
         : true;
     const effectiveYardRuleRequired =
       dto.yardRuleRequired !== undefined && dto.yardRuleRequired !== null
         ? dto.yardRuleRequired
         : switchedCategory
-          ? effectiveCategory !== 'OTHER_WORKS'
+          ? effectiveCategory !== TripCategory.OTHER_WORKS
           : existing.yardRuleRequired;
     const effectiveChecklist =
-      effectiveCategory === 'OTHER_WORKS'
+      effectiveCategory === TripCategory.OTHER_WORKS
         ? (dto.customChecklistConfig !== undefined ? dto.customChecklistConfig : existing.customChecklistConfig)
         : null;
 
-    if (effectiveCategory === 'VEHICLE_CHANGE') {
+    if (effectiveCategory === TripCategory.VEHICLE_CHANGE) {
       const hasSecondarySelection = Boolean(
         dto.newSecondaryVehicle ||
           (dto.secondaryVehicleId !== undefined ? dto.secondaryVehicleId : existing.secondaryVehicleId)
@@ -730,7 +730,7 @@ export class CompanyTripRequestsService {
         throw new BadRequestError('Secondary vehicle is required for vehicle change requests');
       }
     }
-    if (effectiveCategory !== 'OTHER_WORKS') {
+    if (effectiveCategory !== TripCategory.OTHER_WORKS) {
       if (dto.otpRequired === false) {
         throw new BadRequestError('Closure OTP is required for this trip category');
       }
@@ -778,7 +778,7 @@ export class CompanyTripRequestsService {
           : null;
 
       let secondaryVehicle: CompanyVehicleRecord | null = null;
-      if (effectiveCategory === 'VEHICLE_CHANGE') {
+      if (effectiveCategory === TripCategory.VEHICLE_CHANGE) {
         const secondarySelection = dto.newSecondaryVehicle
           ? { newVehicle: dto.newSecondaryVehicle }
           : {
@@ -812,7 +812,7 @@ export class CompanyTripRequestsService {
         ),
         ...normalizeCategoryFields({
           category: effectiveCategory,
-          secondaryVehicleId: effectiveCategory === 'VEHICLE_CHANGE' ? (secondaryVehicle?.id ?? null) : null,
+          secondaryVehicleId: effectiveCategory === TripCategory.VEHICLE_CHANGE ? (secondaryVehicle?.id ?? null) : null,
           workType: effectiveWorkType,
           otpRequired: effectiveOtpRequired,
           yardRuleRequired: effectiveYardRuleRequired,

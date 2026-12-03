@@ -1,18 +1,11 @@
 import type { TripCategoryConfig } from '@/constants/tripCategories';
+import type { CanonicalOrderStatus } from '@/constants/orderStatuses';
 
 export type RequestStatus =
   | 'ALL'
-  | 'RECEIVED'
-  | 'HELD_FOR_CREDIT_APPROVAL'
-  | 'ACCEPTED'
-  | 'DRIVER_ASSIGNED'
-  | 'ONGOING'
-  | 'REJECTED'
-  | 'CANCELLED'
-  | 'COMPLETED'
+  | CanonicalOrderStatus
   | 'PENDING_REVIEW'
-  | 'IN_PROGRESS'
-  | 'DRAFT';
+  | 'IN_PROGRESS';
 
 export interface JourneyStop {
   label: string; // "ORIGIN" or "BASE LOCATION" or "DESTINATION"

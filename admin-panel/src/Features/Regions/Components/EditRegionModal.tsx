@@ -3,6 +3,7 @@ import { Modal, Button, Input, Alert } from '@/Components/Ui'
 import { useUpdateRegionMutation } from '../Hooks/UseRegionQueries'
 import { toast } from '@/Store/UseToastStore'
 import type { Region } from '../Types'
+import { API_ERROR_CODES } from '@/Lib/Constants'
 import type { ApiError } from '@/Lib/Http/Errors'
 
 export interface EditRegionModalProps {
@@ -72,7 +73,7 @@ function EditRegionForm({ region, onClose }: EditRegionFormProps) {
         },
         onError: (err) => {
           const apiErr = err as ApiError
-          if (apiErr.code === 'DUPLICATE_ENTITY') {
+          if (apiErr.code === API_ERROR_CODES.DUPLICATE_ENTITY) {
             const msg = apiErr.message || 'Region with this name or code already exists.'
             if (msg.toLowerCase().includes('code')) {
               setCodeError(msg)

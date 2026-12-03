@@ -8,16 +8,19 @@
  * ==============================================================================
  */
 
+import { AdminRole } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 import { resolveRegionScope } from '@shared/utils/region-scope.util';
 import { IAdminRecoveryController, IAdminRecoveryService } from '../types/admin-recovery.types';
 import { sendSuccess } from '../../../shared/utils/response.util';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { ADMIN_RECOVERY_MESSAGES } from '../constants/admin-recovery.constants';
 
 export class AdminRecoveryController implements IAdminRecoveryController {
   constructor(private readonly service: IAdminRecoveryService) {}
 
   private regionIds(actor: { role?: string; regionIds?: string[] } | undefined): string[] | undefined {
-    if (actor?.role === 'OPERATIONS_EXECUTIVE' || Array.isArray(actor?.regionIds)) {
+    if (actor?.role === AdminRole.OPERATIONS_EXECUTIVE || Array.isArray(actor?.regionIds)) {
       return resolveRegionScope(actor).regionIds;
     }
     return undefined;
@@ -29,7 +32,7 @@ export class AdminRecoveryController implements IAdminRecoveryController {
       const result = await this.service.cancelOrderAfterAttempt(
         req.params.id, req.body.reason, user?.sub ?? user?.id, this.regionIds(user),
       );
-      sendSuccess(res, result, 'Order cancelled successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_RECOVERY_MESSAGES.ORDER_CANCELLED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -46,7 +49,7 @@ export class AdminRecoveryController implements IAdminRecoveryController {
 
       const result = await this.service.interruptTrip(tripId, req.body, adminId, this.regionIds(user));
 
-      sendSuccess(res, result, 'Trip marked as interrupted successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_RECOVERY_MESSAGES.TRIP_INTERRUPTED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -63,7 +66,7 @@ export class AdminRecoveryController implements IAdminRecoveryController {
 
       const result = await this.service.failTrip(tripId, req.body, adminId, this.regionIds(user));
 
-      sendSuccess(res, result, 'Trip marked as failed successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_RECOVERY_MESSAGES.TRIP_FAILED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -80,7 +83,7 @@ export class AdminRecoveryController implements IAdminRecoveryController {
 
       const result = await this.service.cancelTrip(tripId, req.body, adminId, this.regionIds(user));
 
-      sendSuccess(res, result, 'Trip cancelled successfully.', 200, 'success');
+      sendSuccess(res, result, ADMIN_RECOVERY_MESSAGES.TRIP_CANCELLED, HTTP_STATUS.OK, 'success');
     } catch (error) {
       next(error);
     }
@@ -97,7 +100,7 @@ export class AdminRecoveryController implements IAdminRecoveryController {
 
       const result = await this.service.recoverTrip(tripId, req.body, adminId, this.regionIds(user));
 
-      sendSuccess(res, result, 'Rescue recovery trip spawned successfully.', 201, 'success');
+      sendSuccess(res, result, ADMIN_RECOVERY_MESSAGES.RESCUE_TRIP_SPAWNED, HTTP_STATUS.CREATED, 'success');
     } catch (error) {
       next(error);
     }

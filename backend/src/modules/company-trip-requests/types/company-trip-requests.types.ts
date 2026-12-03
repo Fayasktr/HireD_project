@@ -42,28 +42,13 @@ export interface TripExpenseSummary {
   createdAt: string;
 }
 
+import { OrderSource, OrderStatus } from '@prisma/client';
+
+export { OrderSource, OrderStatus };
+
 // trip type enum
 export enum TripType {
   POINT_TO_POINT = 'POINT_TO_POINT',
-}
-
-// order status enum
-export enum OrderStatus {
-  DRAFT = 'DRAFT',
-  RECEIVED = 'RECEIVED',
-  ACCEPTED = 'ACCEPTED',
-  DRIVER_ASSIGNED = 'DRIVER_ASSIGNED',
-  ONGOING = 'ONGOING',
-  REJECTED = 'REJECTED',
-  CANCELLED = 'CANCELLED',
-  COMPLETED = 'COMPLETED',
-  HELD_FOR_CREDIT_APPROVAL = 'HELD_FOR_CREDIT_APPROVAL',
-}
-
-// order source enum
-export enum OrderSource {
-  B2B_PORTAL = 'B2B_PORTAL',
-  PHONE_WHATSAPP = 'PHONE_WHATSAPP',
 }
 
 /** Status totals used by the company trip-request list pagination. */

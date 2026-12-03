@@ -1,5 +1,6 @@
 import { firebaseMessaging } from '@config/firebase.config';
 import { NotificationController } from './controllers/notification.controller';
+import { PrismaAdminDeviceRepository } from './repositories/admin-device.repository';
 import { PrismaCompanyDeviceRepository } from './repositories/company-device.repository';
 import { PrismaDriverDeviceRepository } from './repositories/driver-device.repository';
 import { PrismaNotificationRepository } from './repositories/notification.repository';
@@ -16,6 +17,7 @@ export const notificationService = new NotificationService(
   new PrismaNotificationRepository(),
   firebaseMessaging,
   new PrismaCompanyDeviceRepository(),
+  new PrismaAdminDeviceRepository(),
 );
 
 export const noopNotificationService: INotificationPublisher = {
@@ -27,6 +29,7 @@ export const noopNotificationService: INotificationPublisher = {
 
 export * from './types/notification.types';
 export * from './validations/notification.validation';
+export * from './repositories/admin-device.repository';
 export * from './repositories/company-device.repository';
 export * from './repositories/driver-device.repository';
 export * from './repositories/notification.repository';

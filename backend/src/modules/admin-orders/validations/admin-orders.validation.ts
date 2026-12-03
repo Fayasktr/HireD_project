@@ -1,3 +1,4 @@
+import { B2cTripType, TripCategory, TripEntityType } from '@prisma/client';
 import { z } from 'zod';
 import { phoneSchema } from '@shared/validation/phone';
 import { OrderSource, OrderStatus } from '../types/admin-orders.types';
@@ -121,9 +122,9 @@ export const listTriageOrdersQuerySchema = z
     fromDate: triageDateSchema.optional(),
     toDate: triageDateSchema.optional(),
     search: z.string().trim().max(100, 'search must not exceed 100 characters').optional(),
-    entityType: z.enum(['B2B', 'B2C']).optional(),
-    category: z.enum(['DELIVERY', 'RETURN', 'VEHICLE_CHANGE', 'OTHER_WORKS', 'B2C']).optional(),
-    b2cType: z.enum(['ONE_WAY', 'ROUND_TRIP']).optional(),
+    entityType: z.nativeEnum(TripEntityType).optional(),
+    category: z.nativeEnum(TripCategory).optional(),
+    b2cType: z.nativeEnum(B2cTripType).optional(),
     regionId: z.string().uuid('regionId must be a valid UUID').optional(),
     includeCompleted: triageBooleanSchema.optional(),
     isBackdated: triageBooleanSchema.optional(),

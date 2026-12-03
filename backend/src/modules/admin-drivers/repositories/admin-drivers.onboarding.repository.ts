@@ -6,13 +6,13 @@ import {
   BatchReviewPersistenceResult,
   DriverDocumentSide,
   DriverDocumentStatus,
-  DriverDocumentType,
   DriverOnboardingInspectionRecord,
   DriverStatus,
   REQUIRED_KYC_SLOTS,
   ReviewBankDocumentDto,
 } from '../types/admin-drivers.types';
 import { BadRequestError, ConflictError, NotFoundError } from '@shared/errors/app.error';
+import { KYC_DOCUMENT_TYPES } from '../types/admin-drivers.constants.types';
 import {
   normalizeFieldRejectionReasons,
   normalizeRejectedFields,
@@ -64,7 +64,7 @@ export class AdminDriversOnboardingRepository {
 
     const driver = mapToDriverEntity(record);
     const documents = (record.documents || [])
-      .filter((doc: any) => Object.values(DriverDocumentType).includes(doc.documentType))
+      .filter((doc: any) => (KYC_DOCUMENT_TYPES as readonly string[]).includes(doc.documentType))
       .map((doc: any) => mapToDriverDocumentEntity(doc));
     const passbook = record.documents?.find(
       (doc: any) => doc.documentType === 'PASSBOOK' && doc.side === 'SINGLE'

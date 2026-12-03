@@ -27,6 +27,8 @@ import type { Permission } from '@/Features/Auth/Utils/Permissions'
 import { Modal, Button } from '@/Components/Ui'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { ChangePasswordModal } from '@/Features/Auth/Components/ChangePasswordModal'
+import { useFcmNotifications } from '@/Features/Notifications/Hooks/useFcmNotifications'
+import { NotificationPermissionBanner } from '@/Features/Notifications/Components/NotificationPermissionBanner'
 import { usePendingApprovalsCount } from '@/Features/Approvals/Hooks/UseApprovalsQueries'
 import { B2CPackagesModal } from '@/Features/Trips/Components/B2CPackagesModal'
 import {
@@ -100,6 +102,7 @@ export function AppShell() {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false)
   const [isB2CPackagesOpen, setIsB2CPackagesOpen] = useState(false)
+  useFcmNotifications()
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const { count: pendingApprovalsCount } = usePendingApprovalsCount()
@@ -359,6 +362,8 @@ export function AppShell() {
         isOpen={isChangePasswordOpen}
         onClose={() => setIsChangePasswordOpen(false)}
       />
+
+      <NotificationPermissionBanner />
 
       <Modal
         isOpen={isSignOutModalOpen}

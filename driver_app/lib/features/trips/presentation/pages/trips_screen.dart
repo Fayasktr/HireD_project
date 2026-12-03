@@ -12,7 +12,7 @@ import 'package:driver_app/features/notifications/di/notifications_injector.dart
 import 'package:driver_app/features/notifications/domain/entities/driver_notification.dart';
 import 'package:driver_app/features/notifications/presentation/controllers/notifications_controller.dart';
 import 'package:driver_app/features/notifications/presentation/notifications_navigation.dart';
-import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_sheet.dart';
+import 'package:driver_app/features/notifications/presentation/widgets/notifications_popover_panel.dart';
 import 'package:driver_app/features/trips/di/trips_injector.dart';
 import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
@@ -32,7 +32,6 @@ import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_selectors.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
-import 'package:driver_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -57,7 +56,7 @@ class TripsScreen extends StatefulWidget {
   State<TripsScreen> createState() => _TripsScreenState();
 }
 
-class _TripsScreenState extends State<TripsScreen> {
+class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
   TripFilter _filter = TripFilter.all;
   late final TripListController _list;
   late final TripActionsController _actions;
@@ -68,19 +67,23 @@ class _TripsScreenState extends State<TripsScreen> {
   bool _ownsList = false;
   bool _ownsNotifications = false;
   int _lastPushRefreshRevision = 0;
+  int _lastPushReceivedRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ownsList = widget.listController == null;
     _ownsNotifications = widget.notificationsController == null;
     _list = widget.listController ?? TripsInjector.tripListController();
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
-    _notifications = widget.notificationsController ??
+    _notifications =
+        widget.notificationsController ??
         NotificationsInjector.createController();
     _pushEvents = TripsInjector.tripPushEventStore();
     _lastPushRefreshRevision = _pushEvents.listRefreshRevision;
+    _lastPushReceivedRevision = _pushEvents.pushReceivedRevision;
     _flows = TripCardFlows(
       actions: _actions,
       onTripChanged: _upsertTrip,
@@ -95,6 +98,7 @@ class _TripsScreenState extends State<TripsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _list.removeListener(_onListChanged);
     _pushEvents.removeListener(_onPushEventsChanged);
     if (_ownsList) {
@@ -108,6 +112,11 @@ class _TripsScreenState extends State<TripsScreen> {
 
   void _onPushEventsChanged() {
     if (!mounted) return;
+    // any push in the foreground -> re-fetch notifications instantly
+    if (_pushEvents.pushReceivedRevision != _lastPushReceivedRevision) {
+      _lastPushReceivedRevision = _pushEvents.pushReceivedRevision;
+      _notifications.refreshForPush();
+    }
     final revision = _pushEvents.listRefreshRevision;
     if (revision == _lastPushRefreshRevision) {
       setState(() {});
@@ -151,29 +160,75 @@ class _TripsScreenState extends State<TripsScreen> {
       (state) => state is AuthUserLoaded || state is AuthUserFailure,
     );
     bloc.add(const AuthUserRefreshRequested());
-    await Future.wait([
-      _list.load(),
-      authSettled,
-    ]);
+    await Future.wait([_list.load(), authSettled]);
     if (!mounted) return;
     setState(() {
       _bootstrapped = true;
     });
   }
 
-  // open notifications popover
-  Future<void> _openNotifications() async {
-    await showAppBottomSheet<void>(
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // tab stays alive in the shell — re-fetch badge when app returns
+    if (state == AppLifecycleState.resumed) {
+      _notifications.refresh();
+    }
+  }
+
+  // open notifications popover, anchored under the bell (web-style)
+  Future<void> _openNotifications(BuildContext bellContext) async {
+    // driver is looking at the list — make sure it is current
+    unawaited(_notifications.refresh());
+    final renderBox = bellContext.findRenderObject() as RenderBox?;
+    final bellTopLeft = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
+    final bellSize = renderBox?.size ?? Size.zero;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final right = (screenWidth - (bellTopLeft.dx + bellSize.width)).clamp(
+      AppDimensions.screenPaddingH,
+      double.infinity,
+    );
+
+    await showGeneralDialog<void>(
       context: context,
-      builder: (_) => NotificationsPopoverSheet(
-        controller: _notifications,
-        onNotificationTap: _onNotificationTap,
-      ),
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Stack(
+          children: [
+            Positioned(
+              top: bellTopLeft.dy + bellSize.height + AppDimensions.space8,
+              right: right,
+              child: NotificationsPopoverPanel(
+                controller: _notifications,
+                onNotificationTap: (notification) {
+                  Navigator.of(dialogContext).pop();
+                  _onNotificationTap(notification);
+                },
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            alignment: Alignment.topRight,
+            scale: Tween<double>(begin: 0.95, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
   Future<void> _onNotificationTap(DriverNotification notification) async {
-    Navigator.of(context).pop();
     unawaited(_notifications.markAsRead(notification));
 
     switch (NotificationNavigation.destinationFor(notification)) {
@@ -251,9 +306,9 @@ class _TripsScreenState extends State<TripsScreen> {
                         kind: TripsErrorKind.generic,
                         title: TripsStrings.profileErrorTitle,
                         message: state.message,
-                        onRetry: () => context
-                            .read<AuthUserBloc>()
-                            .add(const AuthUserRefreshRequested()),
+                        onRetry: () => context.read<AuthUserBloc>().add(
+                          const AuthUserRefreshRequested(),
+                        ),
                       ),
                     ),
                   )
@@ -316,8 +371,8 @@ class _TripsScreenState extends State<TripsScreen> {
         ),
         Expanded(
           child: AppStateSwitcher(
-            stateKey: body == TripsBodyState.content ||
-                    body == TripsBodyState.empty
+            stateKey:
+                body == TripsBodyState.content || body == TripsBodyState.empty
                 ? '${body.name}-${_filter.name}'
                 : body.name,
             child: _buildBody(body, sections),
@@ -362,6 +417,8 @@ class _TripsScreenState extends State<TripsScreen> {
       trip: trip,
       canCloseTrip: _actions.canCloseTrip(trip),
       hasCloseSelfie: _actions.hasCloseSelfie(trip),
+      hasClosureEvidence: _actions.hasClosureEvidence(trip),
+      closureProgress: trip.closureProgress,
       onTap: () => _flows.openDetails(context, trip),
       onAddExpense: () => _flows.addExpense(context, trip),
       onCloseTrip: () => _flows.closeTrip(context, trip),

@@ -32,7 +32,7 @@ export function createStaffPriceChartsRouter(
   const writeAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTS', 'HR'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.PRICE_CHART_WRITE,
     });
 
   // Client Price Charts
@@ -83,12 +83,12 @@ export function createStaffTripCommercialsRouter(
   const outsourcedAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE,
     });
   const staffEvidenceAuth =
     auth ??
     authenticateStaff({
-      allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_EXECUTIVE'] as const,
+      allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE,
     });
 
   router.patch(

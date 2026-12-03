@@ -3,6 +3,15 @@ import { notificationService } from '@modules/notifications/index';
 import { BadRequestError } from '@shared/errors/app.error';
 import { calculateClientFare } from '@shared/pricing/client-fare-calculator';
 
+export type CreditHoldCompanyNotifier = (payload: {
+  companyId: string;
+  title: string;
+  body: string;
+  type: string;
+  skipPersist?: boolean;
+  data?: Record<string, string>;
+}) => Promise<unknown> | void;
+
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
 export const MAX_CREDIT_AMOUNT = 1_000_000_000;
@@ -424,6 +433,7 @@ export async function notifyCreditHoldAdmins(
   orderCode: string,
   estimatedCharge: number,
   availableCredit: number,
+  sendToCompany?: CreditHoldCompanyNotifier,
 ): Promise<void> {
   const staff = await db.admin.findMany({
     where: {
@@ -466,8 +476,9 @@ export async function notifyCreditHoldAdmins(
     ],
   });
 
-  if (typeof notificationService.sendToCompany === 'function') {
-    void notificationService.sendToCompany({
+  const notifyCompany = sendToCompany ?? ((payload: Parameters<typeof notificationService.sendToCompany>[0]) => notificationService.sendToCompany(payload));
+  if (typeof notifyCompany === 'function') {
+    void notifyCompany({
       companyId,
       title: companyNotification.title,
       body: companyNotification.body,

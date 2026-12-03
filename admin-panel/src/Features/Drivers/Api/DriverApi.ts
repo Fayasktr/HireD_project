@@ -1,6 +1,6 @@
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
-import { DRIVER_ENDPOINTS } from './DriverEndpoints'
+import { DRIVER_ENDPOINTS } from './Endpoints'
 import type {
   Driver,
   DriverListParams,

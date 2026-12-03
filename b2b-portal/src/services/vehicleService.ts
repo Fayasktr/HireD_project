@@ -1,4 +1,7 @@
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { HTTP_STATUS } from '../constants/httpStatus';
+import { API_ERROR_CODES } from '../constants/errorCodes';
+import { VEHICLE_STATUS } from '../constants/vehicleConstants';
 import { tokenStorage } from './tokenStorage';
 import { notifySessionExpired } from './authService';
 import { triggerAccountSuspension } from './accountSuspensionManager';
@@ -60,7 +63,7 @@ import { AppApiError } from './api/errors';
 export class VehicleApiError extends AppApiError {
   constructor(
     message: string,
-    statusCode: number = 400,
+    statusCode: number = HTTP_STATUS.BAD_REQUEST,
     code: string = 'VEHICLE_API_ERROR',
     details?: VehicleApiErrorDetail[],
     fieldErrors: Record<string, string> = {}
@@ -77,7 +80,7 @@ export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): Comp
   const isAvail =
     v.isAvailable !== undefined
       ? Boolean(v.isAvailable)
-      : v.status === 'available' || v.status === 'AVAILABLE';
+      : v.status === VEHICLE_STATUS.AVAILABLE || v.status === 'AVAILABLE';
 
   return {
     id: v.id || v._id || String(Math.random()),
@@ -86,7 +89,7 @@ export function mapBackendVehicleToCompanyVehicle(v: BackendVehicle | any): Comp
     vehicleType: v.vehicleType || 'car',
     transmission: v.transmission || 'automatic',
     fuelType: v.fuelType || 'petrol',
-    status: isAvail ? 'available' : 'on_trip',
+    status: isAvail ? VEHICLE_STATUS.AVAILABLE : VEHICLE_STATUS.ON_TRIP,
     isAvailable: isAvail,
     addedAt: v.createdAt ? v.createdAt.split('T')[0] : (v.addedAt || new Date().toISOString().split('T')[0]),
   };
@@ -114,8 +117,8 @@ export async function addCompanyVehicleApi(
   if (!token) {
     throw new VehicleApiError(
       'Company Access Token is absent or expired. Please sign in again.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -159,12 +162,12 @@ export async function addCompanyVehicleApi(
     console.log('[Vehicle API] Response (status ' + response.status + '):', data);
 
     // 1. Success (201 Created)
-    if (response.status === 201 || (response.ok && data.success !== false)) {
+    if (response.status === HTTP_STATUS.CREATED || (response.ok && data.success !== false)) {
       return data as AddVehicleApiResponse;
     }
 
     // 2. Handle 400 VALIDATION_ERROR
-    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+    if (response.status === HTTP_STATUS.BAD_REQUEST || data.error?.code === API_ERROR_CODES.VALIDATION_ERROR) {
       const fieldErrors: Record<string, string> = {};
       const details: VehicleApiErrorDetail[] = Array.isArray(data.error?.details)
         ? data.error.details
@@ -183,43 +186,43 @@ export async function addCompanyVehicleApi(
 
       throw new VehicleApiError(
         message,
-        400,
-        data.error?.code || 'VALIDATION_ERROR',
+        HTTP_STATUS.BAD_REQUEST,
+        data.error?.code || API_ERROR_CODES.VALIDATION_ERROR,
         details,
         fieldErrors
       );
     }
 
     // 2.5 Handle 403 ACCOUNT_SUSPENDED
-    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+    if (response.status === HTTP_STATUS.FORBIDDEN || data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
       const reason = (data.error?.details as any)?.reason || data.error?.message;
-      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+      if (data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
         triggerAccountSuspension(reason);
       }
       throw new VehicleApiError(
         data.error?.message || 'Your account is suspended. Please contact HireD support.',
-        403,
-        data.error?.code || 'FORBIDDEN'
+        HTTP_STATUS.FORBIDDEN,
+        data.error?.code || API_ERROR_CODES.FORBIDDEN
       );
     }
 
     // 3. Handle 401 UNAUTHORIZED
-    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+    if (response.status === HTTP_STATUS.UNAUTHORIZED || data.error?.code === API_ERROR_CODES.UNAUTHORIZED) {
       notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
-        401,
-        'UNAUTHORIZED'
+        HTTP_STATUS.UNAUTHORIZED,
+        API_ERROR_CODES.UNAUTHORIZED
       );
     }
 
     // 4. Handle 409 CONFLICT
-    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+    if (response.status === HTTP_STATUS.CONFLICT || data.error?.code === API_ERROR_CODES.CONFLICT) {
       const message =
         data.error?.message ||
         `The registration number "${strictBody.registrationNumber}" is already registered. Registration numbers must be unique across the platform.`;
 
-      throw new VehicleApiError(message, 409, 'CONFLICT', undefined, {
+      throw new VehicleApiError(message, HTTP_STATUS.CONFLICT, API_ERROR_CODES.CONFLICT, undefined, {
         registrationNumber: message,
       });
     }
@@ -250,7 +253,7 @@ export async function addCompanyVehicleApi(
 
     throw new VehicleApiError(
       (err as Error).message || 'An unexpected error occurred while communicating with the vehicle server.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }
@@ -303,8 +306,8 @@ export async function getCompanyVehiclesApi(
   if (!token) {
     throw new VehicleApiError(
       'Company Access Token is absent or expired. Please sign in again.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -364,7 +367,7 @@ export async function getCompanyVehiclesApi(
     }
 
     // 2. Handle 400 VALIDATION_ERROR
-    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+    if (response.status === HTTP_STATUS.BAD_REQUEST || data.error?.code === API_ERROR_CODES.VALIDATION_ERROR) {
       const fieldErrors: Record<string, string> = {};
       const details = Array.isArray(data.error?.details) ? data.error.details : [];
       details.forEach((d: any) => {
@@ -380,42 +383,42 @@ export async function getCompanyVehiclesApi(
 
       throw new VehicleApiError(
         message,
-        400,
-        data.error?.code || 'VALIDATION_ERROR',
+        HTTP_STATUS.BAD_REQUEST,
+        data.error?.code || API_ERROR_CODES.VALIDATION_ERROR,
         details,
         fieldErrors
       );
     }
 
     // 2.5 Handle 403 ACCOUNT_SUSPENDED
-    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+    if (response.status === HTTP_STATUS.FORBIDDEN || data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
       const reason = (data.error?.details as any)?.reason || data.error?.message;
-      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+      if (data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
         triggerAccountSuspension(reason);
       }
       throw new VehicleApiError(
         data.error?.message || 'Your account is suspended. Please contact HireD support.',
-        403,
-        data.error?.code || 'FORBIDDEN'
+        HTTP_STATUS.FORBIDDEN,
+        data.error?.code || API_ERROR_CODES.FORBIDDEN
       );
     }
 
     // 3. Handle 401 UNAUTHORIZED
-    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+    if (response.status === HTTP_STATUS.UNAUTHORIZED || data.error?.code === API_ERROR_CODES.UNAUTHORIZED) {
       notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
-        401,
-        'UNAUTHORIZED'
+        HTTP_STATUS.UNAUTHORIZED,
+        API_ERROR_CODES.UNAUTHORIZED
       );
     }
 
     // 4. Handle 409 CONFLICT
-    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+    if (response.status === HTTP_STATUS.CONFLICT || data.error?.code === API_ERROR_CODES.CONFLICT) {
       throw new VehicleApiError(
         data.error?.message || 'Conflict in vehicle operation.',
-        409,
-        'CONFLICT'
+        HTTP_STATUS.CONFLICT,
+        API_ERROR_CODES.CONFLICT
       );
     }
 
@@ -445,7 +448,7 @@ export async function getCompanyVehiclesApi(
 
     throw new VehicleApiError(
       (err as Error).message || 'An unexpected error occurred while fetching vehicles.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }
@@ -493,8 +496,8 @@ export async function updateCompanyVehicleApi(
   if (!token) {
     throw new VehicleApiError(
       'The Company Access Token is absent, invalid, or expired.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -524,8 +527,8 @@ export async function updateCompanyVehicleApi(
   if (Object.keys(strictBody).length === 0) {
     throw new VehicleApiError(
       'At least one vehicle field is required to update.',
-      400,
-      'VALIDATION_ERROR'
+      HTTP_STATUS.BAD_REQUEST,
+      API_ERROR_CODES.VALIDATION_ERROR
     );
   }
 
@@ -559,7 +562,7 @@ export async function updateCompanyVehicleApi(
     }
 
     // 2. Handle 400 VALIDATION_ERROR
-    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+    if (response.status === HTTP_STATUS.BAD_REQUEST || data.error?.code === API_ERROR_CODES.VALIDATION_ERROR) {
       const fieldErrors: Record<string, string> = {};
       const details: VehicleApiErrorDetail[] = Array.isArray(data.error?.details)
         ? data.error.details
@@ -578,52 +581,52 @@ export async function updateCompanyVehicleApi(
 
       throw new VehicleApiError(
         message,
-        400,
-        data.error?.code || 'VALIDATION_ERROR',
+        HTTP_STATUS.BAD_REQUEST,
+        data.error?.code || API_ERROR_CODES.VALIDATION_ERROR,
         details,
         fieldErrors
       );
     }
 
     // 2.5 Handle 403 ACCOUNT_SUSPENDED
-    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+    if (response.status === HTTP_STATUS.FORBIDDEN || data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
       const reason = (data.error?.details as any)?.reason || data.error?.message;
-      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+      if (data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
         triggerAccountSuspension(reason);
       }
       throw new VehicleApiError(
         data.error?.message || 'Your account is suspended. Please contact HireD support.',
-        403,
-        data.error?.code || 'FORBIDDEN'
+        HTTP_STATUS.FORBIDDEN,
+        data.error?.code || API_ERROR_CODES.FORBIDDEN
       );
     }
 
     // 3. Handle 401 UNAUTHORIZED
-    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+    if (response.status === HTTP_STATUS.UNAUTHORIZED || data.error?.code === API_ERROR_CODES.UNAUTHORIZED) {
       notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
-        401,
-        'UNAUTHORIZED'
+        HTTP_STATUS.UNAUTHORIZED,
+        API_ERROR_CODES.UNAUTHORIZED
       );
     }
 
     // 4. Handle 404 NOT_FOUND
-    if (response.status === 404 || data.error?.code === 'NOT_FOUND') {
+    if (response.status === HTTP_STATUS.NOT_FOUND || data.error?.code === API_ERROR_CODES.NOT_FOUND) {
       throw new VehicleApiError(
         data.error?.message || 'The vehicle does not exist, belongs to another company, or was already deleted.',
-        404,
-        'NOT_FOUND'
+        HTTP_STATUS.NOT_FOUND,
+        API_ERROR_CODES.NOT_FOUND
       );
     }
 
     // 5. Handle 409 CONFLICT
-    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+    if (response.status === HTTP_STATUS.CONFLICT || data.error?.code === API_ERROR_CODES.CONFLICT) {
       const message =
         data.error?.message ||
         `The registration number "${strictBody.registrationNumber || ''}" is already registered. Registration numbers are unique across the platform.`;
 
-      throw new VehicleApiError(message, 409, 'CONFLICT', undefined, {
+      throw new VehicleApiError(message, HTTP_STATUS.CONFLICT, API_ERROR_CODES.CONFLICT, undefined, {
         registrationNumber: message,
       });
     }
@@ -654,7 +657,7 @@ export async function updateCompanyVehicleApi(
 
     throw new VehicleApiError(
       (err as Error).message || 'An unexpected error occurred while updating the vehicle.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }
@@ -678,8 +681,8 @@ export async function deleteCompanyVehicleApi(
   if (!token) {
     throw new VehicleApiError(
       'The Company Access Token is absent, invalid, or expired.',
-      401,
-      'UNAUTHORIZED'
+      HTTP_STATUS.UNAUTHORIZED,
+      API_ERROR_CODES.UNAUTHORIZED
     );
   }
 
@@ -714,7 +717,7 @@ export async function deleteCompanyVehicleApi(
     }
 
     // 2. Handle 400 VALIDATION_ERROR
-    if (response.status === 400 || data.error?.code === 'VALIDATION_ERROR') {
+    if (response.status === HTTP_STATUS.BAD_REQUEST || data.error?.code === API_ERROR_CODES.VALIDATION_ERROR) {
       const details = Array.isArray(data.error?.details) ? data.error.details : [];
       const message =
         details.length > 0
@@ -723,50 +726,50 @@ export async function deleteCompanyVehicleApi(
 
       throw new VehicleApiError(
         message,
-        400,
-        data.error?.code || 'VALIDATION_ERROR',
+        HTTP_STATUS.BAD_REQUEST,
+        data.error?.code || API_ERROR_CODES.VALIDATION_ERROR,
         details
       );
     }
 
     // 2.5 Handle 403 ACCOUNT_SUSPENDED
-    if (response.status === 403 || data.error?.code === 'ACCOUNT_SUSPENDED') {
+    if (response.status === HTTP_STATUS.FORBIDDEN || data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
       const reason = (data.error?.details as any)?.reason || data.error?.message;
-      if (data.error?.code === 'ACCOUNT_SUSPENDED') {
+      if (data.error?.code === API_ERROR_CODES.ACCOUNT_SUSPENDED) {
         triggerAccountSuspension(reason);
       }
       throw new VehicleApiError(
         data.error?.message || 'Your account is suspended. Please contact HireD support.',
-        403,
-        data.error?.code || 'FORBIDDEN'
+        HTTP_STATUS.FORBIDDEN,
+        data.error?.code || API_ERROR_CODES.FORBIDDEN
       );
     }
 
     // 3. Handle 401 UNAUTHORIZED
-    if (response.status === 401 || data.error?.code === 'UNAUTHORIZED') {
+    if (response.status === HTTP_STATUS.UNAUTHORIZED || data.error?.code === API_ERROR_CODES.UNAUTHORIZED) {
       notifySessionExpired();
       throw new VehicleApiError(
         data.error?.message || 'The Company Access Token is absent, invalid, or expired.',
-        401,
-        'UNAUTHORIZED'
+        HTTP_STATUS.UNAUTHORIZED,
+        API_ERROR_CODES.UNAUTHORIZED
       );
     }
 
     // 4. Handle 404 NOT_FOUND
-    if (response.status === 404 || data.error?.code === 'NOT_FOUND') {
+    if (response.status === HTTP_STATUS.NOT_FOUND || data.error?.code === API_ERROR_CODES.NOT_FOUND) {
       throw new VehicleApiError(
         data.error?.message || 'The vehicle does not exist, belongs to another company, or was already deleted.',
-        404,
-        'NOT_FOUND'
+        HTTP_STATUS.NOT_FOUND,
+        API_ERROR_CODES.NOT_FOUND
       );
     }
 
     // 5. Handle 409 CONFLICT
-    if (response.status === 409 || data.error?.code === 'CONFLICT') {
+    if (response.status === HTTP_STATUS.CONFLICT || data.error?.code === API_ERROR_CODES.CONFLICT) {
       throw new VehicleApiError(
         data.error?.message || 'Conflict occurred while attempting to delete vehicle.',
-        409,
-        'CONFLICT'
+        HTTP_STATUS.CONFLICT,
+        API_ERROR_CODES.CONFLICT
       );
     }
 
@@ -791,7 +794,7 @@ export async function deleteCompanyVehicleApi(
 
     throw new VehicleApiError(
       (err as Error).message || 'An unexpected error occurred while deleting the vehicle.',
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
       'UNKNOWN_ERROR'
     );
   }

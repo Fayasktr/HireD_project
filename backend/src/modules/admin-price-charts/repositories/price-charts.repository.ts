@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient, type OutsourcedReviewStage } from '@prisma/client';
 import { BadRequestError, ConflictError, ForbiddenError } from '@shared/errors/app.error';
 import { creditEligibleOutsourcedShare, lockOutsourcedTrip } from '@shared/payout/outsourced-share.repository';
+import { PRICE_CHARTS_ERRORS } from '../constants/price-charts.constants';
 import {
   buildCompanyCreditSummary,
   notifyCreditLimitReachedOrExceeded,
@@ -12,7 +13,23 @@ import {
   UpsertDriverPayoutChartDto,
 } from '../types/price-charts.types';
 
-export class PrismaPriceChartsRepository {
+export type IPriceChartsRepository = {
+  findClientPriceChart(companyId?: string): ReturnType<PrismaPriceChartsRepository['findClientPriceChart']>;
+  upsertClientPriceChart(companyId: string | null, dto: UpsertClientPriceChartDto): ReturnType<PrismaPriceChartsRepository['upsertClientPriceChart']>;
+  findActiveDriverPayoutChart(): ReturnType<PrismaPriceChartsRepository['findActiveDriverPayoutChart']>;
+  upsertDriverPayoutChart(dto: UpsertDriverPayoutChartDto): ReturnType<PrismaPriceChartsRepository['upsertDriverPayoutChart']>;
+  findCompanyCreditLimit(companyId: string): ReturnType<PrismaPriceChartsRepository['findCompanyCreditLimit']>;
+  upsertCompanyCreditLimit(companyId: string, creditLimit: number, adminId?: string): ReturnType<PrismaPriceChartsRepository['upsertCompanyCreditLimit']>;
+  adjustReservedCredit(companyId: string, delta: number): ReturnType<PrismaPriceChartsRepository['adjustReservedCredit']>;
+  saveTripPayoutSnapshot(data: PayoutCalculationResult): ReturnType<PrismaPriceChartsRepository['saveTripPayoutSnapshot']>;
+  findTripPayoutSnapshot(tripId: string): ReturnType<PrismaPriceChartsRepository['findTripPayoutSnapshot']>;
+  findDriverDetails(driverId: string): ReturnType<PrismaPriceChartsRepository['findDriverDetails']>;
+  findTripWithDriver(tripId: string): ReturnType<PrismaPriceChartsRepository['findTripWithDriver']>;
+  saveOutsourcedShareUpdate(params: Parameters<PrismaPriceChartsRepository['saveOutsourcedShareUpdate']>[0]): ReturnType<PrismaPriceChartsRepository['saveOutsourcedShareUpdate']>;
+  saveStaffTripEvidence(params: Parameters<PrismaPriceChartsRepository['saveStaffTripEvidence']>[0]): ReturnType<PrismaPriceChartsRepository['saveStaffTripEvidence']>;
+};
+
+export class PrismaPriceChartsRepository implements IPriceChartsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findClientPriceChart(companyId?: string) {
@@ -265,24 +282,24 @@ export class PrismaPriceChartsRepository {
         },
       });
       if (!trip.pickupRegionId || (params.regionIds && !params.regionIds.includes(trip.pickupRegionId))) {
-        throw new ForbiddenError('You do not have access to this trip’s pickup region.');
+        throw new ForbiddenError(PRICE_CHARTS_ERRORS.TRIP_REGION_FORBIDDEN);
       }
       if (trip.driver.driverType !== 'OUTSOURCED' ||
           ['CANCELLED', 'REASSIGNED', 'MISSED', 'FAILED', 'INTERRUPTED'].includes(trip.status) ||
           trip.commercial?.payoutCreditedAt || trip.commercial?.payoutBatchId || trip.commercial?.payoutStatus === 'CREDITED') {
-        throw new ConflictError('This trip is no longer eligible for an outsourced share change.');
+        throw new ConflictError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_INELIGIBLE);
       }
       const previous = await tx.approvalRequest.findFirst({
         where: { requestType: 'OUTSOURCED_PAYOUT', targetType: 'TRIP', targetId: params.tripId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       if (previous?.status === 'PENDING') {
-        throw new ConflictError('This trip already has a pending outsourced share proposal.');
+        throw new ConflictError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_PENDING);
       }
 
       const currentAmount = trip.payoutSnapshot?.outsourcedAmount;
       if (currentAmount && !currentAmount.equals(amountDec) && !params.notes?.trim()) {
-        throw new BadRequestError('Provide a reason for changing the outsourced share.');
+        throw new BadRequestError(PRICE_CHARTS_ERRORS.OUTSOURCED_SHARE_REASON_REQUIRED);
       }
 
       const proposal = params.reviewStage || previous ? await tx.approvalRequest.create({

@@ -14,7 +14,7 @@ import { CreateApprovalModal } from '../Components/CreateApprovalModal'
 import { ApprovalsPage } from '../Pages/ApprovalsPage'
 import { TopNavbar } from '@/Components/Layout/TopNavbar'
 import { statementKeys } from '@/Features/Invoices/Hooks/UseStatementQueries'
-import { APPROVALS_ENDPOINTS } from '../Api/ApprovalsEndpoints'
+import { APPROVALS_ENDPOINTS } from '../Api/Endpoints'
 import type { ApprovalItem, ApprovalRecord } from '../Types'
 
 function createTestQueryClient() {

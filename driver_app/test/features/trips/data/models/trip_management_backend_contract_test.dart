@@ -292,11 +292,16 @@ void main() {
       final atEnterOtp = TripModel.fromJson(
         ongoingResumableClosurePayload(
           closureEvidenceSubmitted: true,
-          emailRequestStatus: 'SENT',
+          emailRequestStatus: 'ACCEPTED',
+          emailLinkExpiresAt: '2026-11-24T06:00:00.000Z',
           nextStep: 'ENTER_OTP',
         ),
       ).toEntity();
       expect(atEnterOtp.closureProgress!.emailRequestStatus, ClosureEmailStatus.sent);
+      expect(
+        atEnterOtp.closureProgress!.emailLinkExpiresAt,
+        DateTime.utc(2026, 11, 24, 6, 0),
+      );
       expect(atEnterOtp.closureProgress!.nextStep, ClosureNextStep.enterOtp);
 
       final readyToClose = TripModel.fromJson(

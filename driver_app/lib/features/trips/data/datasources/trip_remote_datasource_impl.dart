@@ -16,6 +16,7 @@ import 'package:driver_app/features/trips/domain/entities/close_trip_request.dar
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
 import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
 import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
@@ -156,6 +157,48 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     );
 
     return TripModel.fromJson(_dataMap(decoded)).toEntity();
+  }
+
+  @override
+  Future<List<CustomChecklistItemCompletion>> saveChecklistItem({
+    required String tripId,
+    required SaveTripChecklistItemRequest request,
+  }) async {
+    var outgoing = request;
+    final photo = request.photoPath?.trim();
+    if (request.completed &&
+        photo != null &&
+        photo.isNotEmpty &&
+        !photo.startsWith('trip-evidence/')) {
+      final key = await _uploadEvidenceFile(
+        tripId: tripId,
+        evidenceType: TripEvidenceType.customStep,
+        localPath: photo,
+      );
+      outgoing = SaveTripChecklistItemRequest(
+        id: request.id,
+        label: request.label,
+        completed: request.completed,
+        value: request.value,
+        photoPath: key,
+      );
+    }
+
+    final decoded = await _sendJson(
+      method: 'PATCH',
+      path: TripManagementEndpointManager.tripChecklistItemApiEndpoint(tripId),
+      body: outgoing.toJson(),
+      fallbackMessage: 'Failed to save checklist item',
+    );
+    final data = _dataMap(decoded);
+    final raw = data['customChecklistItems'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => CustomChecklistItemCompletion.fromJson(
+              Map<String, dynamic>.from(e),
+            ))
+        .toList(growable: false);
   }
 
   @override
@@ -684,11 +727,12 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
         'Error [trips/$method $path] status=${response.statusCode} message=$message',
       );
 
+      final details = _errorDetails(decoded);
       if (response.statusCode == 401) {
         throw UnauthorizedException(message);
       }
       if (response.statusCode == 409) {
-        throw ConflictException(message);
+        throw ConflictException(message, details);
       }
       if (response.statusCode == 400 || response.statusCode == 422) {
         // Only treat OTP-shaped 400s as wrong OTP; other close validation
@@ -696,9 +740,9 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
         if (mapBadRequestToWrongOtp && _isOtpValidationMessage(message)) {
           throw WrongOtpException(message);
         }
-        throw ServerException(message);
+        throw ServerException(message, details);
       }
-      throw ServerException(message);
+      throw ServerException(message, details);
     } on UnauthorizedException {
       rethrow;
     } on ConflictException {
@@ -732,6 +776,15 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     final error = decoded['error'];
     if (error is Map<String, dynamic>) {
       return error['message'] as String?;
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _errorDetails(Map<String, dynamic> decoded) {
+    final error = decoded['error'];
+    if (error is Map<String, dynamic>) {
+      final details = error['details'];
+      if (details is Map) return Map<String, dynamic>.from(details);
     }
     return null;
   }

@@ -15,11 +15,7 @@ enum TripNextActionKind {
 }
 
 class TripNextAction {
-  const TripNextAction({
-    required this.kind,
-    this.targetTripId,
-    this.legIndex,
-  });
+  const TripNextAction({required this.kind, this.targetTripId, this.legIndex});
 
   final TripNextActionKind kind;
 
@@ -71,7 +67,10 @@ class TripNextActionResolver {
     return const TripNextAction(kind: TripNextActionKind.none);
   }
 
-  TripNextAction _resolveVehicleChange(Trip trip, {required bool expensesReady}) {
+  TripNextAction _resolveVehicleChange(
+    Trip trip, {
+    required bool expensesReady,
+  }) {
     final legs = trip.sortedLegs;
     if (legs.isEmpty) {
       return const TripNextAction(kind: TripNextActionKind.none);
@@ -82,10 +81,7 @@ class TripNextActionResolver {
       orElse: () => legs.first,
     );
     final leg2 = legs.length > 1
-        ? legs.firstWhere(
-            (l) => l.legIndex == 2,
-            orElse: () => legs.last,
-          )
+        ? legs.firstWhere((l) => l.legIndex == 2, orElse: () => legs.last)
         : null;
 
     final fromLeg1 = _actionForLeg(leg1, expensesReady: expensesReady);
@@ -169,6 +165,7 @@ extension TripVehicleChangeX on Trip {
       etaMinutes: leg.etaMinutes,
       contactName: contactName,
       contactPhone: contactPhone,
+      contactEmail: contactEmail,
       contactCompanyLabel: contactCompanyLabel,
       notes: notes,
       routeShortLabel: leg.routeShortLabel,

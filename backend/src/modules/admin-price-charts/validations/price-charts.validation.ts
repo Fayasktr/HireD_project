@@ -1,3 +1,4 @@
+import { ClientPricingMode } from '@prisma/client';
 import { z } from 'zod';
 import { MAX_CREDIT_AMOUNT } from '@shared/credit/revolving-credit.helper';
 
@@ -13,7 +14,7 @@ export const tripIdParamSchema = z
   })
   .strict();
 
-export const clientPricingModeSchema = z.enum(['EXCESS_KM', 'PROGRESSIVE', 'TOTAL_KM']);
+export const clientPricingModeSchema = z.nativeEnum(ClientPricingMode);
 
 interface BandRange {
   minDistanceKm: number;

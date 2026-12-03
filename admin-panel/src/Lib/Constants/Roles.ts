@@ -1,0 +1,11 @@
+export const STAFF_ROLES = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
+  ADMIN: 'ADMIN',
+  OPERATIONS_EXECUTIVE: 'OPERATIONS_EXECUTIVE',
+  OPS_EXECUTIVE: 'OPS_EXECUTIVE',
+  HR: 'HR',
+  ACCOUNTS: 'ACCOUNTS',
+  LEAD_HEAD: 'LEAD_HEAD',
+} as const
+
+export type StaffRoleConstant = (typeof STAFF_ROLES)[keyof typeof STAFF_ROLES]

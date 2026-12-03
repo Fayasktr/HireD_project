@@ -384,16 +384,9 @@ export interface CompanyCreditHistoryQueryDto {
   type?: CompanyCreditLedgerTypeValue;
 }
 
-export type CompanyCreditLedgerTypeValue =
-  | 'INITIAL_LIMIT'
-  | 'LIMIT_UPDATED'
-  | 'ORDER_RESERVED'
-  | 'RESERVATION_RELEASED'
-  | 'TRIP_BILLED'
-  | 'PAYMENT_RECEIVED'
-  | 'PARTIAL_PAYMENT'
-  | 'CREDIT_NOTE'
-  | 'REFUND';
+import type { CompanyCreditLedgerType } from '@prisma/client';
+
+export type CompanyCreditLedgerTypeValue = CompanyCreditLedgerType;
 
 export interface CompanyCreditLedgerEntryDto {
   id: string;

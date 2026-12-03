@@ -1,8 +1,18 @@
-export type ReportTab =
-  | 'REVENUE_OVERVIEW'
-  | 'CLIENT_PERFORMANCE'
-  | 'DRIVER_PAYOUTS'
-  | 'BILLING_ISSUES'
+import type {
+  BillingIssueType,
+  DelaySeverity,
+  DriverTypeFilter,
+  PayoutStatusFilter,
+  ReportTab,
+} from '../Constants/ReportsConstants'
+
+export type {
+  BillingIssueType,
+  DelaySeverity,
+  DriverTypeFilter,
+  PayoutStatusFilter,
+  ReportTab,
+}
 
 export interface PaginationMeta {
   page: number
@@ -67,15 +77,6 @@ export interface RevenueSummaryReportResponse {
 }
 
 // 1. Billing Issues Report (ADM-040 / US-089)
-export type BillingIssueType =
-  | 'ALL'
-  | 'FARE_OVERRIDE'
-  | 'EXPENSE_OVER_THRESHOLD'
-  | 'SPLIT_MISMATCH'
-  | 'ADMIN_CLOSED_PAYOUT'
-  | 'DISTANCE_DISCREPANCY'
-  | 'MANUAL_EVIDENCE_HOLD'
-
 export interface BillingIssueItem {
   tripId: string
   tripCode: string
@@ -118,8 +119,6 @@ export interface BillingIssuesQueryParams extends DateRangeFilter {
 }
 
 // 2. Driver Delay & SLA Breaches (ADM-041 / US-090)
-export type DelaySeverity = 'ALL' | 'MODERATE' | 'CRITICAL'
-
 export interface DriverDelayItem {
   tripId: string
   tripCode: string
@@ -200,9 +199,6 @@ export interface ClientPerformanceQueryParams extends DateRangeFilter {
 }
 
 // 4. Driver Payout & Earnings (ADM-043 / US-092)
-export type PayoutStatusFilter = 'ALL' | 'CREDITED' | 'PENDING'
-export type DriverTypeFilter = 'ALL' | 'SALARIED' | 'COMMISSION' | 'OUTSOURCED'
-
 export interface DriverPayoutItem {
   driverId: string
   driverCode: string

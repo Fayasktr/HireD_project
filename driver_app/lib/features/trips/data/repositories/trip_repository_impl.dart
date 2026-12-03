@@ -7,6 +7,8 @@ import 'package:driver_app/features/trips/data/datasources/trip_remote_datasourc
 import 'package:driver_app/features/trips/data/exceptions/trip_remote_exceptions.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
 import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
@@ -37,6 +39,20 @@ class TripRepositoryImpl implements TripRepository {
     } on NetworkException catch (e) {
       return Left(NetworkFailure(e.message));
     } on ServerException catch (e) {
+      final missing = e.details?['missingChecklistItems'];
+      if (missing is List) {
+        return Left(
+          ChecklistIncompleteFailure(
+            e.message,
+            missingItems: missing
+                .whereType<Map>()
+                .map((m) => CustomChecklistConfigItem.fromJson(
+                      Map<String, dynamic>.from(m),
+                    ))
+                .toList(growable: false),
+          ),
+        );
+      }
       return Left(ServerFailure(e.message));
     } on UnsupportedError catch (e) {
       return Left(ServerFailure(e.message ?? 'Not implemented'));
@@ -76,6 +92,17 @@ class TripRepositoryImpl implements TripRepository {
   }) {
     return _guard(
       () => _remote.startTrip(tripId: tripId, request: request),
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<CustomChecklistItemCompletion>>>
+      saveChecklistItem({
+    required String tripId,
+    required SaveTripChecklistItemRequest request,
+  }) {
+    return _guard(
+      () => _remote.saveChecklistItem(tripId: tripId, request: request),
     );
   }
 

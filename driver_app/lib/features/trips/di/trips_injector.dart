@@ -11,6 +11,7 @@ import 'package:driver_app/features/trips/domain/usecases/confirm_zero_expenses_
 import 'package:driver_app/features/trips/domain/usecases/get_driver_trips_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/request_closure_otp_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/request_trip_evidence_upload_url_usecase.dart';
+import 'package:driver_app/features/trips/domain/usecases/save_trip_checklist_item_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/start_trip_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_closure_evidence_usecase.dart';
 import 'package:driver_app/features/trips/domain/usecases/submit_discrepancy_explanation_usecase.dart';
@@ -98,6 +99,9 @@ class TripsInjector {
   static RequestClosureOtpUseCase requestClosureOtpUseCase() =>
       RequestClosureOtpUseCase(repository());
 
+  static SaveTripChecklistItemUseCase saveTripChecklistItemUseCase() =>
+      SaveTripChecklistItemUseCase(repository());
+
   static TripListController tripListController() {
     return TripListController(getDriverTripsUseCase());
   }
@@ -111,6 +115,7 @@ class TripsInjector {
       verifyCloseSelfieUseCase: verifyCloseSelfieUseCase(),
       submitClosureEvidenceUseCase: submitClosureEvidenceUseCase(),
       requestClosureOtpUseCase: requestClosureOtpUseCase(),
+      saveTripChecklistItemUseCase: saveTripChecklistItemUseCase(),
       closeTripUseCase: closeTripUseCase(),
       submitDiscrepancyExplanationUseCase:
           submitDiscrepancyExplanationUseCase(),

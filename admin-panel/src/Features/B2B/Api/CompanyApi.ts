@@ -1,3 +1,4 @@
+import { API_ERROR_CODES, HTTP_STATUS } from '@/Lib/Constants'
 import { httpClient } from '@/Lib/Http/Client'
 import { toApiError } from '@/Lib/Http/Errors'
 import { COMPANY_ENDPOINTS, PRICE_CHART_ENDPOINTS } from '@/Features/B2B/Api/Endpoints'
@@ -395,16 +396,16 @@ export const companyApi = {
           code?: string
         }
         if (
-          errorRecord.response?.status === 404 ||
-          errorRecord.status === 404 ||
-          errorRecord.statusCode === 404 ||
-          errorRecord.code === 'NOT_FOUND'
+          errorRecord.response?.status === HTTP_STATUS.NOT_FOUND ||
+          errorRecord.status === HTTP_STATUS.NOT_FOUND ||
+          errorRecord.statusCode === HTTP_STATUS.NOT_FOUND ||
+          errorRecord.code === API_ERROR_CODES.NOT_FOUND
         ) {
           return null
         }
       }
       const apiErr = toApiError(err)
-      if (apiErr.status === 404 || apiErr.code === 'NOT_FOUND') {
+      if (apiErr.status === HTTP_STATUS.NOT_FOUND || apiErr.code === API_ERROR_CODES.NOT_FOUND) {
         return null
       }
       throw apiErr

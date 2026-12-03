@@ -2,15 +2,17 @@ import { Request, Response } from 'express';
 import { IDriverWalletService } from '../services/driver-wallet.service';
 import { WalletTransactionsResult } from '../types/driver-wallet.types';
 import { parseWalletDateRange } from '../validations/driver-wallet.validation';
+import { HTTP_STATUS } from '@shared/constants/http-status';
+import { DRIVER_WALLET_MESSAGES } from '../constants/driver-wallet.constants';
 
 export class DriverWalletController {
   constructor(private readonly service: IDriverWalletService) {}
 
   async getEarnings(_req: Request, res: Response): Promise<void> {
     const result = await this.service.getEarnings(res.locals.driverId as string);
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
-      message: 'Wallet earnings loaded',
+      message: DRIVER_WALLET_MESSAGES.EARNINGS_LOADED,
       data: result,
     });
   }
@@ -29,9 +31,9 @@ export class DriverWalletController {
   }
 
   private sendTransactions(res: Response, result: WalletTransactionsResult): void {
-    res.status(200).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
-      message: 'Wallet transactions loaded',
+      message: DRIVER_WALLET_MESSAGES.TRANSACTIONS_LOADED,
       totalEarned: result.totalEarned,
       monthEarnings: result.monthEarnings,
       lastCreditedAt: result.lastCreditedAt,

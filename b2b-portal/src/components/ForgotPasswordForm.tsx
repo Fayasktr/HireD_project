@@ -20,6 +20,7 @@ import {
   AuthApiError,
   type ForgotPasswordPayload,
 } from '../services/authService';
+import { HTTP_STATUS } from '../constants/httpStatus';
 
 // RFC-compliant email regex ensuring proper corporate syntax
 const EMAIL_REGEX =
@@ -89,7 +90,7 @@ export const ForgotPasswordForm: React.FC = () => {
       // Spec: A honeypot trigger is intentionally returned as a generic 401 error.
       // Show generic retry message rather than exposing bot detection.
       let message = 'Unable to process your request at this time. Please try again.';
-      if (authErr?.statusCode === 401) {
+      if (authErr?.statusCode === HTTP_STATUS.UNAUTHORIZED) {
         message = 'Unable to process your request at this time. Please try again.';
       } else if (authErr?.message) {
         message = authErr.message;

@@ -1,27 +1,15 @@
-export type OrderStatus =
-  | 'DRAFT'
-  | 'RECEIVED'
-  | 'ACCEPTED'
-  | 'ASSIGNED'
-  | 'REJECTED'
-  | 'CANCELLED'
-  | 'COMPLETED'
-  | 'HELD_FOR_CREDIT_APPROVAL'
+import type {
+  CandidateDriverAvailabilityStatus,
+  OrderSource,
+  OrderStatus,
+} from '../Constants/OrdersConstants'
+import { ORDER_VEHICLE_CATEGORY } from '../Constants/OrdersConstants'
 
-export type OrderSource = 'PHONE_WHATSAPP' | 'B2B_PORTAL'
+export type { CandidateDriverAvailabilityStatus, OrderSource, OrderStatus }
 
 export type VehicleCategory =
-  | 'SUV_MUV'
-  | 'LUXURY_PREMIUM'
-  | 'HATCHBACK_COMPACT'
-  | 'SEDAN'
+  | (typeof ORDER_VEHICLE_CATEGORY)[keyof typeof ORDER_VEHICLE_CATEGORY]
   | (string & {})
-
-export type CandidateDriverAvailabilityStatus =
-  | 'AVAILABLE'
-  | 'PENDING_LEAVE'
-  | 'UNMARKED'
-  | 'BUSY'
 
 export interface CandidateDriverConflictTrip {
   id: string

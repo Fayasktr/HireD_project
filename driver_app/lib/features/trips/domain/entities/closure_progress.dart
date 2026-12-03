@@ -28,13 +28,19 @@ enum ClosureNextStep {
   }
 }
 
-/// OTP email delivery state in `closureProgress.emailRequestStatus`.
+/// OTP email delivery state in `closureProgress.emailStatus`.
+///
+/// Backend wire values: `PENDING`, `SENDING`, `ACCEPTED`, `FAILED`,
+/// `UNCERTAIN`, `EXPIRED`, `NOT_REQUESTED`, `UNAVAILABLE`, `NOT_REQUIRED`.
+/// `UNCERTAIN` maps to [queued] (delivery may still land; driver may retry).
 enum ClosureEmailStatus {
   notRequested('NOT_REQUESTED'),
   queued('QUEUED'),
   sent('SENT'),
   failed('FAILED'),
-  expired('EXPIRED');
+  expired('EXPIRED'),
+  unavailable('UNAVAILABLE'),
+  notRequired('NOT_REQUIRED');
 
   const ClosureEmailStatus(this.apiValue);
 
@@ -45,15 +51,22 @@ enum ClosureEmailStatus {
     switch (raw.trim().toUpperCase()) {
       case 'QUEUED':
       case 'PENDING':
+      case 'SENDING':
+      case 'UNCERTAIN':
         return ClosureEmailStatus.queued;
       case 'SENT':
       case 'DELIVERED':
+      case 'ACCEPTED':
         return ClosureEmailStatus.sent;
       case 'FAILED':
       case 'ERROR':
         return ClosureEmailStatus.failed;
       case 'EXPIRED':
         return ClosureEmailStatus.expired;
+      case 'UNAVAILABLE':
+        return ClosureEmailStatus.unavailable;
+      case 'NOT_REQUIRED':
+        return ClosureEmailStatus.notRequired;
       case 'NOT_REQUESTED':
       default:
         return ClosureEmailStatus.notRequested;
@@ -70,6 +83,7 @@ class ClosureProgress {
     this.otpRequired = true,
     this.emailRequestStatus = ClosureEmailStatus.notRequested,
     this.nextStep = ClosureNextStep.expenses,
+    this.emailLinkExpiresAt,
   });
 
   final int savedExpenseCount;
@@ -78,6 +92,9 @@ class ClosureProgress {
   final bool otpRequired;
   final ClosureEmailStatus emailRequestStatus;
   final ClosureNextStep nextStep;
+
+  /// Backend `emailLinkExpiresAt` (ISO-8601 UTC), null when unavailable.
+  final DateTime? emailLinkExpiresAt;
 
   bool get expensesUnlocked =>
       savedExpenseCount > 0 ||
@@ -91,29 +108,39 @@ class ClosureProgress {
   bool get isReadyToClose => nextStep == ClosureNextStep.readyToClose;
 
   factory ClosureProgress.fromJson(Map<String, dynamic> json) {
-    final rawCount = json['savedExpenseCount'];
+    // Backend keys first; legacy app-invented keys kept as aliases.
+    final rawCount = json['expenseCount'] ?? json['savedExpenseCount'];
     final count = rawCount is int
         ? rawCount
         : (rawCount is num ? rawCount.toInt() : int.tryParse('$rawCount') ?? 0);
+    final rawExpires = json['emailLinkExpiresAt'];
     return ClosureProgress(
       savedExpenseCount: count < 0 ? 0 : count,
       zeroExpensesConfirmed: json['zeroExpensesConfirmed'] as bool? ?? false,
       closureEvidenceSubmitted:
-          json['closureEvidenceSubmitted'] as bool? ?? false,
+          json['evidenceSubmitted'] as bool? ??
+          json['closureEvidenceSubmitted'] as bool? ??
+          false,
       otpRequired: json['otpRequired'] as bool? ?? true,
       emailRequestStatus: ClosureEmailStatus.fromApi(
-        json['emailRequestStatus'] ?? json['otpEmailStatus'],
+        json['emailStatus'] ??
+            json['emailRequestStatus'] ??
+            json['otpEmailStatus'],
       ),
       nextStep: ClosureNextStep.fromApi(json['nextStep']),
+      emailLinkExpiresAt: rawExpires is String && rawExpires.isNotEmpty
+          ? DateTime.tryParse(rawExpires)?.toUtc()
+          : null,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'savedExpenseCount': savedExpenseCount,
+        'expenseCount': savedExpenseCount,
         'zeroExpensesConfirmed': zeroExpensesConfirmed,
-        'closureEvidenceSubmitted': closureEvidenceSubmitted,
+        'evidenceSubmitted': closureEvidenceSubmitted,
         'otpRequired': otpRequired,
-        'emailRequestStatus': emailRequestStatus.apiValue,
+        'emailStatus': emailRequestStatus.apiValue,
+        'emailLinkExpiresAt': emailLinkExpiresAt?.toIso8601String(),
         'nextStep': nextStep.apiValue,
       };
 }

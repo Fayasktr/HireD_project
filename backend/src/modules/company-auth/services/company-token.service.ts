@@ -11,6 +11,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { decodeJwt, jwtVerify, SignJWT } from 'jose';
 import { env } from '../../../config/env.config';
 import { UnauthorizedError } from '../../../shared/errors/app.error';
+import { COMPANY_TOKEN_ROLES } from '../constants/company-auth.constants';
 import type {
   CompanyAccessTokenPayload,
   CompanySetupTokenPayload,
@@ -45,7 +46,7 @@ export class CompanyTokenService implements ICompanyTokenService {
     return new SignJWT({
       scope: ACCESS_AUDIENCE,
       companyName,
-      role: 'COMPANY_ADMIN',
+      role: COMPANY_TOKEN_ROLES.ADMIN,
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(companyId)
@@ -62,7 +63,7 @@ export class CompanyTokenService implements ICompanyTokenService {
     return new SignJWT({
       scope: SETUP_AUDIENCE,
       email,
-      role: 'COMPANY_SETUP',
+      role: COMPANY_TOKEN_ROLES.SETUP,
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(companyId)

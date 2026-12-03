@@ -18,6 +18,7 @@ import {
   AuthApiError,
 } from '../../services/authService';
 import { toast } from '../../store/useToastStore';
+import { HTTP_STATUS } from '../../constants/httpStatus';
 
 export interface PasswordResetModalProps {
   isOpen: boolean;
@@ -173,11 +174,11 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
       toast.error(message, 'Password Reset Failed');
 
       if (
-        (err instanceof AuthApiError && err.statusCode === 401) ||
+        (err instanceof AuthApiError && err.statusCode === HTTP_STATUS.UNAUTHORIZED) ||
         message.toLowerCase().includes('current password')
       ) {
         setCurrentError('Current password is incorrect or session expired.');
-      } else if (err instanceof AuthApiError && err.statusCode === 400) {
+      } else if (err instanceof AuthApiError && err.statusCode === HTTP_STATUS.BAD_REQUEST) {
         setNewError(message);
       }
     } finally {

@@ -9,6 +9,11 @@
  */
 import { apiClient } from './api/apiClient';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import {
+  COMPANY_STATEMENT_STATUS,
+  ORDER_STATUS,
+  type CompanyStatementStatusValue,
+} from '../constants/orderStatuses';
 import type {
   InvoiceStatement,
   InvoicesStats,
@@ -17,7 +22,7 @@ import type {
   StatementStatus,
 } from '../components/invoices/invoicesTypes';
 
-export type CompanyStatementStatus = 'PUBLISHED' | 'PAID';
+export type CompanyStatementStatus = CompanyStatementStatusValue;
 
 export interface StatementExpenseSnapshot {
   id: string;
@@ -154,7 +159,7 @@ export function formatMonthLabel(monthStr?: string): string {
  * - totalBillAmount is the sum of (baseFare + totalExpenses)
  */
 export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): InvoiceStatement {
-  const isSettled = stmt.status === 'PAID';
+  const isSettled = stmt.status === COMPANY_STATEMENT_STATUS.PAID;
   const status: StatementStatus = isSettled ? 'SETTLED' : 'PENDING_SETTLEMENT';
   const baseFare = Number(stmt.totalTripAmount || 0);
 
@@ -208,7 +213,7 @@ export function mapBackendStatementToInvoice(stmt: CompanyStatementDetail): Invo
       vehicle: 'Designated Fleet Vehicle',
       vehiclePlate: 'Assigned',
       driverName: li.driverName || 'Verified Chauffeur',
-      status: 'COMPLETED',
+      status: ORDER_STATUS.COMPLETED,
       otp: 'Verified via OTP',
       agreedBaseAmount: agreedBase,
       expenses: {

@@ -12,6 +12,7 @@ import { DuplicateError, NotFoundError, BadRequestError } from '../../../shared/
 import { IEmailService, emailUtil } from '../../../shared/utils/email.util';
 import { CompanyCreditSummary } from '@shared/credit/revolving-credit.helper';
 import { IPasswordHasher, argon2PasswordHasher } from '../../../shared/security/index';
+import { COMPANIES_ERRORS } from '../constants/companies.constants';
 import {
   ICompaniesService,
   ICompaniesRepository,
@@ -56,7 +57,7 @@ export class CompaniesService implements ICompaniesService {
     if (unique.length === 0) return [];
     const activeIds = await this.companiesRepository.findActiveRegionIds(unique);
     if (activeIds.length !== unique.length) {
-      throw new BadRequestError('One or more selected regions are invalid or inactive');
+      throw new BadRequestError(COMPANIES_ERRORS.INVALID_REGIONS);
     }
     return unique;
   }
@@ -72,7 +73,7 @@ export class CompaniesService implements ICompaniesService {
         'Company',
         'contactEmail',
         dto.contactEmail,
-        'A company with this email address already exists.'
+        COMPANIES_ERRORS.DUPLICATE_EMAIL
       );
     }
     if (existingByPhone) {
@@ -80,7 +81,7 @@ export class CompaniesService implements ICompaniesService {
         'Company',
         'contactPhone',
         dto.contactPhone.trim(),
-        'A company with this phone number already exists.'
+        COMPANIES_ERRORS.DUPLICATE_PHONE
       );
     }
 
@@ -240,7 +241,7 @@ export class CompaniesService implements ICompaniesService {
           'Company',
           'contactPhone',
           dto.contactPhone.trim(),
-          'A company with this phone number already exists.'
+          COMPANIES_ERRORS.DUPLICATE_PHONE
         );
       }
     }

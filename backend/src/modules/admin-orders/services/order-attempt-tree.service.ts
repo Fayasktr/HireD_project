@@ -1,4 +1,5 @@
 import { NotFoundError } from '@shared/errors/app.error';
+import { ADMIN_ORDERS_ERRORS } from '../constants/admin-orders.constants';
 import {
   IAdminOrdersRepository,
   OrderAttemptEventDto,
@@ -38,7 +39,7 @@ export class OrderAttemptTreeService {
   public async getOrderAttemptTree(orderId: string): Promise<OrderAttemptTreeResponseDto> {
     const record = await this.repo.findOrderAttemptTree(orderId);
     if (!record) {
-      throw new NotFoundError('Order not found');
+      throw new NotFoundError(ADMIN_ORDERS_ERRORS.ORDER_NOT_FOUND);
     }
 
     const rawTrips = record.trips && record.trips.length > 0

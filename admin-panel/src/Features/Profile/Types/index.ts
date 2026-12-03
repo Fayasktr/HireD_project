@@ -1,5 +1,6 @@
-export type ZoneStatus = 'ACTIVE' | 'INACTIVE'
-export type LocationStatus = ZoneStatus
+import type { LocationStatus, ZoneStatus } from '../Constants/ProfileConstants'
+
+export type { LocationStatus, ZoneStatus }
 
 export interface AdminZone {
   id: string

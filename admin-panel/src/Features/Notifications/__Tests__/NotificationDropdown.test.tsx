@@ -8,7 +8,7 @@ import { resetTestDatabase } from '@/Test/Handlers'
 import { useAuthStore } from '@/Features/Auth/Store/AuthStore'
 import { server } from '@/Test/Setup'
 import { http, HttpResponse } from 'msw'
-import { NOTIFICATION_ENDPOINTS } from '../Api/NotificationEndpoints'
+import { NOTIFICATION_ENDPOINTS } from '../Api/Endpoints'
 import { notificationApi } from '../Api/NotificationApi'
 
 const mockedNavigate = vi.fn()

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { adminApi } from '@/Features/AdminManagement/Api/AdminApi'
-import { LANDING_ROUTE } from '@/Lib/Constants'
+import { API_ERROR_CODES, HTTP_STATUS, LANDING_ROUTE } from '@/Lib/Constants'
 import type {
   AdminListParams,
   CreateAdminPayload,
@@ -20,7 +20,7 @@ export function useAdmins(params: AdminListParams) {
         return await adminApi.getAdmins(params)
       } catch (err) {
         const apiErr = err as ApiError
-        if (apiErr.code === 'SUPER_ADMIN_REQUIRED' || apiErr.status === 403) {
+        if (apiErr.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || apiErr.status === HTTP_STATUS.FORBIDDEN) {
           navigate(LANDING_ROUTE, { replace: true })
         }
         throw err
@@ -68,7 +68,7 @@ export function useCreateAdmin() {
       queryClient.invalidateQueries({ queryKey: ['admin-stats-summary'] })
     },
     onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
+      if (err.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || err.status === HTTP_STATUS.FORBIDDEN) {
         navigate(LANDING_ROUTE, { replace: true })
       }
     },
@@ -86,7 +86,7 @@ export function useUpdateAdmin() {
       queryClient.invalidateQueries({ queryKey: ['admins'] })
     },
     onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
+      if (err.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || err.status === HTTP_STATUS.FORBIDDEN) {
         navigate(LANDING_ROUTE, { replace: true })
       }
     },
@@ -105,7 +105,7 @@ export function useUpdateAdminStatus() {
       queryClient.invalidateQueries({ queryKey: ['admin-stats-summary'] })
     },
     onError: (err: ApiError) => {
-      if (err.code === 'SUPER_ADMIN_REQUIRED' || err.status === 403) {
+      if (err.code === API_ERROR_CODES.SUPER_ADMIN_REQUIRED || err.status === HTTP_STATUS.FORBIDDEN) {
         navigate(LANDING_ROUTE, { replace: true })
       }
     },

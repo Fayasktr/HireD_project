@@ -71,20 +71,16 @@ class StartTripPayloadValidator {
       return null;
     }
 
-    final hasRequired = items.any((c) => c.required);
-    if (completions == null) {
-      return hasRequired ? 'Custom checklist items are required' : null;
-    }
+    if (completions == null) return null;
 
     final byId = {
       for (final item in completions) item.id: item,
     };
 
+    // Checklist may be empty at start; required steps are enforced at close.
+    // Only validate typed evidence for answers actually submitted.
     for (final cfg in items) {
       final row = byId[cfg.id];
-      if (cfg.required && (row == null || !row.completed)) {
-        return 'All required checklist items must be completed';
-      }
       if (row == null || !row.completed) continue;
 
       switch (cfg.type) {

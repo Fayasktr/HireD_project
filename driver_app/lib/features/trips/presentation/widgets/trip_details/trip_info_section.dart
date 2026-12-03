@@ -48,8 +48,26 @@ class TripInfoSection extends StatelessWidget {
           _InfoRow(
             icon: Icons.directions_car_filled_outlined,
             label: TripsStrings.vehicleNeededLabel,
-            value: trip.vehicleNeeded,
+            value: trip.vehicle?.label ?? trip.vehicleNeeded,
           ),
+          if (trip.secondaryVehicle != null) ...[
+            const Divider(height: 1, color: AppColors.divider),
+            _InfoRow(
+              icon: Icons.directions_car_filled_outlined,
+              label: TripsStrings.secondaryVehicleLabel,
+              value: trip.secondaryVehicle!.label,
+            ),
+          ],
+          for (final leg in trip.vehicleChangeLegs) ...[
+            const Divider(height: 1, color: AppColors.divider),
+            _InfoRow(
+              icon: Icons.route_outlined,
+              label: TripsStrings.vehicleChangeLegLabel(leg.legIndex),
+              value: leg.vehicle == null
+                  ? leg.routeLabel
+                  : '${leg.routeLabel} · ${leg.vehicle!.label}',
+            ),
+          ],
           const Divider(height: 1, color: AppColors.divider),
           _InfoRow(
             icon: Icons.event_rounded,

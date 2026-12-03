@@ -56,57 +56,57 @@ export function RevenueOverviewReportView({
   return (
     <div className="space-y-6">
       {/* 4 Core Financial KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-text-muted">Gross Revenue</span>
-            <IndianRupee className="w-4 h-4 text-primary" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="p-3 sm:p-4 rounded-2xl bg-surface border border-border shadow-2xs min-w-0">
+          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+            <span className="text-[11px] sm:text-xs font-semibold text-text-muted truncate">Gross Revenue</span>
+            <IndianRupee className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary shrink-0" />
           </div>
-          <div className="text-xl font-bold text-text tracking-tight tabular-nums">
+          <div className="text-base sm:text-xl font-bold text-text tracking-tight tabular-nums truncate">
             {formatInr(summary.grossRevenue)}
           </div>
-          <p className="text-[11px] text-text-muted mt-1 tabular-nums">
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-1 tabular-nums leading-snug">
             {summary.billedTripsCount} billed trips • Avg {formatInr(summary.averageRevenuePerTrip)}/trip
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-text-muted">Driver Payouts & Expenses</span>
-            <Wallet className="w-4 h-4 text-warning" />
+        <div className="p-3 sm:p-4 rounded-2xl bg-surface border border-border shadow-2xs min-w-0">
+          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+            <span className="text-[11px] sm:text-xs font-semibold text-text-muted truncate">Driver Payouts & Expenses</span>
+            <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-warning shrink-0" />
           </div>
-          <div className="text-xl font-bold text-text tracking-tight tabular-nums">
+          <div className="text-base sm:text-xl font-bold text-text tracking-tight tabular-nums truncate">
             {formatInr(summary.driverPayouts + summary.approvedExpenses)}
           </div>
-          <p className="text-[11px] text-text-muted mt-1 tabular-nums">
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-1 tabular-nums leading-snug">
             Payouts {formatInr(summary.driverPayouts)} • Expenses {formatInr(summary.approvedExpenses)}
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-success-bg/40 border border-success-border/60 shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-success">Net Platform Margin</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-success-bg text-success border border-success-border tabular-nums">
+        <div className="p-3 sm:p-4 rounded-2xl bg-success-bg/40 border border-success-border/60 shadow-2xs min-w-0">
+          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+            <span className="text-[11px] sm:text-xs font-semibold text-success truncate">Net Platform Margin</span>
+            <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-success-bg text-success border border-success-border tabular-nums shrink-0">
               {summary.marginPercent.toFixed(1)}%
             </span>
           </div>
-          <div className="text-xl font-bold text-success tracking-tight tabular-nums">
+          <div className="text-base sm:text-xl font-bold text-success tracking-tight tabular-nums truncate">
             {formatInr(summary.netMargin)}
           </div>
-          <p className="text-[11px] text-text-muted mt-1 flex items-center gap-1">
-            <TrendingUp className="w-3 h-3 text-success" />
-            Revenue minus payouts & expenses
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-1 flex items-center gap-1 leading-snug">
+            <TrendingUp className="w-3 h-3 text-success shrink-0" />
+            <span>Revenue minus payouts & expenses</span>
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-surface border border-border shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-text-muted">Payout Settlement</span>
+        <div className="p-3 sm:p-4 rounded-2xl bg-surface border border-border shadow-2xs min-w-0">
+          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+            <span className="text-[11px] sm:text-xs font-semibold text-text-muted truncate">Payout Settlement</span>
           </div>
-          <div className="text-xl font-bold text-text tracking-tight tabular-nums">
+          <div className="text-base sm:text-xl font-bold text-text tracking-tight tabular-nums truncate">
             {formatInr(summary.pendingPayouts)}
           </div>
-          <p className="text-[11px] text-text-muted mt-1 tabular-nums">
+          <p className="text-[10px] sm:text-[11px] text-text-muted mt-1 tabular-nums leading-snug">
             Pending • Disbursed {formatInr(summary.disbursedPayouts)}
           </p>
         </div>

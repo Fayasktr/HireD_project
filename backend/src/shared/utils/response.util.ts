@@ -5,12 +5,13 @@
 
 import { Response } from 'express';
 import { ApiResponse } from '../types/common.types';
+import { HTTP_STATUS } from '@shared/constants/http-status';
 
 export function sendSuccess<T>(
   res: Response,
   data?: T,
   message = 'Operation successful',
-  statusCode = 200,
+  statusCode: number = HTTP_STATUS.OK,
   status?: string,
   includeStatusCode = false,
   meta?: Record<string, unknown>
@@ -39,7 +40,7 @@ export function sendError(
   res: Response,
   code: string,
   message: string,
-  statusCode = 400,
+  statusCode: number = HTTP_STATUS.BAD_REQUEST,
   details?: unknown
 ): Response {
   const req = (res as any).req;

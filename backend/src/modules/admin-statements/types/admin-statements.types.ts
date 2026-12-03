@@ -7,13 +7,16 @@ import type { AdjustStatementDto } from '../validations/admin-statements.validat
  * ==============================================================================
  */
 
+import { StatementStatus } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 
 // ------------------------------------------------------------------------------
 // Enums & Literals
 // ------------------------------------------------------------------------------
 
-export type StatementStatus = 'DRAFT' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'PUBLISHED' | 'PAID';
+export { StatementStatus };
+
+export const EXPORT_FORMATS = ['pdf', 'csv', 'excel', 'xlsx'] as const;
 
 export type VerificationAction = 'APPROVE' | 'REJECT';
 

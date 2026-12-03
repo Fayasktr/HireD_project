@@ -31,7 +31,7 @@ export function createAdminTripsRouter(
   const opsAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OPERATIONS_WRITE });
   const adminAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.ADMIN_LEVEL });
   const financeAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.FINANCE_WRITE });
-  const reviewAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'LEAD_HEAD'] });
+  const reviewAuth = authMiddleware ?? authenticateAdmin({ allowedRoles: STAFF_ROLE_GROUPS.OUTSOURCED_PAYOUT_REVIEW });
   const reviewGrant = requireLeadHeadReviewGrant('BACKDATED_TRIP');
   const scopeTrip = scopeLeadHeadTarget('trip');
 

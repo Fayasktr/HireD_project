@@ -1,5 +1,16 @@
-export type CompanyStatus = 'ACTIVE' | 'PENDING' | 'SUSPENDED'
-export type CommissionConfigStatus = 'ACTIVE' | 'SCHEDULED' | 'SUPERSEDED'
+import type {
+  CommissionConfigStatus,
+  CompanyStatus,
+  CreditAdjustmentType,
+  CreditLedgerEventType,
+} from '../Constants/B2BConstants'
+
+export type {
+  CommissionConfigStatus,
+  CompanyStatus,
+  CreditAdjustmentType,
+  CreditLedgerEventType,
+}
 
 export interface CompanyRegionSummary {
   id: string
@@ -226,25 +237,12 @@ export interface PriceChartMutationResponse {
   record?: unknown
 }
 
-export type CreditAdjustmentType = 'PARTIAL_PAYMENT' | 'CREDIT_NOTE' | 'REFUND'
-
 export interface CreditAdjustmentPayload {
   type: CreditAdjustmentType
   amount: number
   reason: string
   referenceId?: string
 }
-
-export type CreditLedgerEventType =
-  | 'INITIAL_LIMIT'
-  | 'LIMIT_UPDATED'
-  | 'ORDER_RESERVED'
-  | 'RESERVATION_RELEASED'
-  | 'TRIP_BILLED'
-  | 'PAYMENT_RECEIVED'
-  | 'PARTIAL_PAYMENT'
-  | 'CREDIT_NOTE'
-  | 'REFUND'
 
 export interface CreditLedgerEntry {
   id: string

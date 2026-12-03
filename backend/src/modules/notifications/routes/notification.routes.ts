@@ -61,6 +61,8 @@ export function createAdminNotificationRouter(controller: NotificationController
   router.get('/', asyncHandler(controller.getAdminNotifications.bind(controller)));
   router.patch('/mark-all-read', asyncHandler(controller.markAllAdminNotificationsRead.bind(controller)));
   router.patch('/:id/read', asyncHandler(controller.markAdminNotificationRead.bind(controller)));
+  router.post('/device-token', asyncHandler(controller.registerAdminDevice.bind(controller)));
+  router.delete('/device-token', asyncHandler(controller.deactivateAdminDevice.bind(controller)));
 
   return router;
 }

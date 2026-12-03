@@ -7,9 +7,11 @@ import 'package:driver_app/features/notifications/presentation/controllers/notif
 import 'package:driver_app/shared/widgets/app_button.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Notifications popover (Group 878) — no delete / clear-all affordance.
-class NotificationsPopoverSheet extends StatelessWidget {
-  const NotificationsPopoverSheet({
+/// Notifications popover panel — web-style dropdown anchored to the bell.
+///
+/// No delete / clear-all affordance.
+class NotificationsPopoverPanel extends StatelessWidget {
+  const NotificationsPopoverPanel({
     required this.controller,
     required this.onNotificationTap,
     super.key,
@@ -20,51 +22,71 @@ class NotificationsPopoverSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.screenPaddingH,
-                AppDimensions.space8,
-                AppDimensions.screenPaddingH,
-                AppDimensions.space8,
-              ),
-              child: Row(
+    final radius = BorderRadius.circular(AppDimensions.radiusLg);
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.7;
+
+    return Container(
+      width: 360,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: radius,
+        border: Border.all(color: AppColors.borderDefault),
+        boxShadow: AppDimensions.elevation3,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Text(
-                      NotificationsStrings.title,
-                      style: AppTextStyles.titleLarge(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimensions.screenPaddingH,
+                      AppDimensions.space8,
+                      AppDimensions.screenPaddingH,
+                      AppDimensions.space8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            NotificationsStrings.title,
+                            style: AppTextStyles.titleLarge(),
+                          ),
+                        ),
+                        if (controller.unreadCount > 0)
+                          TextButton.icon(
+                            onPressed: controller.markAllAsRead,
+                            icon: const Icon(Icons.done_all_rounded, size: 18),
+                            label: const Text(
+                              NotificationsStrings.markAllAsRead,
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              textStyle: AppTextStyles.buttonMedium(),
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppDimensions.space8,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (controller.unreadCount > 0)
-                    TextButton.icon(
-                      onPressed: controller.markAllAsRead,
-                      icon: const Icon(Icons.done_all_rounded, size: 18),
-                      label: const Text(NotificationsStrings.markAllAsRead),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        textStyle: AppTextStyles.buttonMedium(),
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.space8,
-                        ),
-                      ),
-                    ),
+                  const Divider(),
+                  Flexible(
+                    child: ColoredBox(color: AppColors.bg, child: _body()),
+                  ),
                 ],
-              ),
-            ),
-            const Divider(),
-            Flexible(
-              child: ColoredBox(color: AppColors.bg, child: _body()),
-            ),
-          ],
-        );
-      },
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 

@@ -193,18 +193,9 @@ void main() {
     var notifications = 0;
     c.addListener(() => notifications++);
 
-    expect(c.canAdvanceFromPreTrip, isFalse);
-
-    // Gallery rejected for checklist photo.
-    // expect(
-    //   c.setChecklistPhoto(
-    //     id: 'chk-2',
-    //     path: '/gallery.jpg',
-    //     source: EvidenceCaptureSource.gallery,
-    //   ),
-    //   isNotNull,
-    // );
-    expect(c.canAdvanceFromPreTrip, isFalse);
+    // Checklist may be empty at start; required steps are enforced at close.
+    expect(c.canAdvanceFromPreTrip, isTrue);
+    expect(c.customChecklistItems, isNull);
 
     c.setChecklistCheckbox('chk-1', true);
     expect(
@@ -227,7 +218,8 @@ void main() {
     expect(c.canAdvanceFromPreTrip, isTrue);
 
     final items = c.customChecklistItems!;
-    expect(items, hasLength(5));
+    // Only answered items are sent at start (unanswered photo chk-5 omitted).
+    expect(items, hasLength(4));
     expect(items[0].toJson(), {
       'id': 'chk-1',
       'label': 'Confirm tank cap',
@@ -255,15 +247,9 @@ void main() {
       'completed': true,
       'value': 'Raju',
     });
-    expect(items[4].toJson(), {
-      'id': 'chk-5',
-      'label': 'Gate pass photo',
-      'type': 'photo',
-      'completed': false,
-    });
   });
 
-  test('required text rejects whitespace-only and optional number rejects partial',
+  test('whitespace text allowed at start and optional number rejects partial',
       () {
     final c = TripEvidenceFlowController(
       trip: sampleTrip().copyWith(
@@ -285,8 +271,9 @@ void main() {
       ),
     );
 
+    // Whitespace-only text counts as unanswered, not a start blocker.
     c.setChecklistText('req-text', '   ');
-    expect(c.canAdvanceFromPreTrip, isFalse);
+    expect(c.canAdvanceFromPreTrip, isTrue);
 
     c.setChecklistText('req-text', 'Completed');
     expect(c.canAdvanceFromPreTrip, isTrue);

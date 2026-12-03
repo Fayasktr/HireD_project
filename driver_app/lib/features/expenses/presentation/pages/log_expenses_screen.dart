@@ -196,8 +196,8 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                               hintText: '₹ 0.00',
                               keyboardType:
                                   const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
+                                    decimal: true,
+                                  ),
                               inputFormatters: [
                                 FilteringTextInputFormatter.allow(
                                   RegExp(r'[0-9.]'),
@@ -272,22 +272,25 @@ class _LogExpensesScreenState extends State<LogExpensesScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppDimensions.space12),
-                  CheckboxListTile(
-                    value: _hadNoExpenses,
-                    onChanged: (value) {
-                      setState(() {
-                        _hadNoExpenses = value ?? false;
-                      });
-                    },
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: AppColors.primary,
-                    title: Text(
-                      ExpensesStrings.noExpensesCheckbox,
-                      style: AppTextStyles.bodyMedium(),
+                  // No-expenses confirmation only applies when nothing logged.
+                  if (_expenses.isEmpty) ...[
+                    const SizedBox(height: AppDimensions.space12),
+                    CheckboxListTile(
+                      value: _hadNoExpenses,
+                      onChanged: (value) {
+                        setState(() {
+                          _hadNoExpenses = value ?? false;
+                        });
+                      },
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: AppColors.primary,
+                      title: Text(
+                        ExpensesStrings.noExpensesCheckbox,
+                        style: AppTextStyles.bodyMedium(),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

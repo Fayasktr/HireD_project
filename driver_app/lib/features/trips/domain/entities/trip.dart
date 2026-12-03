@@ -6,7 +6,9 @@ import 'package:driver_app/features/trips/domain/entities/trip_entity_type.dart'
 import 'package:driver_app/features/trips/domain/entities/trip_leg.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_location.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_saved_expense.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_vehicle.dart';
 
 /// Domain trip owned by a single driver.
 ///
@@ -40,6 +42,7 @@ class Trip {
     this.etaMinutes = 0,
     this.contactName = '',
     this.contactPhone = '',
+    this.contactEmail = '',
     this.contactCompanyLabel = '',
     this.notes,
     this.routeShortLabel,
@@ -49,6 +52,7 @@ class Trip {
     this.b2cType,
     this.otpRequired = true,
     this.customChecklistConfig,
+    this.customChecklistItems = const [],
     this.workType,
     this.startOdometerReading,
     this.endOdometerReading,
@@ -61,6 +65,10 @@ class Trip {
     this.legs = const [],
     this.startLockedFromApi,
     this.closureProgress,
+    this.vehicle,
+    this.secondaryVehicle,
+    this.vehicleChangeLegs = const [],
+    this.savedExpenses = const [],
   });
 
   /// Fallback unlock window before [scheduledAt] when API omits [startLockedFromApi].
@@ -101,6 +109,7 @@ class Trip {
   final int etaMinutes;
   final String contactName;
   final String contactPhone;
+  final String contactEmail;
   final String contactCompanyLabel;
   final String? notes;
   final String? routeShortLabel;
@@ -112,6 +121,9 @@ class Trip {
   final TripB2cType? b2cType;
   final bool otpRequired;
   final List<CustomChecklistConfigItem>? customChecklistConfig;
+
+  /// Saved OTHER_WORKS answers from the API (empty when none saved yet).
+  final List<CustomChecklistItemCompletion> customChecklistItems;
 
   /// OTHER_WORKS job label from the source order (null for other categories).
   final String? workType;
@@ -134,6 +146,16 @@ class Trip {
 
   /// Persisted closure progress for resuming an ongoing trip after restart.
   final ClosureProgress? closureProgress;
+
+  /// Assigned vehicles from the API (null when not provided).
+  final TripVehicle? vehicle;
+  final TripVehicle? secondaryVehicle;
+
+  /// Routed legs from `vehicleChangeDetails.legs` (display data).
+  final List<TripVehicleChangeLeg> vehicleChangeLegs;
+
+  /// Expense rows already saved on the server for this trip.
+  final List<TripSavedExpense> savedExpenses;
 
   /// Short pickup label for compact cards.
   String get cardPickupLabel {
@@ -181,6 +203,29 @@ class Trip {
 
   bool get canStart => isAssigned && !startLocked;
 
+  /// Saved answer for a configured checklist step (by id, else label).
+  CustomChecklistItemCompletion? savedChecklistAnswer(
+    CustomChecklistConfigItem item,
+  ) {
+    for (final saved in customChecklistItems) {
+      if (item.id.isNotEmpty && saved.id == item.id) return saved;
+    }
+    for (final saved in customChecklistItems) {
+      if (saved.label == item.label) return saved;
+    }
+    return null;
+  }
+
+  /// Required OTHER_WORKS steps without a valid saved answer.
+  List<CustomChecklistConfigItem> get missingRequiredChecklistItems {
+    final config = customChecklistConfig ?? const [];
+    return [
+      for (final item in config)
+        if (item.required && !(savedChecklistAnswer(item)?.completed ?? false))
+          item,
+    ];
+  }
+
   String get contactInitials {
     final parts = contactName.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return '?';
@@ -207,6 +252,7 @@ class Trip {
     int? etaMinutes,
     String? contactName,
     String? contactPhone,
+    String? contactEmail,
     String? contactCompanyLabel,
     String? notes,
     String? routeShortLabel,
@@ -218,6 +264,7 @@ class Trip {
     bool? otpRequired,
     List<CustomChecklistConfigItem>? customChecklistConfig,
     bool clearCustomChecklistConfig = false,
+    List<CustomChecklistItemCompletion>? customChecklistItems,
     String? workType,
     bool clearWorkType = false,
     double? startOdometerReading,
@@ -235,6 +282,10 @@ class Trip {
     bool clearStartLockedFromApi = false,
     ClosureProgress? closureProgress,
     bool clearClosureProgress = false,
+    TripVehicle? vehicle,
+    TripVehicle? secondaryVehicle,
+    List<TripVehicleChangeLeg>? vehicleChangeLegs,
+    List<TripSavedExpense>? savedExpenses,
   }) {
     return Trip(
       id: id,
@@ -262,6 +313,7 @@ class Trip {
       etaMinutes: etaMinutes ?? this.etaMinutes,
       contactName: contactName ?? this.contactName,
       contactPhone: contactPhone ?? this.contactPhone,
+      contactEmail: contactEmail ?? this.contactEmail,
       contactCompanyLabel: contactCompanyLabel ?? this.contactCompanyLabel,
       notes: notes ?? this.notes,
       routeShortLabel: routeShortLabel ?? this.routeShortLabel,
@@ -273,6 +325,7 @@ class Trip {
       customChecklistConfig: clearCustomChecklistConfig
           ? null
           : (customChecklistConfig ?? this.customChecklistConfig),
+      customChecklistItems: customChecklistItems ?? this.customChecklistItems,
       workType: clearWorkType ? null : (workType ?? this.workType),
       startOdometerReading: startOdometerReading ?? this.startOdometerReading,
       endOdometerReading: endOdometerReading ?? this.endOdometerReading,
@@ -280,8 +333,9 @@ class Trip {
       gpsDistanceKm: gpsDistanceKm ?? this.gpsDistanceKm,
       discrepancyPercent: discrepancyPercent ?? this.discrepancyPercent,
       payoutHoldStatus: payoutHoldStatus ?? this.payoutHoldStatus,
-      parentTripId:
-          clearParentTripId ? null : (parentTripId ?? this.parentTripId),
+      parentTripId: clearParentTripId
+          ? null
+          : (parentTripId ?? this.parentTripId),
       legIndex: clearLegIndex ? null : (legIndex ?? this.legIndex),
       legs: legs ?? this.legs,
       startLockedFromApi: clearStartLockedFromApi
@@ -290,6 +344,10 @@ class Trip {
       closureProgress: clearClosureProgress
           ? null
           : (closureProgress ?? this.closureProgress),
+      vehicle: vehicle ?? this.vehicle,
+      secondaryVehicle: secondaryVehicle ?? this.secondaryVehicle,
+      vehicleChangeLegs: vehicleChangeLegs ?? this.vehicleChangeLegs,
+      savedExpenses: savedExpenses ?? this.savedExpenses,
     );
   }
 }

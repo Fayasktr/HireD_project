@@ -59,7 +59,7 @@ void main() {
   });
 
   testWidgets(
-      'OTHER_WORKS renders all 4 dynamic checklist types, enforces required, and submits customChecklistItems',
+      'OTHER_WORKS renders all 4 dynamic checklist types, allows starting with an incomplete checklist, and submits answered items',
       (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -131,41 +131,58 @@ void main() {
     expect(find.text('Liters filled *'), findsOneWidget);
     expect(find.text('Attendant name'), findsOneWidget);
 
-    // Cannot continue before required items are completed.
+    // Checklist no longer blocks start: Continue advances with nothing done,
+    // then AppBar back returns to the checklist step (draft retained).
     await tester.tap(find.text(TripsStrings.continueLabel));
-    await tester.pump();
-    expect(find.text(TripsStrings.startOdometerTitle), findsNothing);
-    ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
-        .clearSnackBars();
     await tester.pumpAndSettle();
+    expect(find.text(TripsStrings.startOdometerTitle), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text(TripsStrings.preTripPhotosTitle), findsOneWidget);
 
     // Complete checkbox, photo, and number; leave optional text empty.
-    await tester.tap(find.byKey(const ValueKey('checklist_checkbox_chk-1')));
-    await tester.pump();
-
-    final photoFinder = find.descendant(
-      of: find.byKey(const ValueKey('checklist_photo_chk-2')),
-      matching: find.byType(EvidencePhotoSlot),
+    // Same compact list as trip details: Complete per row.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-1')),
     );
-    await tester.ensureVisible(photoFinder);
-    await tester.tap(photoFinder);
-    await tester.pump();
-
-    // Still blocked while required number is empty.
-    await tester.tap(find.text(TripsStrings.continueLabel));
-    await tester.pump();
-    expect(find.text(TripsStrings.startOdometerTitle), findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-1')),
+    );
+    await tester.pumpAndSettle();
     ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
         .clearSnackBars();
-    await tester.pumpAndSettle();
 
-    final numberField = find.descendant(
-      of: find.byKey(const ValueKey('checklist_number_chk-3')),
-      matching: find.byType(EditableText),
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-2')),
     );
-    await tester.ensureVisible(numberField);
-    await tester.enterText(numberField, '25.5');
-    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-2')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_upload_chk-2')),
+    );
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
+        .clearSnackBars();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-3')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_complete_chk-3')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('ongoing_checklist_input_chk-3')),
+      '25.5',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('ongoing_checklist_submit_chk-3')),
+    );
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(TripStartEvidenceScreen)))
+        .clearSnackBars();
 
     // Advance to Start odometer.
     await tester.tap(find.text(TripsStrings.continueLabel));
@@ -192,7 +209,8 @@ void main() {
     final sent = repo.lastStartRequest!;
     expect(sent.vehiclePhotos, isNull);
     expect(sent.startOdometerReading, 55200);
-    expect(sent.customChecklistItems, hasLength(4));
+    // Only answered items are submitted (optional empty text omitted).
+    expect(sent.customChecklistItems, hasLength(3));
     expect(sent.customChecklistItems![0].toJson(), {
       'id': 'chk-1',
       'label': 'Confirm tank cap',
@@ -212,12 +230,6 @@ void main() {
       'type': 'number',
       'completed': true,
       'value': 25.5,
-    });
-    expect(sent.customChecklistItems![3].toJson(), {
-      'id': 'chk-4',
-      'label': 'Attendant name',
-      'type': 'text',
-      'completed': false,
     });
   });
 

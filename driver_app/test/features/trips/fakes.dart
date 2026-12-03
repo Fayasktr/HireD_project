@@ -5,6 +5,7 @@ import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart
 import 'package:driver_app/features/trips/domain/entities/closure_otp_dispatch_result.dart';
 import 'package:driver_app/features/trips/domain/entities/closure_progress.dart';
 import 'package:driver_app/features/trips/domain/entities/custom_checklist_item.dart';
+import 'package:driver_app/features/trips/domain/entities/save_trip_checklist_item_request.dart';
 import 'package:driver_app/features/trips/domain/entities/discrepancy_explanation_result.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/expense_type.dart';
@@ -46,6 +47,7 @@ Trip sampleTrip({
   TripB2cType? b2cType,
   bool otpRequired = true,
   List<CustomChecklistConfigItem>? customChecklistConfig,
+  List<CustomChecklistItemCompletion> customChecklistItems = const [],
   String? workType,
   double? startOdometerReading,
   String? parentTripId,
@@ -71,6 +73,7 @@ Trip sampleTrip({
     b2cType: b2cType,
     otpRequired: otpRequired,
     customChecklistConfig: customChecklistConfig,
+    customChecklistItems: customChecklistItems,
     workType: workType,
     startOdometerReading: startOdometerReading,
     parentTripId: parentTripId,
@@ -156,6 +159,10 @@ class FakeTripRepository implements TripRepository {
   Either<Failure, CloseTripResult>? closeResult;
   Either<Failure, TripEvidenceUploadUrl>? evidenceUploadResult;
   Either<Failure, DiscrepancyExplanationResult>? discrepancyExplanationResult;
+  Either<Failure, List<CustomChecklistItemCompletion>>? saveChecklistResult;
+
+  int saveChecklistCallCount = 0;
+  SaveTripChecklistItemRequest? lastSaveChecklistRequest;
 
   int startCallCount = 0;
   int closeCallCount = 0;
@@ -213,6 +220,17 @@ class FakeTripRepository implements TripRepository {
             startOdometerReading: request.startOdometerReading,
           ),
         );
+  }
+
+  @override
+  Future<Either<Failure, List<CustomChecklistItemCompletion>>>
+      saveChecklistItem({
+    required String tripId,
+    required SaveTripChecklistItemRequest request,
+  }) async {
+    saveChecklistCallCount++;
+    lastSaveChecklistRequest = request;
+    return saveChecklistResult ?? const Right([]);
   }
 
   @override
@@ -352,6 +370,14 @@ class FakeTripRemoteDataSource implements TripRemoteDataSource {
   Future<String> uploadStartSelfie({
     required String tripId,
     required String localPath,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<List<CustomChecklistItemCompletion>> saveChecklistItem({
+    required String tripId,
+    required SaveTripChecklistItemRequest request,
   }) async {
     throw UnimplementedError();
   }

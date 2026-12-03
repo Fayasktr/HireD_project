@@ -68,7 +68,9 @@ void main() {
     expect(error, isNull);
   });
 
-  test('OTHER_WORKS rejects incomplete required checklist', () {
+  test('OTHER_WORKS can start with incomplete required checklist', () {
+    // New API: checklist is completed during the trip; required steps are
+    // enforced at final close, not at start.
     final trip = sampleTrip(
       category: TripCategory.otherWorks,
       customChecklistConfig: const [
@@ -98,7 +100,11 @@ void main() {
         ],
       ),
     );
-    expect(error, contains('checklist'));
+    expect(error, isNull);
+    expect(
+      validator.validate(trip, sampleStartRequest(vehiclePhotos: null)),
+      isNull,
+    );
   });
 
   test('OTHER_WORKS happy path without vehicle photos', () {

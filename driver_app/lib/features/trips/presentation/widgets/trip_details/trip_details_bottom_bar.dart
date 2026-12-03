@@ -6,6 +6,7 @@ import 'package:driver_app/features/trips/domain/entities/trip.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/services/trip_next_action.dart';
 import 'package:driver_app/features/trips/presentation/content/trips_strings.dart';
+import 'package:driver_app/features/trips/presentation/widgets/common/closure_action_label.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_action_bar.dart';
 import 'package:driver_app/features/trips/presentation/widgets/common/trip_motion.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
@@ -293,15 +294,11 @@ class _OngoingActions extends StatelessWidget {
 
   String get _closeButtonLabel {
     if (closeLabel != null) return closeLabel!;
-    if (closureProgress?.isReadyToClose ?? false) {
-      return TripsStrings.completeClosure;
-    }
-    if ((closureProgress?.canResumeAtOtp ?? false) ||
-        hasClosureEvidence ||
-        hasCloseSelfie) {
-      return TripsStrings.verifyOtp;
-    }
-    return TripsStrings.closeTrip;
+    return closureCloseButtonLabel(
+      closureProgress: closureProgress,
+      hasClosureEvidence: hasClosureEvidence,
+      hasCloseSelfie: hasCloseSelfie,
+    );
   }
 
   @override

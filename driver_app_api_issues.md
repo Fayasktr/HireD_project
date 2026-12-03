@@ -14,6 +14,12 @@ Tracking file for backend / API changes requested by the HireD **driver app** (F
 
 ---
 
+## Trip evidence photo viewing (gap)
+
+- Checklist / evidence `photoPath` values returned to the app are S3 object keys (`trip-evidence/...`) with no way to fetch a viewable URL, so uploaded evidence cannot be previewed after the session that captured it (the app now keeps the local file for in-session preview only). **Ask:** return a short-lived signed download URL alongside evidence keys in driver trip payloads (e.g. `photoUrl` next to `photoPath` on `customChecklistItems`), or add a driver-scoped endpoint that exchanges an evidence object key for a signed GET URL.
+
+---
+
 ## Address APIs
 
 Audit of backend residential address APIs against the HireD address contract (onboarding vs activated driver). Flutter-only wiring proceeds against the current APIs.

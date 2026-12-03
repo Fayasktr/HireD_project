@@ -65,13 +65,11 @@ class _BankDetailsBodyState extends State<BankDetailsBody> {
             subtitle: OnboardingStrings.bankSubtitle,
           ),
           const SizedBox(height: AppDimensions.space20),
-          const WhyWeNeedThisCard(
-            message: OnboardingStrings.bankWhyWeNeedThis,
-          ),
+          const WhyWeNeedThisCard(message: OnboardingStrings.bankWhyWeNeedThis),
           const SizedBox(height: AppDimensions.space20),
           const RequiredFieldLabel(
             label: OnboardingStrings.bankPassbookLabel,
-            isRequired: true,
+            isOptional: true,
           ),
           const SizedBox(height: AppDimensions.space8),
           DocumentUploadSlot(
@@ -80,8 +78,9 @@ class _BankDetailsBodyState extends State<BankDetailsBody> {
             image: widget.passbookImage,
             isLoading: widget.isPickingPassbook,
             onTap: widget.onPassbookTap,
-            onRemove:
-                widget.passbookImage == null ? null : widget.onRemovePassbook,
+            onRemove: widget.passbookImage == null
+                ? null
+                : widget.onRemovePassbook,
           ),
           const SizedBox(height: AppDimensions.space12),
           const UploadFormatNote(),

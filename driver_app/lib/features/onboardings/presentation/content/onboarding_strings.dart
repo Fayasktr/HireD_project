@@ -35,14 +35,11 @@ class OnboardingStrings {
       'which fuel and gear options you handle — HireD uses this to match trips.';
 
   static const String vehicleTypeLabel = 'Vehicle types';
-  static const String vehicleTypeHint =
-      'You can select more than one.';
+  static const String vehicleTypeHint = 'You can select more than one.';
   static const String fuelTypeLabel = 'Fuel type';
-  static const String fuelTypeHint =
-      'Select electric, fuel, or both.';
+  static const String fuelTypeHint = 'Select electric, fuel, or both.';
   static const String gearTypeLabel = 'Gear type';
-  static const String gearTypeHint =
-      'Select manual, automatic, or both.';
+  static const String gearTypeHint = 'Select manual, automatic, or both.';
   static const String vehicleNumberLabel = 'Vehicle number';
   static const String vehicleNumberHint = 'KL-07-AB-1234';
   static const String vehicleNumberHelper =
@@ -107,8 +104,7 @@ class OnboardingStrings {
   static const String addressPinHint = '682030';
   static const String addressRequiredBeforeContinue =
       'Please fill every required address field before continuing.';
-  static const String addressInvalidPin =
-      'Enter a valid 6-digit PIN code.';
+  static const String addressInvalidPin = 'Enter a valid 6-digit PIN code.';
 
   // Profile picture
   static const String profilePictureTitle = 'Add a profile photo';
@@ -189,7 +185,8 @@ class OnboardingStrings {
   static const String bankAppBarTitle = 'Bank details';
   static const String bankTitle = 'Payment settlement account';
   static const String bankSubtitle =
-      'Add the bank account where HireD should send your trip payouts.';
+      'Add the bank account where HireD should send your trip payouts. '
+      'This step is optional — you can also add it later from Profile.';
   static const String bankWhyWeNeedThis =
       'Under India’s DPDP Act, we collect your passbook photo and account '
       'details only to settle your HireD earnings to the right bank account. '

@@ -122,6 +122,7 @@ Future<void> _pump(
   required BankDetailsController controller,
   VoidCallback? onSaveSuccess,
   VoidCallback? onSkip,
+  bool allowBack = true,
 }) async {
   tester.view.physicalSize = const Size(390 * 3, 1200 * 3);
   tester.view.devicePixelRatio = 3;
@@ -134,6 +135,7 @@ Future<void> _pump(
         controller: controller,
         onSaveSuccess: onSaveSuccess,
         onSkip: onSkip,
+        allowBack: allowBack,
       ),
     ),
   );
@@ -300,12 +302,51 @@ void main() {
     );
 
     expect(find.text(OnboardingStrings.bankSkipLabel), findsOneWidget);
-    expect(find.text(OnboardingStrings.bankSkipHint), findsOneWidget);
+    // The optional note now lives in the hero subtitle, not a hint block.
+    expect(find.text(OnboardingStrings.bankSkipHint), findsNothing);
+    expect(find.text(OnboardingStrings.bankSubtitle), findsOneWidget);
+    // Skip is an outlined secondary button, distinct from the background.
+    final skipButton = tester.widget<AppButton>(
+      find.ancestor(
+        of: find.text(OnboardingStrings.bankSkipLabel),
+        matching: find.byType(AppButton),
+      ),
+    );
+    expect(skipButton.variant, AppButtonVariant.secondary);
 
     await tester.tap(find.text(OnboardingStrings.bankSkipLabel));
     await tester.pumpAndSettle();
 
     expect(skipped, isTrue);
+  });
+
+  testWidgets('passbook is labelled optional, not required', (tester) async {
+    final controller = _controllerWith();
+    addTearDown(controller.dispose);
+
+    await _pump(tester, controller: controller);
+
+    expect(find.text(OnboardingStrings.bankPassbookLabel), findsOneWidget);
+    expect(find.text('(optional)'), findsOneWidget);
+    // Only holder name, account number, confirm and IFSC keep the star.
+    expect(find.text('*'), findsNWidgets(4));
+  });
+
+  testWidgets('allowBack:false hides the back button and blocks pop',
+      (tester) async {
+    final controller = _controllerWith();
+    addTearDown(controller.dispose);
+
+    await _pump(tester, controller: controller, allowBack: false);
+
+    expect(find.byTooltip('Back'), findsNothing);
+    final popScope = tester.widget<PopScope>(
+      find.ancestor(
+        of: find.byType(Scaffold),
+        matching: find.byType(PopScope),
+      ),
+    );
+    expect(popScope.canPop, isFalse);
   });
 
   testWidgets('mismatched account numbers keep Continue disabled',

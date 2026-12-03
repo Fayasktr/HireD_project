@@ -15,11 +15,15 @@ class OnboardingAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     required this.currentStep,
     required this.totalSteps,
+    this.showBackButton = true,
   });
 
   final String title;
   final int currentStep;
   final int totalSteps;
+
+  /// False on the final bank step — onboarding is done, no way back.
+  final bool showBackButton;
 
   @override
   Size get preferredSize => const Size.fromHeight(AppDimensions.appBarHeight);
@@ -33,8 +37,10 @@ class OnboardingAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: AppDimensions.screenPaddingH,
       title: Row(
         children: [
-          _BackButton(onPressed: () => Navigator.maybePop(context)),
-          const SizedBox(width: AppDimensions.space8),
+          if (showBackButton) ...[
+            _BackButton(onPressed: () => Navigator.maybePop(context)),
+            const SizedBox(width: AppDimensions.space8),
+          ],
           Expanded(
             child: Text(
               title,

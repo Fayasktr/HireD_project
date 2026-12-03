@@ -15,14 +15,15 @@ Widget pageForStartupDestination(StartupDestination destination) {
     GoToProfilePicture() => const ProfilePictureScreen(),
     GoToAddressDetails() => const AddressDetailsScreen(),
     // Location is collected on the same screen as vehicle capabilities.
-    GoToVehicleDetails() || GoToOperatingLocation() =>
-      const VehicleDetailsScreen(),
+    GoToVehicleDetails() ||
+    GoToOperatingLocation() => const VehicleDetailsScreen(),
     GoToDocumentOnboarding(:final initialType, :final openConsent) =>
       DocumentOnboardingFlow(
         initialType: initialType,
         openConsent: openConsent,
       ),
-    GoToBankDetails() => const BankDetailsScreen(),
+    // Bank is the final onboarding step — no way back from here.
+    GoToBankDetails() => const BankDetailsScreen(allowBack: false),
     GoToHome() => const MainShellScreen(),
   };
 }

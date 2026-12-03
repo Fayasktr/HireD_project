@@ -4,6 +4,7 @@ import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/core/widgets/app_circle_button.dart';
 import 'package:driver_app/core/widgets/app_surface_card.dart';
 import 'package:driver_app/features/profile/presentation/content/profile_strings.dart';
+import 'package:driver_app/shared/widgets/hired_logo.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// About HireD — one job: explain who HireD is for drivers.
@@ -124,28 +125,8 @@ class _BrandHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          width: AppDimensions.iconBadgeSize,
-          height: AppDimensions.iconBadgeSize,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(AppDimensions.iconBadgeRadius),
-          ),
-          child: const Icon(
-            Icons.directions_car_outlined,
-            color: AppColors.onPrimary,
-            size: AppDimensions.iconLg,
-          ),
-        ),
+        const HireDLogo(width: 184),
         const SizedBox(height: AppDimensions.space16),
-        Text(
-          ProfileStrings.brandTitle,
-          style: AppTextStyles.titleLarge(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: AppDimensions.space4),
         Text(
           ProfileStrings.aboutTagline,
           style: AppTextStyles.bodyLarge(color: AppColors.textSecondary),

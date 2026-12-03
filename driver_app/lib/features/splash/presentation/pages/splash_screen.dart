@@ -1,9 +1,9 @@
 import 'package:driver_app/config/theme/app_colors.dart';
-import 'package:driver_app/config/theme/app_text_styles.dart';
 import 'package:driver_app/core/constants/app_dimensions.dart';
 import 'package:driver_app/features/authentication/di/auth_injector.dart';
 import 'package:driver_app/features/splash/domain/entities/startup_destination.dart';
 import 'package:driver_app/features/splash/presentation/navigation/startup_destination_page.dart';
+import 'package:driver_app/shared/widgets/hired_logo.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_bloc.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_event.dart';
 import 'package:driver_app/shared/auth/presentation/bloc/auth_user_state.dart';
@@ -57,10 +57,7 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'HireD',
-                style: AppTextStyles.displayLarge(color: AppColors.primary),
-              ),
+              const HireDLogo(width: 216),
               const SizedBox(height: AppDimensions.space32),
               const SizedBox(
                 width: AppDimensions.iconMd,

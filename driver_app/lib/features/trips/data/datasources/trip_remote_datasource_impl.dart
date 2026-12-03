@@ -147,6 +147,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       handoverChecklist: request.handoverChecklist,
       customChecklistItems: checklistItems,
       location: request.location,
+      legIndex: request.legIndex,
     ).toJson();
 
     final decoded = await _sendJson(
@@ -342,6 +343,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       gpsSignalPoor: request.gpsSignalPoor,
       driverExplanation: request.driverExplanation,
       location: request.location,
+      legIndex: request.legIndex,
     ).toClosureEvidenceJson();
 
     await _sendJson(
@@ -400,6 +402,7 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
         driverExplanation: request.driverExplanation,
         confirmZeroExpenses: request.confirmZeroExpenses,
         location: request.location,
+        legIndex: request.legIndex,
       ).toJson();
     }
 

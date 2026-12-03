@@ -62,7 +62,9 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
     _flow = TripEvidenceFlowController(trip: widget.trip);
     _actions =
         widget.actionsController ?? TripsInjector.tripActionsController();
-    final draft = _actions.evidenceDraftFor(widget.trip.id);
+    final draft = _actions.evidenceDraftFor(
+      _actions.draftScopeFor(widget.trip),
+    );
     if (draft != null) {
       draft.applyTo(_flow);
     }
@@ -85,7 +87,7 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
   }
 
   void _persistDraft() {
-    _actions.saveEvidenceDraft(widget.trip.id, _flow);
+    _actions.saveEvidenceDraft(_actions.draftScopeFor(widget.trip), _flow);
   }
 
   @override
@@ -232,6 +234,7 @@ class _TripStartEvidenceScreenState extends State<TripStartEvidenceScreen> {
       handoverChecklist: _flow.handoverChecklist,
       customChecklistItems: _flow.customChecklistItems,
       location: gps.location,
+      legIndex: widget.trip.parentTripId != null ? widget.trip.legIndex : null,
     );
 
     final started = await _actions.startTrip(

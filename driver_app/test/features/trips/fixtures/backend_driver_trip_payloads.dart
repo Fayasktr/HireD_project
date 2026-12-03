@@ -605,6 +605,51 @@ Map<String, dynamic> vehicleChangeFlatAssignedPayload() {
   };
 }
 
+/// Flat VC payload plus the `legs[]` lifecycle the backend emits since the
+/// per-leg flow: both legs share the trip id and are told apart by legIndex.
+Map<String, dynamic> vehicleChangeBackendLegsPayload({
+  String status = 'assigned',
+  String leg1Status = 'assigned',
+  String leg2Status = 'assigned',
+}) {
+  const tripId = 'fc89c09a-ab5a-4449-bb6d-c20fd2caa8b3';
+  const pickupAddress =
+      'PRWA-51, Palathuruth, Ponnurunni, Vyttila, Kochi, Keralam 682017, India';
+  const dropAddress =
+      'SNRA/53, Padamughal, Kochi, Kakkanad, Keralam 682030, India';
+
+  Map<String, dynamic> leg(int index, String legStatus, bool primary) => {
+        'id': tripId,
+        'code': 'TRP-20261203-2020',
+        'legIndex': index,
+        'status': legStatus,
+        'pickup': primary ? _coord(9.980063, 76.299428) : _coord(10.00307, 76.335154),
+        'destination':
+            primary ? _coord(10.00307, 76.335154) : _coord(9.980063, 76.299428),
+        'pickupAddress': primary ? pickupAddress : dropAddress,
+        'dropAddress': primary ? dropAddress : pickupAddress,
+        'pickupShortName': primary ? 'PRWA-51' : 'SNRA/53',
+        'dropShortName': primary ? 'SNRA/53' : 'PRWA-51',
+        'vehicleNeeded':
+            primary ? 'Innova · KL-43-FCG-5676' : 'Bhhujar · KL-65-BHD-9090',
+        'distanceKm': 5.84,
+        'etaMinutes': 12,
+        'routeShortLabel': primary ? 'PRWA-51 -> SNRA/53' : 'SNRA/53 -> PRWA-51',
+        'startedAt': legStatus == 'assigned' ? null : '2026-12-03T01:10:00.000Z',
+        'completedAt': legStatus == 'closed' ? '2026-12-03T01:40:00.000Z' : null,
+        'otpRequired': true,
+        'hasExpenses': legStatus == 'closed',
+        'expensesTotal': legStatus == 'closed' ? 150 : 0,
+      };
+
+  return {
+    ...vehicleChangeFlatAssignedPayload(),
+    'status': status,
+    if (status != 'assigned') 'startedAt': '2026-12-03T01:10:00.000Z',
+    'legs': [leg(1, leg1Status, true), leg(2, leg2Status, false)],
+  };
+}
+
 Map<String, dynamic> ongoingResumableClosurePayload({
   int savedExpenseCount = 0,
   bool zeroExpensesConfirmed = false,

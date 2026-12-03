@@ -151,6 +151,12 @@ extension TripVehicleChangeX on Trip {
   TripLeg? get activeLeg {
     if (!isVehicleChangeExchange) return null;
     final action = const TripNextActionResolver().resolve(this);
+    // Legs share the server trip id, so match by leg index first.
+    if (action.legIndex != null) {
+      for (final leg in sortedLegs) {
+        if (leg.legIndex == action.legIndex) return leg;
+      }
+    }
     final id = action.targetTripId;
     if (id == null) return null;
     for (final leg in sortedLegs) {

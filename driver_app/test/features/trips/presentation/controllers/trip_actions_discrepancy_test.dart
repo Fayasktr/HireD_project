@@ -1,6 +1,9 @@
 import 'package:driver_app/core/error/failures.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_request.dart';
 import 'package:driver_app/features/trips/domain/entities/close_trip_result.dart';
+import 'package:driver_app/features/trips/domain/entities/start_trip_request.dart';
+import 'package:driver_app/features/trips/domain/entities/trip.dart';
+import 'package:driver_app/features/trips/domain/entities/trip_category.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_payout_hold_status.dart';
 import 'package:driver_app/features/trips/domain/entities/trip_status.dart';
 import 'package:driver_app/features/trips/domain/usecases/add_trip_expense_usecase.dart';
@@ -84,5 +87,57 @@ void main() {
 
     expect(result.getLeft().toNullable(), isA<ValidationFailure>());
     expect(repo.discrepancyExplanationCallCount, 0);
+  });
+
+  group('vehicle change legs', () {
+    Trip legTrip(int legIndex) => sampleTrip(
+          id: 'srv-1',
+          status: TripStatus.ongoing,
+          category: TripCategory.vehicleChange,
+          parentTripId: 'srv-1',
+          legIndex: legIndex,
+        );
+
+    test('close selfie verification is scoped per leg', () async {
+      final leg1 = legTrip(1);
+      final leg2 = legTrip(2);
+
+      await actions.verifyCloseSelfie(trip: leg1, selfiePath: 'selfie.jpg');
+
+      expect(actions.hasCloseSelfie(leg1), isTrue);
+      // Leg 2 must ask for its own closing selfie.
+      expect(actions.hasCloseSelfie(leg2), isFalse);
+    });
+
+    test('closeTrip sends the leg index for each leg', () async {
+      await actions.closeTrip(
+        trip: legTrip(1),
+        request: const CloseTripRequest.stagedClose(otp: '123456'),
+      );
+      expect(repo.lastCloseRequest?.legIndex, 1);
+      expect(repo.lastCloseRequest?.otp, '123456');
+
+      await actions.closeTrip(
+        trip: legTrip(2),
+        request: const CloseTripRequest.stagedClose(otp: '654321'),
+      );
+      expect(repo.lastCloseRequest?.legIndex, 2);
+    });
+
+    test('request JSON carries legIndex only when set', () {
+      const start = StartTripRequest(
+        selfiePath: 'trip-start-selfies/x',
+        startOdometerReading: 1000,
+        startOdometerPhotoPath: 'odo.jpg',
+        legIndex: 2,
+      );
+      expect(start.toJson()['legIndex'], 2);
+
+      const staged = CloseTripRequest.stagedClose(otp: '123456', legIndex: 1);
+      expect(staged.toStagedCloseJson(), {'otp': '123456', 'legIndex': 1});
+
+      const plain = CloseTripRequest.stagedClose(otp: '123456');
+      expect(plain.toStagedCloseJson(), {'otp': '123456'});
+    });
   });
 }

@@ -139,6 +139,48 @@ void main() {
     expect(find.text(TripsStrings.startVehicleLeg(1)), findsNothing);
   });
 
+  test('backend legs payload: leg 2 is active after leg 1 closes', () {
+    final trip = TripModel.fromJson(
+      vehicleChangeBackendLegsPayload(
+        status: 'ongoing',
+        leg1Status: 'closed',
+        leg2Status: 'assigned',
+      ),
+    ).toEntity();
+
+    expect(trip.isVehicleChangeExchange, isTrue);
+    // Both legs share the server trip id; the active leg is leg 2.
+    expect(trip.legs.every((leg) => leg.id == trip.id), isTrue);
+    expect(trip.activeLeg?.legIndex, 2);
+  });
+
+  testWidgets('bottom bar CTA: Start vehicle 2 when leg 1 is closed',
+      (tester) async {
+    final trip = TripModel.fromJson(
+      vehicleChangeBackendLegsPayload(
+        status: 'ongoing',
+        leg1Status: 'closed',
+        leg2Status: 'assigned',
+      ),
+    ).toEntity();
+
+    await tester.pumpWidget(
+      _wrap(
+        TripDetailsBottomBar(
+          trip: trip,
+          canCloseTrip: false,
+          expensesReady: false,
+          expensesTotal: 0,
+          onStartTrip: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(TripsStrings.startVehicleLeg(2)), findsOneWidget);
+    expect(find.text(TripsStrings.startVehicleLeg(1)), findsNothing);
+  });
+
   testWidgets('type chips show Vehicle change for VC parent', (tester) async {
     final trip =
         TripModel.fromJson(vehicleChangeParentAssignedPayload()).toEntity();

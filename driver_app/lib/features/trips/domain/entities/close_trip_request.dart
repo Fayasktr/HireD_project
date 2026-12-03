@@ -14,10 +14,11 @@ class CloseTripRequest {
     this.confirmZeroExpenses = false,
     this.location,
     this.staged = false,
+    this.legIndex,
   });
 
   /// OTP-only (or empty) body for finalizing a trip whose evidence is saved.
-  const CloseTripRequest.stagedClose({this.otp})
+  const CloseTripRequest.stagedClose({this.otp, this.legIndex})
       : endOdometerReading = 0,
         endOdometerPhotoPath = '',
         vehiclePhotos = null,
@@ -43,6 +44,9 @@ class CloseTripRequest {
   /// When true, `POST .../close` sends only `otp` (or `{}` when OTP optional).
   final bool staged;
 
+  /// Vehicle Change leg being closed (1 or 2); null for other trips.
+  final int? legIndex;
+
   Map<String, dynamic> toClosureEvidenceJson() {
     return {
       'endOdometerReading': endOdometerReading,
@@ -57,6 +61,7 @@ class CloseTripRequest {
           'latitude': location!.latitude,
           'longitude': location!.longitude,
         },
+      if (legIndex != null) 'legIndex': legIndex,
     };
   }
 
@@ -64,6 +69,7 @@ class CloseTripRequest {
     final trimmedOtp = otp?.trim();
     return {
       if (trimmedOtp != null && trimmedOtp.isNotEmpty) 'otp': trimmedOtp,
+      if (legIndex != null) 'legIndex': legIndex,
     };
   }
 
@@ -83,6 +89,7 @@ class CloseTripRequest {
           'latitude': location!.latitude,
           'longitude': location!.longitude,
         },
+      if (legIndex != null) 'legIndex': legIndex,
     };
   }
 }

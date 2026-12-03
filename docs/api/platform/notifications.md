@@ -23,3 +23,11 @@ Marks all unread notifications for the staff member as read.
 
 ### `PATCH /api/v1/staff/notifications/{id}/read`
 Marks a single notification (`id` = UUID) as read.
+
+### `POST /api/v1/staff/notifications/device-token`
+
+Registers a push notification token for the authenticated staff member. Send `fcmToken` (10 to 512 characters) and optionally `platform` (1 to 32 characters).
+
+### `DELETE /api/v1/staff/notifications/device-token`
+
+Deactivates a token for the authenticated staff member. Use an HTTP client that accepts a JSON body for `DELETE` and send `{"fcmToken":"<device token>"}`. Both device endpoints return HTTP 200 with `status: "success"` and a `message`.

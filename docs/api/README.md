@@ -15,7 +15,7 @@ Imagine a bustling regional freight terminal. Inside the control tower:
 - **Corporate Fleet Managers** submit freight booking orders and monitor delivery status through self-service dashboards.
 - **Commercial Highway Drivers** receive assigned dispatches on their smartphones, verify cargo departures with timestamps, and hand off cargo using receiving dock security codes.
 
-The **HireD API** is the operational nervous system connecting these three distinct surfaces with the core backend modular monolith. Every request is verified, validated against strict business invariants, and committed atomically to PostgreSQL.
+The **HireD API** is the operational nervous system connecting these three distinct surfaces with the core backend modular monolith. Protected requests are authenticated and validated at the relevant route boundary.
 
 ```mermaid
 flowchart TD
@@ -97,120 +97,40 @@ Alternatively, import [openapi.json](./openapi.json) or [openapi.yaml](./openapi
 
 ---
 
-## 3. Standard HTTP Envelopes & Response Format
+## 3. Response formats
 
-The HireD API strictly enforces deterministic JSON response envelopes. Client applications (React B2B Portal and Flutter Driver App) depend on these reliable envelopes to handle state without checking polymorphic payload structures.
-
-### 3.1 Standard Success Envelope (`200 OK` / `201 Created`)
-Every successful operation wraps its payload inside a `"status": "success"` envelope:
+Routes that use the shared response helpers return the HTTP status plus a JSON envelope. Successful responses include `success`, `statusCode`, `message`, and `meta.timestamp`. Read the endpoint contract for `data`, which can be absent, null, or a typed value.
 
 ```json
 {
-  "status": "success",
-  "data": {
-    "id": "e4b5a792-3d71-46bb-89fc-0c2f5592e381",
-    "orderCode": "ORD-261028-0042",
-    "status": "ACCEPTED",
-    "agreedFare": "14500.00",
-    "driverAssigned": {
-      "id": "d1a89c20-7f22-48df-b59a-115fec918342",
-      "fullName": "Rajesh Kumar",
-      "phone": "+919876543210"
-    },
-    "createdAt": "2026-10-28T10:15:30.000Z"
-  }
+  "success": true,
+  "statusCode": 200,
+  "message": "Operation successful",
+  "data": { "verified": true },
+  "meta": { "timestamp": "2026-12-03T00:00:00.000Z" }
 }
 ```
 
-### 3.2 Standard Error Envelope (`400`, `401`, `403`, `404`, `409`, `422`, `500`)
-Every failure returns a structured `"status": "error"` envelope with an actionable human-readable message and a machine-readable error code:
+Read the machine-readable error from `error.code` and the user-facing message from `error.message`. Error details and request identifiers vary by endpoint.
 
 ```json
 {
-  "status": "error",
-  "message": "Invalid delivery drop OTP code. 2 attempts remaining before security lockout.",
-  "code": "INVALID_OTP",
-  "details": {
-    "remainingAttempts": 2,
-    "lockoutThreshold": 3
-  }
+  "success": false,
+  "statusCode": 400,
+  "error": { "code": "VALIDATION_ERROR", "message": "Invalid request", "details": null },
+  "timestamp": "2026-12-03T00:00:00.000Z"
 }
 ```
 
-### 3.3 Universal Error Code Reference Table
+Some existing operations use `status: "success"` instead. Public health returns a service status, file exports return their documented media type, and the trip closure link has HTML and JSON operations. Follow operation-level contracts for these responses.
 
-| HTTP Status | Machine Error Code | Real-World Meaning & Plain-English Description |
-| :---: | :--- | :--- |
-| `400` | `VALIDATION_ERROR` | Request failed Zod boundary validation (e.g. invalid phone number, negative fare, missing required fields). |
-| `400` | `INVALID_OTP` | The 6-digit drop verification code entered by driver does not match the hashed secret. |
-| `401` | `UNAUTHORIZED` | Missing, expired, or cryptographically invalid JWT Bearer token in the `Authorization` header. |
-| `403` | `FORBIDDEN` | Authenticated user lacks permission (e.g. non-Super-Admin attempting to deactivate another admin). |
-| `403` | `SELF_APPROVAL_VIOLATION` | Rule INV-4 breach: creator admin cannot sign off or verify their own generated monthly statement. |
-| `404` | `NOT_FOUND` | The requested entity (order, driver, vehicle, statement) does not exist or has been soft-deleted. |
-| `409` | `CONFLICT` | State machine invariant violation (e.g. attempting to dispatch an order that is already `CANCELLED`). |
-| `409` | `DRIVER_UNAVAILABLE` | Driver has an active ongoing trip, is marked off-duty, or has a scheduled rest day on the trip date. |
-| `422` | `UNPROCESSABLE_ENTITY` | Business logic constraint failed (e.g. contractual commission split percentage sum $
-eq 100.00\%$). |
-| `429` | `TOO_MANY_REQUESTS` | Rate limiter triggered (e.g. brute-force SMS OTP attack protection). |
-| `500` | `INTERNAL_SERVER_ERROR` | Unexpected server exception caught by root error handler. No raw database stack traces leaked to client. |
+## 4. Authentication and sessions
 
----
-
-## 4. Authentication & Security Architecture
-
-HireD uses three distinct, decoupled authentication models tailored to the operational realities of each user surface:
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Admin as Platform Admin
-    actor Company as B2B Corporate Client
-    actor Driver as Commercial Driver
-    participant API as HireD API Gateway
-    participant Auth as Identity Service
-    participant S3 as AWS S3 Private Storage
-    participant SMS as Twilio SMS Gateway
-
-    Note over Admin,API: 1. Admin Authentication (Argon2id + JWT Rotation)
-    Admin->>API: POST /api/v1/auth/login {email, password}
-    API->>Auth: Verify Argon2id hash & fetch permissions
-    Auth-->>API: 15-min Access Token (Bearer) + 7-day Refresh Token (HttpOnly Cookie)
-    API-->>Admin: {status: "success", data: {token, admin}}
-
-    Note over Company,API: 2. B2B Corporate Passkeys (WebAuthn / FIDO2)
-    Company->>API: POST /api/v1/company/auth/passkeys/login-options {email}
-    API-->>Company: Cryptographic challenge payload
-    Company->>Company: Biometric touch sensor (TouchID / Windows Hello) signs challenge
-    Company->>API: POST /api/v1/company/auth/passkeys/verify-login {assertion}
-    API->>Auth: Verify public key signature against stored credential
-    Auth-->>API: Issue B2B Corporate JWT
-    API-->>Company: {status: "success", data: {token, company}}
-
-    Note over Driver,API: 3. Driver Highway Authentication (SMS OTP)
-    Driver->>API: POST /api/v1/driver-auth/send-otp {phone: "+919876543210"}
-    API->>SMS: Dispatch 4-digit numeric OTP
-    SMS-->>Driver: SMS text message with verification code
-    Driver->>API: POST /api/v1/driver-auth/verify {phone, otp: "4821"}
-    API->>Auth: Validate OTP hash & expiry (5 min limit)
-    Auth-->>API: Issue 30-day Long-Lived Driver Mobile JWT
-    API-->>Driver: {status: "success", data: {token, driver}}
-```
-
-### 4.1 Surface 1: Platform Admin Portal
-- **Credentials:** Work email + memory-hard Argon2id password hash.
-- **Session Tokens:** 15-minute ephemeral JWT access token sent in `Authorization: Bearer <token>`.
-- **Session Continuity:** 7-day cryptographically rotated refresh token stored in a secure, `HttpOnly`, `SameSite=Strict` cookie.
-- **Anti-Lockout Protection:** The system guarantees that at least one active Super Admin exists at all times. A Super Admin cannot deactivate or demote themselves.
-
-### 4.2 Surface 2: B2B Corporate Portal
-- **Credentials:** Corporate work email + password, or **WebAuthn FIDO2 Biometric Passkeys**.
-- **What is a Passkey? (Plain-English Analogy):** Instead of typing a password that can be stolen or phished, your computer or phone's biometric hardware (fingerprint reader or face scan) creates an un-forgeable cryptographic key pair. The private key never leaves your device's secure enclave; only the signed verification challenge is sent to HireD.
-- **First-Time Password Setup:** Admin invites company $\longrightarrow$ company receives time-limited activation token $\longrightarrow$ calls `POST /api/v1/company/auth/setup-password` to establish initial credentials.
-
-### 4.3 Surface 3: Driver Mobile Application
-- **Credentials:** Registered 10-digit Indian mobile number (`+91XXXXXXXXXX`).
-- **One-Time Passcode (OTP):** High-speed 4-digit numeric code sent via SMS. Dispatches within 2 seconds. Valid for 5 minutes with a maximum of 3 failed verification attempts before a 15-minute security cooldown.
-- **Highway Resilience:** Drivers frequently navigate low-signal highway bypasses (e.g. Nelamangala bypass, NICE expressway). Mobile app tokens are long-lived (30 days) to prevent mid-journey session expiration during active dispatches.
+| Surface | Use the API |
+| --- | --- |
+| Platform staff | Send the access token as a bearer token on protected routes. Staff browser login issues the `staff_refresh` cookie for session refresh. See [staff authentication](./platform/auth.md). |
+| Company portal | Use the company bearer token on protected routes. Browser login issues the `hired_company_refresh` cookie when the account can start a full session. See [company authentication](./company/auth.md) for activation, password changes, and passkeys. |
+| Driver app | Register using an Indian mobile number and a six-digit SMS code. Use email and password to sign in, send the returned access token as a bearer, and send `refreshToken` in JSON for refresh or logout. See [driver authentication](./driver/auth.md). |
 
 ---
 
@@ -222,7 +142,7 @@ See the [business rules](../business-rules/business-rules-and-use-cases.md) for 
 
 ## 6. Find an endpoint
 
-Use the Swagger filter to find operations by path or tag. The [OpenAPI document](./openapi.json) is the endpoint inventory, including public, driver, and staff support contacts. The [surface guides](#13-api-guides-by-audience) provide implementation context and examples.
+Use the Swagger filter to find operations by path or tag. The [OpenAPI document](./openapi.json) lists the mounted operations, including the optional emailed closure-link routes. The [surface guides](#13-api-guides-by-audience) provide implementation context and examples.
 
 ---
 
@@ -235,7 +155,7 @@ npm --prefix docs run api:sync
 npm --prefix docs test
 ```
 
-The preview reads the same JSON at startup, so it reflects the current contract after a refresh. Update the relevant surface guide when a workflow or request example changes.
+The preview reads the same JSON at startup, so it reflects the current contract after a refresh. Update the relevant surface guide when a workflow or request example changes. Use the [API contract review](../audits/api-contract-review.md) to distinguish route coverage from payload verification.
 
 ---
 

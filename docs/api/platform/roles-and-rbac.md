@@ -76,7 +76,7 @@ All `/api/v1/staff/*` endpoints return `401 Unauthorized` when unauthenticated a
 | `POST`, `PUT`, `PATCH /api/v1/staff/work-type-templates/*` | `SUPER_ADMIN`, `ADMIN`, `LEAD_HEAD` |
 | `GET /api/v1/staff/companies`, `/:id`, `/:id/details`, `/:id/credit*` | All 6 staff roles (finance-gated on credit) |
 | `POST /api/v1/staff/companies`, `PATCH /:id`, `PATCH /:id/status` | `SUPER_ADMIN`, `ADMIN` |
-| `PATCH /api/v1/staff/companies/:id/splits`, `POST /:id/credit/adjustments` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
+| `POST /api/v1/staff/companies/:id/credit/adjustments` | `SUPER_ADMIN`, `ADMIN`, `ACCOUNTS` |
 | Staff order reads and analytics | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE`, `LEAD_HEAD` |
 | Staff order operations (create, accept, reject, dispatch, OTP) | `SUPER_ADMIN`, `ADMIN`, `OPERATIONS_EXECUTIVE` |
 | `POST /api/v1/staff/orders/:id/otp/override-lockout`, `POST /:id/credit-decision` | `SUPER_ADMIN`, `ADMIN` |

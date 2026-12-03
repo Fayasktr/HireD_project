@@ -7,6 +7,8 @@
 
 ## Overview
 
+Use `GET /api/v1/staff/reports/driver-work-activity` for paginated driver activity and a summary. `driver-workload` and `driver-work` are aliases. Use `GET /api/v1/staff/reports/revenue-summary` for gross revenue, payouts, expenses, margin, trends, and channel and client breakdowns. See [OpenAPI](../openapi.json) for each report's filters and response fields.
+
 Exposes aggregated time-series intelligence, fleet utilization metrics, driver performance KPIs, and multi-tenant billing summaries.
 
 ## Endpoints Matrix

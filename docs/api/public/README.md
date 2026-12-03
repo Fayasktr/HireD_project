@@ -28,30 +28,26 @@ Probes API liveness and PostgreSQL database connectivity.
 ## 2. Public Regions
 
 ### `GET /api/v1/regions`
-Lists operational regions for public selectors (e.g., driver onboarding, corporate forms).
 
-- **Auth:** Public
-- **Query Parameters:**
-  - `activeOnly` (boolean, optional, default `true`)
-  - `search` (string, optional)
-- **Response (`200 OK`):**
+Lists active regions for public selectors. Optional query parameters are `page` (default 1), `limit` (default 20, maximum 100), and `search` (1 to 120 characters).
+
 ```json
 {
   "success": true,
-  "data": [
-    {
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "name": "Bengaluru",
-      "code": "BLR",
-      "state": "Karnataka",
-      "isActive": true
-    }
-  ]
+  "statusCode": 200,
+  "message": "Regions retrieved successfully.",
+  "data": {
+    "items": [{ "id": "550e8400-e29b-41d4-a716-446655440000", "name": "Bengaluru", "code": "BLR" }],
+    "page": 1,
+    "limit": 20,
+    "total": 1
+  },
+  "meta": { "timestamp": "2026-12-03T00:00:00.000Z" }
 }
 ```
 
 ### `GET /api/v1/regions/{id}`
-Returns details for a single operational region by UUID.
+Returns an active region by UUID in `data` with `id`, `name`, and `code`. An unknown or inactive region returns HTTP 404.
 
 - **Auth:** Public
 - **Path Parameters:** `id` (UUID)
@@ -92,7 +88,7 @@ Submits customer rating and feedback for a B2C trip via its public tracking toke
 
 ## 5. Customer Trip Closure OTP Link
 
-Mounted at `/trip-otp` when `TRIP_OTP_LINK_SECRET` is configured.
+Mounted at `/trip-otp` when both `TRIP_OTP_PUBLIC_ORIGIN` and `TRIP_OTP_LINK_SECRET` are configured.
 
 ### `GET /trip-otp`
 Serves a minimal HTML page (`Cache-Control: no-store`, strict CSP) that reads the signed token from the URL fragment (`#token`) and exchanges it via `POST /trip-otp`.
@@ -109,10 +105,12 @@ Validates the signed trip OTP token and returns the active 6-digit closure OTP a
   "token": "signed-trip-otp-token"
 }
 ```
-- **Response (`200 OK` / `404 Not Found`):**
+- **Response (`200 OK`):**
 ```json
 {
   "tripCode": "TRP-261202-0001",
   "otp": "482910"
 }
 ```
+
+An unavailable or expired link returns HTTP 404 with a JSON `message`. HTTP 429 includes a `Retry-After` header.

@@ -7,6 +7,8 @@
 
 ## Overview
 
+Use `POST /api/v1/staff/statements/{id}/adjustments` to record a credit note or refund. Send `type` (`CREDIT_NOTE` or `REFUND`), positive `amount` with at most two decimal places, `reference`, and `reason`. The operation returns HTTP 201 and requires a finance write role. See [OpenAPI](../openapi.json) for the constraints and response details.
+
 Executes monthly corporate statement draft generation, creator sign-off, secondary administrator approval, external bank UTR recording, and multi-format exports (PDF, CSV, Excel).
 
 ## Endpoints Matrix

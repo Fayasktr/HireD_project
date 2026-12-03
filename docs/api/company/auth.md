@@ -37,7 +37,7 @@ Manages corporate client authentication, WebAuthn biometric passkey registration
 **Operation ID:** `N/A`  
 **Summary:** B2B Company Password Login  
 
-> **Description:** Authenticates corporate partner using email and password.
+> **Description:** Authenticates the company account using email and password. A full session returns `data.accessToken` and sets the `hired_company_refresh` cookie. A first-time login returns an activation flow flagged by `data.requiresPasswordChange`.
 
 **Authentication:** None (Public)
 
@@ -80,7 +80,7 @@ Content-Type: `application/json`
 **Operation ID:** `N/A`  
 **Summary:** B2B Company Session Refresh  
 
-> **Description:** Rotates refresh token for corporate session.
+> **Description:** Rotates the `hired_company_refresh` cookie and returns `data.accessToken` and `data.expiresIn`. The endpoint also accepts `refreshToken` in the JSON body.
 
 **Authentication:** None (Public)
 
@@ -312,8 +312,9 @@ Content-Type: `application/json`
 
 ```json
 {
-  "token": "c7a8b9...token",
-  "newPassword": "BrandNewPass123!"
+  "token": "example-reset-token-replace-with-the-issued-token",
+  "newPassword": "BrandNewPass123!",
+  "confirmPassword": "BrandNewPass123!"
 }
 ```
 
@@ -586,9 +587,9 @@ Content-Type: `application/json`
 ## Profile & Password Management (Phase 2)
 
 ### `POST /api/v1/company/auth/change-password`
-Allows an authenticated B2B corporate user to change their password (`currentPassword`, `newPassword`).
+Send `currentPassword`, `newPassword`, and matching `confirmPassword` with the company bearer token. The new password must contain at least 10 characters, including uppercase and lowercase letters, a number, and a special character. The response clears the refresh cookie.
 - **Auth:** `CompanyBearerAuth`
 
 ### `PATCH /api/v1/company/profile`
-Updates editable corporate profile fields (e.g., contact name, phone, address) for the authenticated `companyId`.
+Updates `contactPerson`, `contactPhone`, or `contactEmail` for the authenticated company.
 - **Auth:** `CompanyBearerAuth`

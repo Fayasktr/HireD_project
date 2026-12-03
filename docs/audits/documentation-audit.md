@@ -4,6 +4,8 @@ December 3, 2026 · `docs/documentation-audit-fixes` · Base `origin/develop` at
 
 The documentation checks pass on this branch. The preceding audit also inspected older checkouts. The before values below come from the fresh develop checkout used for these fixes.
 
+The [API contract review](./api-contract-review.md) records the later comparison against the mounted backend routes and payload checks.
+
 | Check | Before | Retest |
 | --- | --- | --- |
 | Published OpenAPI | 377 operations in each format, with 16 JSON/YAML value differences | 377 operations across 320 paths. JSON and generated YAML match. Swagger loads the canonical JSON. |

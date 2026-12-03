@@ -12,7 +12,7 @@
 | --- | --- |
 | API reference | [OpenAPI, Swagger, and endpoint guides](./api/README.md) |
 | Architecture | [System architecture and diagrams](./architecture/README.md) |
-| Audits | [Documentation audit retest](./audits/documentation-audit.md) and [accounts and finance Phase 2 audit](./audits/accounts-finance-phase-2.md) |
+| Audits | [API contract review](./audits/api-contract-review.md), [documentation audit retest](./audits/documentation-audit.md), and [accounts and finance Phase 2 audit](./audits/accounts-finance-phase-2.md) |
 | Business rules | [Operational rules and use cases](./business-rules/business-rules-and-use-cases.md) and [approvals SLA](./business-rules/approvals-sla.md) |
 | CI/CD | [Delivery pipeline and runbooks](./ci-cd/README.md) |
 | Cost optimization | [Cloud deployment and cost optimization](./cost-optimization/cloud-deployment-and-cost-optimization.md) |

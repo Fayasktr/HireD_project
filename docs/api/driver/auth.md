@@ -1,426 +1,59 @@
-# Driver Mobile App - Twilio SMS OTP & Session Authentication API
+# Driver authentication and sessions
 
-> [!NOTE]
-> **Domain:** Commercial Driver Mobile App  
-> **OpenAPI Reference Tag:** `Driver Mobile - Authentication`  
-> **Endpoints Documented:** 10
+Driver registration uses a six-digit SMS code and an Indian mobile number in E.164 format. Existing drivers sign in with email and password. See the [OpenAPI Driver Mobile Authentication operations](../openapi.json) for request fields and response schemas.
 
-## Overview
-
-Handles mobile driver authentication via international SMS OTP (powered by Twilio Verify), numeric PIN login, dual JWT token pair issuance, and secure logout.
-
-## Endpoints Matrix
-
-| Method | Path | Summary | Operation ID |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/driver-auth/send-otp` | Send Mobile SMS OTP | `N/A` |
-| `POST` | `/api/v1/driver-auth/verify` | Verify SMS OTP | `N/A` |
-| `POST` | `/api/v1/driver-auth/password-reset-otp` | Send Password Reset OTP | `N/A` |
-| `POST` | `/api/v1/driver-auth/verify-password-reset-otp` | Verify Password Reset OTP | `N/A` |
-| `POST` | `/api/v1/driver-auth/reset-password` | Submit New Password | `N/A` |
-| `POST` | `/api/v1/driver-auth/register` | Self-Register Driver Account | `N/A` |
-| `POST` | `/api/v1/driver-auth/login` | Driver Mobile Login | `N/A` |
-| `POST` | `/api/v1/driver-auth/refresh` | Rotate Driver Refresh Token | `N/A` |
-| `POST` | `/api/v1/driver-auth/logout` | Driver Session Logout | `N/A` |
-| `GET` | `/api/v1/driver-auth/me` | Get Authenticated Driver Identity | `N/A` |
-
----
-
-## Endpoint Specifications
+## Registration
 
 ### POST `/api/v1/driver-auth/send-otp`
 
-**Operation ID:** `N/A`  
-**Summary:** Send Mobile SMS OTP  
-
-> **Description:** Dispatches SMS OTP for registration or password recovery.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "phone": "+919876543210"
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
+Send `phone` to request an SMS code. For example, `{"phone":"+919000000000"}`.
 
 ### POST `/api/v1/driver-auth/verify`
 
-**Operation ID:** `N/A`  
-**Summary:** Verify SMS OTP  
-
-> **Description:** Validates 4-digit code and unlocks registration.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "phone": "+919876543210",
-  "otp": "1234"
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
-
-### POST `/api/v1/driver-auth/password-reset-otp`
-
-**Operation ID:** `N/A`  
-**Summary:** Send Password Reset OTP  
-
-> **Description:** Dispatches password reset verification SMS.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "phone": "+919876543210"
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
-
-### POST `/api/v1/driver-auth/verify-password-reset-otp`
-
-**Operation ID:** `N/A`  
-**Summary:** Verify Password Reset OTP  
-
-> **Description:** Validates password reset OTP and issues 15-minute reset token.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "phone": "+919876543210",
-  "otp": "1234"
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
-
-### POST `/api/v1/driver-auth/reset-password`
-
-**Operation ID:** `N/A`  
-**Summary:** Submit New Password  
-
-> **Description:** Sets new driver password using valid reset token.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "resetToken": "d9e8f7...token",
-  "newPassword": "NewDriverPass123!"
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
+Send `phone` and `otp`. Pass the six-digit code as a string to preserve leading zeroes. The response has `data.verified` set to `true` when accepted.
 
 ### POST `/api/v1/driver-auth/register`
 
-**Operation ID:** `N/A`  
-**Summary:** Self-Register Driver Account  
+Send `name`, `email`, `phone`, `password` (at least eight characters), and `otp`. The response is HTTP 201 and provides `driverId`, `status`, `nextStep`, `onboardingToken`, and `refreshToken` in `data`. Follow the [KYC onboarding guide](./kyc-onboarding.md) for the next steps.
 
-> **Description:** Initializes driver account with phone, password, and onboarding token.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
-
-```json
-{
-  "fullName": "Ramesh Kumar",
-  "phone": "+919876543210",
-  "password": "DriverPass123!"
-}
-```
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
+## Sign-in and session lifecycle
 
 ### POST `/api/v1/driver-auth/login`
 
-**Operation ID:** `N/A`  
-**Summary:** Driver Mobile Login  
-
-> **Description:** Authenticates driver and returns JWT credentials.
-
-**Authentication:** None (Public)
-
-#### Request Body
-
-Content-Type: `application/json`
+Send `email` and `password`. Login and registration also accept optional `fcmToken` and `platform`.
 
 ```json
-{
-  "phone": "+919876543210",
-  "password": "DriverPass123!"
-}
+{ "email": "driver@example.com", "password": "your-driver-password" }
 ```
 
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
+Read `data.accessToken`, `data.refreshToken`, and `data.driver` from the response. Some accounts also receive `data.onboardingToken`.
 
 ### POST `/api/v1/driver-auth/refresh`
 
-**Operation ID:** `N/A`  
-**Summary:** Rotate Driver Refresh Token  
-
-> **Description:** Issues fresh access JWT.
-
-**Authentication:** None (Public)
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
+Send `{"refreshToken":"<current refresh token>"}` as JSON. Store the new tokens from `data` together.
 
 ### POST `/api/v1/driver-auth/logout`
 
-**Operation ID:** `N/A`  
-**Summary:** Driver Session Logout  
-
-> **Description:** Invalidates driver session and revokes tokens.
-
-**Authentication:** DriverBearerAuth
-
-#### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
-
-**Example Success Response (`200`):**
-
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
-
----
+Send the current `refreshToken` in JSON. Pass `fcmToken` to also deactivate that device token.
 
 ### GET `/api/v1/driver-auth/me`
 
-**Operation ID:** `N/A`  
-**Summary:** Get Authenticated Driver Identity  
+Send the access token in `Authorization: Bearer <access token>` to retrieve the driver profile.
 
-> **Description:** Returns driver ID, code, phone, and active status.
+### POST `/api/v1/driver-auth/device-token`
 
-**Authentication:** DriverBearerAuth
+Send the access token and a JSON body with `fcmToken` (20 to 512 characters) and optional `platform`. Supported values are `ANDROID`, `IOS`, `android`, and `ios`.
 
-#### Responses
+## Password reset
 
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | Successful operation | `SuccessEnvelope` |
-| `400` | Validation error or invalid state transition | `ErrorEnvelope` |
-| `401` | Missing or invalid authentication credentials | `ErrorEnvelope` |
-| `403` | Insufficient role permissions or tenant boundary violation | `ErrorEnvelope` |
-| `404` | Requested resource not found | `ErrorEnvelope` |
-| `409` | Conflict or state machine invariant violation | `ErrorEnvelope` |
-| `500` | Internal server error | `ErrorEnvelope` |
+### POST `/api/v1/driver-auth/password-reset-otp`
 
-**Example Success Response (`200`):**
+Send `phone` to request a password reset code.
 
-```json
-{
-  "status": "success",
-  "data": {}
-}
-```
+### POST `/api/v1/driver-auth/verify-password-reset-otp`
 
----
+Send `phone` and the six-digit `otp` string. The response includes `data.resetToken`.
 
+### POST `/api/v1/driver-auth/reset-password`
+
+Send `resetToken` and `newPassword` (8 to 128 characters). Use the login endpoint to start a session with the new password.

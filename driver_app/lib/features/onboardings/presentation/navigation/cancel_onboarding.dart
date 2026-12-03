@@ -27,6 +27,7 @@ Future<void> confirmCancelOnboarding(BuildContext context) async {
   if (confirmed != true || !context.mounted) return;
 
   AppMotion.confirm();
+  OnboardingInjector.resetSession();
   await OnboardingInjector.createLocalDataSource().clearSession();
   if (!context.mounted) return;
 

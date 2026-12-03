@@ -13,6 +13,7 @@ import 'package:driver_app/features/onboardings/domain/repositories/onboarding_p
 import 'package:driver_app/features/onboardings/domain/usecases/save_operating_location_usecase.dart';
 import 'package:driver_app/features/onboardings/domain/usecases/save_vehicle_details_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/onboarding_session_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/document_onboarding_flow.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
 import 'package:driver_app/shared/widgets/app_button.dart';
@@ -102,6 +103,8 @@ Future<void> _pump(
         saveOperatingLocation: locationUseCase,
         officeZonesDataSource: MockOfficeZonesDataSource(),
         skipProfilePictureGate: true,
+        // Fresh session per test — production shares one per onboarding.
+        session: OnboardingSessionController(),
       ),
     ),
   );

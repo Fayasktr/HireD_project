@@ -24,6 +24,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/submit_onboardin
 import 'package:driver_app/features/onboardings/domain/usecases/upload_profile_picture_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/bank_details_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/document_onboarding_controller.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/onboarding_session_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/controllers/profile_picture_controller.dart';
 import 'package:http/http.dart' as http;
 
@@ -36,6 +37,17 @@ class OnboardingInjector {
   static http.Client? _apiClient;
 
   static TokenManager createTokenManager() => _tokens;
+
+  static OnboardingSessionController? _session;
+
+  /// The one shared onboarding state, kept until onboarding completes
+  /// (or is cancelled) so back/forward navigation never loses entries
+  /// and unchanged steps skip re-uploading.
+  static OnboardingSessionController createSession() =>
+      _session ??= OnboardingSessionController();
+
+  /// Clears the shared onboarding state (finish / cancel).
+  static void resetSession() => _session?.reset();
 
   static OnboardingLocalDataSource createLocalDataSource() =>
       OnboardingLocalDataSourceImpl(_storage, tokenManager: _tokens);
@@ -53,10 +65,7 @@ class OnboardingInjector {
 
   static OnboardingProfileRepositoryImpl createProfileRepository() {
     final local = createLocalDataSource();
-    return OnboardingProfileRepositoryImpl(
-      createRemoteDataSource(),
-      local,
-    );
+    return OnboardingProfileRepositoryImpl(createRemoteDataSource(), local);
   }
 
   static SaveResidentialAddressUseCase createSaveResidentialAddressUseCase() =>
@@ -85,8 +94,8 @@ class OnboardingInjector {
       UploadProfilePictureUseCase(createProfileRepository());
 
   static ResolveProfileDriverNameUseCase
-      createResolveProfileDriverNameUseCase() =>
-          ResolveProfileDriverNameUseCase(createProfileRepository());
+  createResolveProfileDriverNameUseCase() =>
+      ResolveProfileDriverNameUseCase(createProfileRepository());
 
   static BankDetailsController createBankDetailsController() {
     final imageRepository = DocumentImageRepositoryImpl(
@@ -95,6 +104,7 @@ class OnboardingInjector {
     return BankDetailsController(
       PickDocumentImageUseCase(imageRepository),
       createSaveBankDetailsUseCase(),
+      session: createSession(),
     );
   }
 
@@ -106,13 +116,11 @@ class OnboardingInjector {
     );
     final profileRepository = createProfileRepository();
     return ProfilePictureController(
-      PickProfilePictureUseCase(
-        imageRepository,
-        profileRepository,
-      ),
+      PickProfilePictureUseCase(imageRepository, profileRepository),
       UploadProfilePictureUseCase(profileRepository),
       ResolveProfileDriverNameUseCase(profileRepository),
       initialDriverName: initialDriverName,
+      session: createSession(),
     );
   }
 
@@ -129,8 +137,9 @@ class OnboardingInjector {
 
     return DocumentOnboardingController(
       pickDocumentImage: PickDocumentImageUseCase(imageRepository),
-      submitOnboardingDocuments:
-          SubmitOnboardingDocumentsUseCase(onboardingRepository),
+      submitOnboardingDocuments: SubmitOnboardingDocumentsUseCase(
+        onboardingRepository,
+      ),
       onboardingRepository: onboardingRepository,
     );
   }

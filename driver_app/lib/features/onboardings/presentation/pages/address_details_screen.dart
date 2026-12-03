@@ -5,6 +5,7 @@ import 'package:driver_app/features/onboardings/domain/usecases/get_residential_
 import 'package:driver_app/features/onboardings/domain/usecases/save_residential_address_usecase.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_steps.dart';
 import 'package:driver_app/features/onboardings/presentation/content/onboarding_strings.dart';
+import 'package:driver_app/features/onboardings/presentation/controllers/onboarding_session_controller.dart';
 import 'package:driver_app/features/onboardings/presentation/pages/vehicle_details_screen.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/address_details_body.dart';
 import 'package:driver_app/features/onboardings/presentation/widgets/address_fields_section.dart';
@@ -25,10 +26,14 @@ class AddressDetailsScreen extends StatefulWidget {
     this.saveAddress,
     this.getAddress,
     this.onContinue,
+    this.session,
   });
 
   final int currentStep;
   final int totalSteps;
+
+  /// Shared onboarding state; production uses [OnboardingInjector].
+  final OnboardingSessionController? session;
 
   /// Injectable for widget tests; production uses [OnboardingInjector].
   final SaveResidentialAddressUseCase? saveAddress;
@@ -46,6 +51,7 @@ class AddressDetailsScreen extends StatefulWidget {
 class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
   late final SaveResidentialAddressUseCase _saveAddress;
   late final GetResidentialAddressUseCase _getAddress;
+  late final OnboardingSessionController _session;
   final _permanent = AddressFieldControllers();
   final _current = AddressFieldControllers();
   bool _sameAsPermanent = false;
@@ -62,10 +68,13 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _saveAddress = widget.saveAddress ??
+    _saveAddress =
+        widget.saveAddress ??
         OnboardingInjector.createSaveResidentialAddressUseCase();
-    _getAddress = widget.getAddress ??
+    _getAddress =
+        widget.getAddress ??
         OnboardingInjector.createGetResidentialAddressUseCase();
+    _session = widget.session ?? OnboardingInjector.createSession();
     _prefillSavedAddress();
   }
 
@@ -84,6 +93,8 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
           // 404 / errors → empty form; driver can enter address fresh.
         },
         (address) {
+          // Already on the server — Continue with no edits must not re-save.
+          _session.markAddressSaved(address);
           void apply(AddressFieldControllers c, ResidentialAddressFields f) {
             c.houseName.text = f.houseName;
             c.addressLine.text = f.addressLine;
@@ -164,14 +175,36 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
       return;
     }
 
-    setState(() => _isSaving = true);
-    final result = await _saveAddress(
-      DriverResidentialAddress(
-        sameAsPermanent: _sameAsPermanent,
-        permanent: _fieldsFrom(_permanent),
-        current: _fieldsFrom(_current),
-      ),
+    final address = DriverResidentialAddress(
+      sameAsPermanent: _sameAsPermanent,
+      permanent: _fieldsFrom(_permanent),
+      current: _fieldsFrom(_current),
     );
+
+    void goNext() {
+      if (onContinue != null) {
+        onContinue();
+        return;
+      }
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const VehicleDetailsScreen(
+            currentStep: OnboardingSteps.vehicleAndLocation,
+            skipProfilePictureGate: true,
+          ),
+        ),
+      );
+    }
+
+    // Nothing changed since the last save — just move on, no re-upload.
+    if (_session.isAddressUnchanged(address)) {
+      goNext();
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    final result = await _saveAddress(address);
     if (!mounted) return;
     setState(() => _isSaving = false);
 
@@ -180,19 +213,8 @@ class _AddressDetailsScreenState extends State<AddressDetailsScreen> {
         AppSnackBar.error(context, failure.message);
       },
       (_) async {
-        if (onContinue != null) {
-          onContinue();
-          return;
-        }
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => const VehicleDetailsScreen(
-              currentStep: OnboardingSteps.vehicleAndLocation,
-              skipProfilePictureGate: true,
-            ),
-          ),
-        );
+        _session.markAddressSaved(address);
+        goNext();
       },
     );
   }

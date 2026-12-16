@@ -1,100 +1,66 @@
-# HireD Commercial Fleet & On-Demand Driver Workforce Platform
+# HireD — On-Demand Commercial Driver & Fleet Platform
 
-HireD is an on-demand commercial fleet logistics and driver workforce platform. It connects B2B corporate clients, commercial drivers, and central operations through a unified software platform.
+**HireD** is a logistics platform that provides **trained commercial drivers on demand** for businesses and individual trips.
+
+Instead of companies hiring full-time drivers for every vehicle movement—or managing driver payouts, distance checks, and billing over spreadsheets—HireD connects **Corporate Clients**, **Commercial Drivers**, and **Operations Teams** in one system.
 
 ---
 
-## 1. Monorepo Applications
+## The Basic Idea
 
-The repository contains four primary applications:
+1. **B2B Corporate Clients** ([`b2b-portal/`](./b2b-portal/)) register their vehicles and request drivers for vehicle movements (deliveries, returns, vehicle swaps, or yard/service runs) against a pre-agreed price chart and revolving credit limit.
+2. **Operations & Finance** ([`admin-panel/`](./admin-panel/)) triage incoming orders by region, assign verified drivers, review odometer-vs-GPS distance discrepancies, run maker-checker approvals, manage driver onboarding/HR, and generate monthly statements (plus manual B2C trips).
+3. **Commercial Drivers** ([`driver_app/`](./driver_app/)) onboard with KYC documents, set daily availability, accept trips, capture required vehicle photos + odometer readings, close trips via customer OTP, and get paid per their driver type (salaried, commission, or outsourced).
+4. **Backend API** ([`backend/`](./backend/)) powers all three apps as a modular monolith with role- and region-scoped access control, automated background jobs, and an auditable financial ledger.
 
-| Application | Directory | Tech Stack | Description |
+---
+
+## Monorepo Structure
+
+| App | Directory | Stack | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Backend API** | [`backend/`](./backend/) | Node.js, Express, TypeScript, Prisma, PostgreSQL | Modular monolith service exposing REST APIs. 21 feature modules mounted. |
-| **Admin Operations Panel** | [`admin-panel/`](./admin-panel/) | React 19, Vite, TypeScript, Tailwind CSS, Zustand | Web application for dispatchers, operations admins, and super admins. |
-| **B2B Corporate Portal** | [`b2b-portal/`](./b2b-portal/) | React 18, Vite, TypeScript, Tailwind CSS | Self-service web portal for corporate clients to register vehicles and book drivers. |
-| **Driver Mobile App** | [`driver_app/`](./driver_app/) | Flutter 3.x, Dart | Mobile app for commercial drivers (onboarding, trips, expenses, wallet). |
+| **Backend API** | [`backend/`](./backend/) | Node.js, Express, TypeScript, Prisma, PostgreSQL | Modular monolith REST API (`35` feature modules) |
+| **Admin Panel** | [`admin-panel/`](./admin-panel/) | React 19, Vite 8, TypeScript, Tailwind CSS v4, Zustand, TanStack Query | Internal ops, HR, accounts, and super-admin console |
+| **B2B Portal** | [`b2b-portal/`](./b2b-portal/) | React 19, Vite 8, TypeScript, Tailwind CSS v4, TanStack Query | Corporate self-service portal for bookings, fleet, and statements |
+| **Driver App** | [`driver_app/`](./driver_app/) | Flutter 3, Dart (Bloc + Riverpod) | Mobile app for driver KYC, live trips, odometer/photo capture, and wallet |
 
 ---
 
-## 2. Quick Start
-
-### Prerequisites
-- Node.js (v20+ LTS)
-- npm (v10+)
-- Docker and Docker Compose
-- Flutter SDK (v3.22+, for mobile development)
+## Quick Start
 
 ### 1. Start PostgreSQL
+Copy `.env.example` to `.env` (sets `POSTGRES_PASSWORD`) and start the local database on `127.0.0.1:5433`:
 ```bash
+cp .env.example .env
 docker compose up -d postgres
 ```
-PostgreSQL runs on `127.0.0.1:5433` (database: `hired`, user: `hired`).
 
-### 2. Run the Backend API
+### 2. Start the Backend (`http://localhost:3000`)
 ```bash
 cd backend
 cp .env.example .env
 npm install
 npx prisma migrate dev
 npx prisma db seed
-npm run seed:company-vehicles
 npm run dev
 ```
-The API starts on `http://localhost:3000`. Test liveness at `http://localhost:3000/health`.
+Check health at `GET http://localhost:3000/health`.
 
-### 3. Run the Web Portals
+### 3. Start the Web Portals & Mobile App
 ```bash
-# In terminal 2: Admin Operations Panel
-cd admin-panel
-npm install
-npm run dev
-# Runs on http://localhost:5173
+# Admin Panel (http://localhost:5173)
+cd admin-panel && npm install && npm run dev
 
-# In terminal 3: B2B Corporate Partner Portal
-cd b2b-portal
-npm install
-npm run dev
-# Runs on http://localhost:5174
-```
+# B2B Portal (http://localhost:5174)
+cd b2b-portal && npm install && npm run dev
 
-### 4. Run the Driver Mobile App
-```bash
-cd driver_app
-flutter pub get
-flutter run
+# Driver Mobile App
+cd driver_app && flutter pub get && flutter run
 ```
 
 ---
 
-## 3. Automated Testing
+## Docs & Specs
 
-```bash
-# Run all 118 backend test suites (2,390 tests)
-cd backend
-npm test -- --run
-
-# Run Admin Panel tests
-cd ../admin-panel
-npm test
-
-# Run Driver Mobile App tests
-cd ../driver_app
-flutter test
-```
-
----
-
-## 4. Documentation Index
-
-Detailed documentation is available in the [`docs/`](./docs/) directory:
-
-- 🛠️ [**Developer Guide**](./docs/developer-guide.md) — Local development setup, environment variables, and module mounting.
-- 🗄️ [**Database Migration Guide**](./docs/developer-migration-notes.md) — Prisma schema change rules and zero-downtime guidelines.
-- 🌱 [**Development Seed Guide**](./docs/development-seed.md) — Seed accounts, test credentials, and scenario descriptions.
-- 🧪 [**Testing Strategy**](./docs/testing/testing-strategy.md) — Automated testing architecture, Vitest suites, and security verification.
-- 📘 [**Operational User Guide**](./docs/user-guides/user-guidance-and-handover-manual.md) — Action playbooks for Dispatchers, Fleet Managers, and Drivers.
-- 🔄 [**Operational Workflows**](./docs/workflows/operational-workflows.md) — End-to-end workflows from order intake to trip close and invoicing.
-- 👥 [**Team Operating System**](./docs/workflows/CODE_CREW_OPERATING_SYSTEM.md) — Code Crew sprint cadence, surface ownership, and quality gates.
-- 💬 [**Slack Guidelines**](./docs/workflows/SLACK_COMMUNICATION_GUIDELINES.md) — Channel directory, work log templates, and communication standards.
-- 📡 [**API & OpenAPI Reference**](./docs/api/README.md) — OpenAPI 3.0 specification and offline interactive Swagger UI.
+- [`agent.md`](./agent.md) — Phase 2 Product Requirements Document (PRD)
+- [`docs/README.md`](./docs/README.md) — Architecture, API (OpenAPI/Swagger), database schema, workflows, and testing guides

@@ -110,7 +110,7 @@ jobs:
           flutter build apk --release --no-pub --build-number="$BUILD_NUMBER"
 
       - name: Upload Android build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: driver-app-android-${{ github.ref_name }}-${{ github.run_number }}
           path: |

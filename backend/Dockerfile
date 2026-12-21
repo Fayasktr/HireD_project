@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 
 # build tools for argon2 and openssl for prisma
@@ -17,7 +17,7 @@ COPY src ./src
 RUN npm run prisma:generate
 RUN npm run build --ignore-scripts
 
-FROM node:24-alpine AS prod-deps
+FROM node:26-alpine AS prod-deps
 WORKDIR /app
 
 RUN apk add --no-cache python3 make g++ openssl
@@ -27,7 +27,7 @@ RUN npm ci --omit=dev --prefer-offline --no-audit --fund=false
 
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
-FROM node:24-alpine AS migrator
+FROM node:26-alpine AS migrator
 WORKDIR /app
 
 RUN apk add --no-cache dumb-init openssl
@@ -46,7 +46,7 @@ USER hired
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 CMD ["npx", "--no-install", "prisma", "migrate", "deploy"]
 
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache dumb-init openssl
